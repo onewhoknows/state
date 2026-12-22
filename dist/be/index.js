@@ -66,10 +66,16 @@ function setAttribute(condition, name, value) {
 function model(signal) {
   return { "data-state-model": getId(signal, "model") };
 }
+
+// src/be/setHtml.ts
+function setHtml(source) {
+  return { "data-state-html": getId(source, "setHtml") };
+}
 export {
   model,
   onEvent,
   setAttribute,
+  setHtml,
   setSignal,
   setText
 };

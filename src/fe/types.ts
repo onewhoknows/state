@@ -92,3 +92,13 @@ export type EventFor<E extends Element, N extends string> =
   N extends KnownEventName
   ? GlobalEventHandlersEventMap[N] & { target: E; currentTarget: E }
   : Event & { target: E; currentTarget: E }
+
+
+/**
+ * Options for `signal(initial, options)`.
+ * - `{ localStorage: 'key' }` — persist across reloads and sessions
+ * - `{ sessionStorage: 'key' }` — persist across reloads within the same tab
+ */
+export type SignalOptions =
+  | { localStorage: string }
+  | { sessionStorage: string }

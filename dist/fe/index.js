@@ -64,10 +64,42 @@ function flush() {
   }
 }
 
+// src/fe/persist.ts
+function createPersist(config) {
+  if ("localStorage" in config) {
+    return { type: "localStorage", key: config.localStorage };
+  }
+  return { type: "sessionStorage", key: config.sessionStorage };
+}
+function readPersist(info) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return void 0;
+    const raw = storage.getItem(info.key);
+    if (raw === null) return void 0;
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
+}
+function writePersist(info, value) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return;
+    storage.setItem(info.key, JSON.stringify(value));
+  } catch {
+  }
+}
+
 // src/fe/signal.ts
-function signal(initial) {
+function signal(initial, options) {
   let value = initial;
   const subscribers = /* @__PURE__ */ new Set();
+  const persist = options ? createPersist(options) : void 0;
+  if (persist) {
+    const stored = readPersist(persist);
+    if (stored !== void 0) value = stored;
+  }
   const s = {
     __kind: "signal",
     get: () => {
@@ -78,6 +110,7 @@ function signal(initial) {
       const newValue = typeof next === "function" ? next(value) : next;
       if (Object.is(newValue, value)) return;
       value = newValue;
+      if (persist) writePersist(persist, value);
       if (shouldDefer()) {
         deferNotify(s);
       } else {
@@ -222,6 +255,7 @@ var ON_PREFIX = "data-state-on-";
 var TEXT_ATTR = "data-state-text";
 var ATTR_ATTR = "data-state-attribute";
 var MODEL_ATTR = "data-state-model";
+var HTML_ATTR = "data-state-html";
 function wireElement(el) {
   if (el.hasAttribute(WIRED_MARKER)) return;
   wireSet(el);
@@ -229,6 +263,7 @@ function wireElement(el) {
   wireAttribute(el);
   wireModel(el);
   wireOn(el);
+  wireHtml(el);
   el.setAttribute(WIRED_MARKER, "");
 }
 function wireText(el) {
@@ -346,19 +381,41 @@ function wireSet(el) {
     }
   }
 }
+function wireHtml(el) {
+  const id = el.getAttribute(HTML_ATTR);
+  if (!id) return;
+  const source = lookup(id);
+  if (!source || source.__kind !== "signal" && source.__kind !== "computed") return;
+  const apply = (value) => {
+    el.innerHTML = String(value ?? "");
+    for (const descendant of Array.from(el.querySelectorAll("*"))) {
+      if (hasStateAttribute(descendant)) {
+        wireElement(descendant);
+      }
+    }
+  };
+  apply(source.get());
+  source.subscribe(apply);
+}
+function hasStateAttribute(el) {
+  for (const name of el.getAttributeNames()) {
+    if (name.startsWith("data-state-")) return true;
+  }
+  return false;
+}
 
 // src/runtime/wireTree.ts
 function wireTree(root) {
-  if (root instanceof Element && hasStateAttribute(root)) {
+  if (root instanceof Element && hasStateAttribute2(root)) {
     wireElement(root);
   }
   for (const el of root.querySelectorAll("*")) {
-    if (hasStateAttribute(el)) {
+    if (hasStateAttribute2(el)) {
       wireElement(el);
     }
   }
 }
-function hasStateAttribute(el) {
+function hasStateAttribute2(el) {
   for (const attr of Array.from(el.attributes)) {
     if (attr.name.startsWith("data-state-")) return true;
   }

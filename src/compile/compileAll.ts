@@ -7,10 +7,11 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { compileStateFile } from './compileStateFile.ts'
-import { writeCompiledState } from './writeCompiledState.ts'
 import { writeIndex } from './writeIndex.ts'
+import { compileStateFiles } from './compileStateFiles.ts'
+import { writeCompiledState } from './writeCompiledState.ts'
 import type { CompileAllOptions, CompileAllResult, CompiledStateFile } from './types.ts'
+import { compileStateFile } from './compileStateFile.ts'
 
 const DEFAULT_EXCLUDE = ['node_modules']
 
@@ -21,11 +22,10 @@ export async function compileAll(options: CompileAllOptions): Promise<CompileAll
 
   const stateFiles = walkForStateFiles(srcDirAbs, excludeDirs, outDirAbs)
 
-  const compiled: CompiledStateFile[] = []
-  for (const filePath of stateFiles) {
-    const c = await compileStateFile(filePath)
+  const compiled = await compileStateFiles(stateFiles)
+
+  for (const c of compiled) {
     writeCompiledState(c, { outDir: outDirAbs, srcDir: srcDirAbs })
-    compiled.push(c)
   }
 
   const { path: indexPath } = writeIndex(compiled, { outDir: outDirAbs })
@@ -53,4 +53,34 @@ function walkForStateFiles(
   }
 
   return results.sort()
+}
+
+export async function compileIncremental(
+  filePath: string,
+  options: CompileAllOptions,
+): Promise<void> {
+  const srcDirAbs = path.resolve(options.srcDir)
+  const outDirAbs = path.resolve(options.outDir)
+  const excludeDirs = new Set([...DEFAULT_EXCLUDE, ...(options.exclude ?? [])])
+  const absPath = path.resolve(filePath)
+
+  if (fs.existsSync(absPath)) {
+    // File exists — compile just this one
+    const compiled = await compileStateFile(absPath)
+    writeCompiledState(compiled, { outDir: outDirAbs, srcDir: srcDirAbs })
+  } else {
+    // File removed — delete its proxy
+    const relFromSrc = path.relative(srcDirAbs, absPath)
+    const proxyPath = path.join(outDirAbs, relFromSrc.replace(/\.state\.ts$/, '.ts'))
+    fs.rmSync(proxyPath, { force: true })
+  }
+
+  // Re-write the index from a fresh walk (cheap — no esbuild)
+  const stateFiles = walkForStateFiles(srcDirAbs, excludeDirs, outDirAbs)
+  const compiledForIndex: CompiledStateFile[] = stateFiles.map((f) => ({
+    filePath: f,
+    fileBase: path.basename(f, '.state.ts'),
+    keys: [],
+  }))
+  writeIndex(compiledForIndex, { outDir: outDirAbs })
 }

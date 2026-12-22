@@ -1,13 +1,20 @@
 // src/fe/signal.ts
 
 import { track } from './tracking.ts'
-import type { Signal } from './types.ts'
 import { attachSubscribers } from './subscribers.ts'
 import { shouldDefer, deferNotify } from './batch.ts'
+import type { Signal, SignalOptions } from './types.ts'
+import { createPersist, readPersist, writePersist } from './persist.ts'
 
-export function signal<T>(initial: T): Signal<T> {
+export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {
   let value = initial
   const subscribers = new Set<(v: T) => void>()
+  const persist = options ? createPersist(options) : undefined
+
+  if (persist) {
+    const stored = readPersist(persist)
+    if (stored !== undefined) value = stored as T
+  }
 
   const s: Signal<T> = {
     __kind: 'signal',
@@ -23,6 +30,7 @@ export function signal<T>(initial: T): Signal<T> {
         : next
       if (Object.is(newValue, value)) return
       value = newValue
+      if (persist) writePersist(persist, value)
       if (shouldDefer()) {
         deferNotify(s)
       } else {

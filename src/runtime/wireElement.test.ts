@@ -542,3 +542,117 @@ describe('wireElement — data-state-set-*', () => {
     expect(name.get()).toBe('keep')
   })
 })
+
+describe('wireElement — data-state-html', () => {
+  it('sets innerHTML from signal value', () => {
+    const html = Object.assign(signal('<b>hello</b>'), { __id: 'home.content' } as const)
+    register({ content: html })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.content')
+    wireElement(el)
+    expect(el.innerHTML).toBe('<b>hello</b>')
+  })
+
+  it('updates innerHTML when signal changes', () => {
+    const html = Object.assign(signal('<b>a</b>'), { __id: 'home.content' } as const)
+    register({ content: html })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.content')
+    wireElement(el)
+    html.set('<i>b</i>')
+    expect(el.innerHTML).toBe('<i>b</i>')
+  })
+
+  it('wires state attributes inside the inserted HTML', () => {
+    const html = Object.assign(signal('<span data-state-text="home.msg"></span>'), { __id: 'home.content' } as const)
+    const msg = Object.assign(signal('hello'), { __id: 'home.msg' } as const)
+    register({ content: html, msg })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.content')
+    wireElement(el)
+    expect(el.querySelector('span')!.textContent).toBe('hello')
+  })
+
+  it('updates nested state bindings when their signals change', () => {
+    const html = Object.assign(signal('<span data-state-text="home.msg"></span>'), { __id: 'home.content' } as const)
+    const msg = Object.assign(signal('a'), { __id: 'home.msg' } as const)
+    register({ content: html, msg })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.content')
+    wireElement(el)
+    msg.set('b')
+    expect(el.querySelector('span')!.textContent).toBe('b')
+  })
+
+  it('coerces null and undefined to empty string', () => {
+    const html = Object.assign(signal<string | null>(null), { __id: 'home.c' } as const)
+    register({ c: html })
+    const el = document.createElement('div')
+    el.innerHTML = 'existing'
+    el.setAttribute('data-state-html', 'home.c')
+    wireElement(el)
+    expect(el.innerHTML).toBe('')
+  })
+
+  it('skips when source is not found', () => {
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'nonexistent')
+    expect(() => wireElement(el)).not.toThrow()
+  })
+
+  it('skips when source is an action', () => {
+    const a = Object.assign(action(() => { }), { __id: 'home.fn' } as const)
+    register({ fn: a })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.fn')
+    wireElement(el)
+    expect(el.innerHTML).toBe('')
+  })
+
+  it('wires descendant elements that have data-state-* attributes', () => {
+    const label = Object.assign(signal('from signal'), { __id: 'home.label' } as const)
+    const markup = Object.assign(
+      signal('<span data-state-text="home.label">placeholder</span>'),
+      { __id: 'home.markup' } as const,
+    )
+    register({ label, markup })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.markup')
+    wireElement(el)
+
+    const span = el.querySelector('span')
+    expect(span?.textContent).toBe('from signal')
+    expect(span?.hasAttribute('data-state-wired')).toBe(true)
+  })
+
+  it('wires descendant elements that have data-state-* attributes', () => {
+    const label = Object.assign(signal('from signal'), { __id: 'home.label' } as const)
+    const markup = Object.assign(
+      signal('<span data-state-text="home.label">placeholder</span>'),
+      { __id: 'home.markup' } as const,
+    )
+    register({ label, markup })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.markup')
+    wireElement(el)
+
+    const span = el.querySelector('span')
+    expect(span?.textContent).toBe('from signal')
+    expect(span?.hasAttribute('data-state-wired')).toBe(true)
+  })
+
+  it('ignores non-state attributes before wiring data-state-* descendants', () => {
+    const html = Object.assign(
+      signal('<span class="muted" data-state-text="home.msg"></span>'),
+      { __id: 'home.content' } as const,
+    )
+    const msg = Object.assign(signal('hello'), { __id: 'home.msg' } as const)
+    register({ content: html, msg })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.content')
+    wireElement(el)
+    expect(el.querySelector('span')?.textContent).toBe('hello')
+  })
+})

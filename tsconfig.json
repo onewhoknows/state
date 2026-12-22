@@ -3,8 +3,7 @@
     "src"
   ],
   "exclude": [
-    "src/**/*.test.ts",
-    "src/**/__fixtures__/**"
+    "src/**/*.test.ts"
   ],
   "compilerOptions": {
     "noEmit": true,
@@ -19,6 +18,8 @@
     "skipLibCheck": true,
     "declaration": true,
     "declarationMap": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
     "lib": [
       "ESNext",
       "DOM",
@@ -26,8 +27,6 @@
     ],
     "types": [
       "node"
-    ],
-    "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    ]
   }
 }

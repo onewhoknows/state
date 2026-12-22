@@ -9,15 +9,8 @@
   "exports": {
     "./fe": "./src/fe/index.ts",
     "./be": "./src/be/index.ts",
-    "./be/onInput": "./src/be/onInput.ts",
-    "./be/onClick": "./src/be/onClick.ts",
-    "./be/onChange": "./src/be/onChange.ts",
-    "./be/onSubmit": "./src/be/onSubmit.ts",
-    "./be/onEvent": "./src/be/onEvent.ts",
-    "./be/setText": "./src/be/setText.ts",
-    "./be/setAttribute": "./src/be/setAttribute.ts",
     "./compile": "./src/compile/index.ts",
-    "./compiled": "./.state/index.ts"
+    "./vite": "./src/vite/vite.ts"
   },
   "publishConfig": {
     "access": "public"

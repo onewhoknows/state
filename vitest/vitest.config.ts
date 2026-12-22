@@ -1,4 +1,4 @@
-// enum/vitest/vitest.config.ts
+// state/vitest/vitest.config.ts
 
 import { defineConfig } from 'vitest/config'
 

@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { compileAll } from './compileAll.ts'
+import { compileAll, compileIncremental } from './compileAll.ts'
 
 let tmpDir: string
 
@@ -184,5 +184,50 @@ describe('compileAll — determinism', () => {
     })
 
     expect(result.files.map((f) => f.fileBase)).toEqual(['apple', 'yak', 'zebra'])
+  })
+})
+
+describe('compileIncremental', () => {
+  it('compiles a single changed file and rewrites the index', async () => {
+    const srcDir = path.join(tmpDir, 'src')
+    fs.mkdirSync(srcDir, { recursive: true })
+    fs.writeFileSync(path.join(srcDir, 'a.state.ts'),
+      'export const x = { __kind: "signal", __id: "a.x" }')
+    fs.writeFileSync(path.join(srcDir, 'b.state.ts'),
+      'export const y = { __kind: "signal", __id: "b.y" }')
+
+    const outDir = path.join(tmpDir, '.state')
+    await compileAll({ srcDir, outDir })  // initial full compile
+
+    // Now change file a and call incremental
+    fs.writeFileSync(path.join(srcDir, 'a.state.ts'),
+      'export const x = { __kind: "signal", __id: "a.x" }\nexport const z = { __kind: "signal", __id: "a.z" }')
+    await compileIncremental(path.join(srcDir, 'a.state.ts'), { srcDir, outDir })
+
+    // Proxy for a should now include z
+    const proxy = fs.readFileSync(path.join(outDir, 'a.ts'), 'utf8')
+    expect(proxy).toContain('z:')
+    // Index should still include both a and b
+    const index = fs.readFileSync(path.join(outDir, 'index.ts'), 'utf8')
+    expect(index).toContain('export { a }')
+    expect(index).toContain('export { b }')
+  })
+
+  it('deletes the proxy and rewrites the index on unlink', async () => {
+    const srcDir = path.join(tmpDir, 'src')
+    fs.mkdirSync(srcDir, { recursive: true })
+    fs.writeFileSync(path.join(srcDir, 'a.state.ts'),
+      'export const x = { __kind: "signal", __id: "a.x" }')
+
+    const outDir = path.join(tmpDir, '.state')
+    await compileAll({ srcDir, outDir })
+
+    // Simulate file deletion
+    fs.rmSync(path.join(srcDir, 'a.state.ts'))
+    await compileIncremental(path.join(srcDir, 'a.state.ts'), { srcDir, outDir })
+
+    expect(fs.existsSync(path.join(outDir, 'a.ts'))).toBe(false)
+    const index = fs.readFileSync(path.join(outDir, 'index.ts'), 'utf8')
+    expect(index).not.toContain('export { a }')
   })
 })

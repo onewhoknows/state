@@ -8,6 +8,7 @@ const ON_PREFIX = 'data-state-on-'
 const TEXT_ATTR = 'data-state-text'
 const ATTR_ATTR = 'data-state-attribute'
 const MODEL_ATTR = 'data-state-model'
+const HTML_ATTR = 'data-state-html'
 
 export function wireElement(el: Element): void {
   if (el.hasAttribute(WIRED_MARKER)) return
@@ -17,6 +18,7 @@ export function wireElement(el: Element): void {
   wireAttribute(el)
   wireModel(el)
   wireOn(el)
+  wireHtml(el)
 
   el.setAttribute(WIRED_MARKER, '')
 }
@@ -162,4 +164,35 @@ function wireSet(el: Element): void {
       signal.set(value)
     }
   }
+}
+
+function wireHtml(el: Element): void {
+  const id = el.getAttribute(HTML_ATTR)
+  if (!id) return
+
+  const source = lookup(id)
+  if (!source || (source.__kind !== 'signal' && source.__kind !== 'computed')) return
+
+  const apply = (value: unknown) => {
+    el.innerHTML = String(value ?? '')
+
+    // Wire any data-state-* attributes inside the freshly-inserted HTML.
+    // We walk descendants directly — wireTree(el) would re-enter wireElement(el)
+    // since WIRED_MARKER isn't set yet.
+    for (const descendant of Array.from(el.querySelectorAll('*'))) {
+      if (hasStateAttribute(descendant)) {
+        wireElement(descendant)
+      }
+    }
+  }
+
+  apply(source.get())
+  source.subscribe(apply)
+}
+
+function hasStateAttribute(el: Element): boolean {
+  for (const name of el.getAttributeNames()) {
+    if (name.startsWith('data-state-')) return true
+  }
+  return false
 }

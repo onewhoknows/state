@@ -1,14 +1,16 @@
-// src/vite.test.ts
+// state/src/vite/vite.test.ts
 
 import path from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
 
-const { mockCompileAll } = vi.hoisted(() => ({
+const { mockCompileAll, mockCompileIncremental } = vi.hoisted(() => ({
   mockCompileAll: vi.fn(),
+  mockCompileIncremental: vi.fn(),
 }))
 
 vi.mock('../compile/compileAll.ts', () => ({
   compileAll: mockCompileAll,
+  compileIncremental: mockCompileIncremental,
 }))
 
 import { state } from './vite.ts'
@@ -107,8 +109,21 @@ describe('state plugin — configureServer watcher', () => {
     const changeHandler = server._watcherOn.mock.calls.find(([e]) => e === 'change')![1]
     await changeHandler('/some/path/App.tsx')
 
-    expect(mockCompileAll).not.toHaveBeenCalled()
-    expect(server._wsSend).not.toHaveBeenCalled()
+    expect(mockCompileIncremental).not.toHaveBeenCalled()
+  })
+
+  it('change handler re-compiles .state.ts files', async () => {
+    const plugin = state()
+    const server = makeServer()
+      ; (plugin.configureServer as any)(server)
+
+    const changeHandler = server._watcherOn.mock.calls.find(([e]) => e === 'change')![1]
+    await changeHandler('/some/path/home.state.ts')
+
+    expect(mockCompileIncremental).toHaveBeenCalledWith(
+      '/some/path/home.state.ts',
+      expect.objectContaining({ srcDir: 'src', outDir: '.state' }),
+    )
   })
 
   it('does not trigger a full reload on .state.ts change — relies on HMR accept', async () => {
@@ -119,7 +134,7 @@ describe('state plugin — configureServer watcher', () => {
     const changeHandler = server._watcherOn.mock.calls.find(([e]) => e === 'change')![1]
     await changeHandler('/some/path/home.state.ts')
 
-    expect(mockCompileAll).toHaveBeenCalled()
+    expect(mockCompileIncremental).toHaveBeenCalled()
     expect(server._wsSend).not.toHaveBeenCalled()
   })
 })

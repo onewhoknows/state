@@ -1,27 +1,20 @@
 // src/compile/compileStateFile.ts
 
-import { build } from 'esbuild'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
-import { isStateValue } from '../fe/isStateValue.ts'
-import type { CompiledStateFile, StateKey, StateKind } from './types.ts'
-
-const STATE_KINDS: ReadonlySet<string> = new Set(['signal', 'computed', 'action'])
+import { extractKeys } from './extractKeys.ts'
+import type { CompiledStateFile } from './types.ts'
+import { validateFileBase } from './validateFileBase.ts'
 
 export async function compileStateFile(filePath: string): Promise<CompiledStateFile> {
   const abs = path.resolve(filePath)
   
   const fileBase = path.basename(abs, '.state.ts')
 
-  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fileBase)) {
-    throw new Error(
-      `[state] invalid fileBase "${fileBase}" (from ${abs}) — must be a valid ` +
-      `JavaScript identifier (letters, digits, _, $; cannot start with a digit; ` +
-      `no dots or hyphens). Rename the file to e.g. "${fileBase.replace(/[^A-Za-z0-9_$]/g, '')}.state.ts".`,
-    )
-  }
+  validateFileBase(fileBase, abs)
 
   const result = await build({
     entryPoints: [abs],
@@ -44,17 +37,7 @@ export async function compileStateFile(filePath: string): Promise<CompiledStateF
 
   try {
     const mod = await import(pathToFileURL(tmpPath).href)
-    const keys: StateKey[] = []
-
-    for (const [key, val] of Object.entries(mod)) {
-      if (isStateValue(val) && '__kind' in val) {
-        const kind = (val as { __kind: unknown }).__kind
-        if (typeof kind === 'string' && STATE_KINDS.has(kind)) {
-          keys.push({ key, kind: kind as StateKind })
-        }
-      }
-    }
-
+    const keys = extractKeys(mod)
     return { filePath: abs, fileBase, keys }
   } finally {
     fs.rmSync(tmpPath, { force: true })
