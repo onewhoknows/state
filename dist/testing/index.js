@@ -37,8 +37,8 @@ function testState() {
   }
 }
 
-// src/testing/createMountContext.ts
-function createMountContext(el) {
+// src/testing/createDomContext.ts
+function createDomContext(el) {
   return {
     doc: document,
     win: window,
@@ -48,6 +48,6 @@ function createMountContext(el) {
   };
 }
 export {
-  createMountContext,
+  createDomContext,
   testState
 };

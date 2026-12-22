@@ -14,7 +14,7 @@ beforeEach(() => {
 })
 
 describe('wireOnMount', () => {
-  it('calls the action immediately with a MountContext', () => {
+  it('calls the action immediately with a DomContext', () => {
     const handler = vi.fn()
     const a = Object.assign(
       eventListener((ctx: any) => handler(ctx)),
@@ -34,7 +34,7 @@ describe('wireOnMount', () => {
     expect(ctx.el).toBe(el)
   })
 
-  it('passes args after the MountContext', () => {
+  it('passes args after the DomContext', () => {
     const handler = vi.fn()
     const a = Object.assign(
       eventListener((ctx: any, x: string) => handler(ctx, x)),

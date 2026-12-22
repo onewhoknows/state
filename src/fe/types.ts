@@ -1,8 +1,5 @@
 // src/fe/types.ts
-//
-// The FE primitives. These are the ONLY types that cross into the compiled
-// proxy (Phase C). Nothing here is Cloudflare/Hono-specific — this is the
-// pure reactive layer.
+
 
 /**
  * A reactive value container.
@@ -19,7 +16,10 @@ export type Signal<T> = {
   get(): T
   set(v: T | ((prev: T) => T)): void
   subscribe(fn: (v: T) => void): () => void
+  /** Read the value without registering as a computed dependency. */
+  untrack(): T
 }
+
 
 /**
  * A lazily-computed, cached derivative of one or more signals.
@@ -33,7 +33,10 @@ export type Computed<T> = {
   readonly __kind: 'computed'
   get(): T
   subscribe(fn: (v: T) => void): () => void
+  /** Read the value without registering as a computed dependency. */
+  untrack(): T
 }
+
 
 /**
  * A named piece of client-side behavior.
@@ -52,8 +55,10 @@ export type Action<A extends any[] = any[], R = void> = {
   (...args: A): R
 }
 
+
 /** What `computed` tracks: a signal OR another computed. */
 export type Source = Signal<any> | Computed<any>
+
 
 /**
  * Contract for actions that respond to DOM events. Narrows BOTH `target` and
@@ -72,12 +77,14 @@ export type EventWith<E extends Element> = Event & {
   currentTarget: E
 }
 
+
 /**
  * The set of event names `addEventListener` knows about via the DOM lib.
  * Event names outside this union still work — they fall back to `Event` as
  * the payload type, matching `addEventListener`'s own overload behaviour.
  */
 export type KnownEventName = keyof GlobalEventHandlersEventMap
+
 
 /**
  * The event type `action` receives for event name `N` firing on element `E`.
@@ -102,3 +109,17 @@ export type EventFor<E extends Element, N extends string> =
 export type SignalOptions =
   | { localStorage: string }
   | { sessionStorage: string }
+
+
+/**
+ * The DOM context passed to mount listeners and onChange callbacks.
+ * `el` is the element the onMount binding is on (for mount listeners) or
+ * `document.documentElement` (for onChange, where there's no specific element).
+ */
+export type DomContext = {
+  doc: Document
+  win: Window
+  html: HTMLElement
+  body: HTMLElement
+  el: Element
+}

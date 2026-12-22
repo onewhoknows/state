@@ -148,6 +148,25 @@ describe('computed — subscribe()', () => {
     a.set(1)
     expect(b).toHaveBeenCalledTimes(1)
   })
+
+  it('untrack() reads the current value without registering a dependency', () => {
+    const a = signal(1)
+    const b = computed(() => a.get() * 2)
+    const outer = computed(() => {
+      const untracked = b.untrack()
+      return untracked + 1
+    })
+
+    expect(outer.get()).toBe(3)
+
+    // b's underlying value changes — outer should NOT recompute
+    a.set(5)
+    expect(outer.get()).toBe(3)  // cached — no dependency on b registered
+
+    // if outer reads a directly, it would update
+    // but outer only read b via untrack() → stale value
+    expect(outer.untrack()).toBe(3)
+  })
 })
 
 describe('computed — edge cases', () => {

@@ -43,6 +43,7 @@ export function computed<T>(fn: () => T): Computed<T> {
 
   const c: Computed<T> = {
     __kind: 'computed',
+    untrack: () => { recompute(); return value },
     get: () => { recompute(); track(c); return value },
     subscribe: (fn) => {
       subscribers.add(fn)

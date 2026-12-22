@@ -1,8 +1,8 @@
-import type { Action } from './types.ts';
+import type { Action, DomContext } from './types.ts';
 /**
  * Marks a function as a "mount listener" — runs once when the element it's
  * bound to (via BE `onMount`) is wired. Unlike `eventListener` (fires on DOM
- * events), this runs immediately, receiving a `MountContext` with:
+ * events), this runs immediately, receiving a `DomContext` with:
  *   - doc  — the Document
  *   - win  — the Window
  *   - html — document.documentElement (shorthand)
@@ -55,12 +55,5 @@ import type { Action } from './types.ts';
  * `mountListener` for window-level events (`resize`, `scroll` on window,
  * `visibilitychange`) — events that don't bubble to any element.
  */
-export declare function mountListener<A extends any[] = [], R = void>(fn: (context: MountContext, ...args: A) => R): Action<[MountContext, ...A], R>;
-export type MountContext = {
-    doc: Document;
-    win: Window;
-    html: HTMLElement;
-    body: HTMLElement;
-    el: Element;
-};
+export declare function mountListener<A extends any[] = [], R = void>(fn: (context: DomContext, ...args: A) => R): Action<[DomContext, ...A], R>;
 //# sourceMappingURL=mountListener.d.ts.map

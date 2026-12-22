@@ -3,7 +3,8 @@
 // src/fe/mountListener.test.ts
 
 import { describe, it, expect, vi } from 'vitest'
-import { mountListener, type MountContext } from './mountListener.ts'
+import { mountListener } from './mountListener.ts'
+import type { DomContext } from './types.ts'
 
 describe('mountListener', () => {
   it('returns a callable with __kind "action"', () => {
@@ -12,10 +13,10 @@ describe('mountListener', () => {
     expect(typeof a).toBe('function')
   })
 
-  it('calls the underlying function with a MountContext and extra args', () => {
+  it('calls the underlying function with a DomContext and extra args', () => {
     const fn = vi.fn()
     const a = mountListener(fn)
-    const ctx: MountContext = {
+    const ctx: DomContext = {
       doc: document,
       win: window,
       html: document.documentElement,
@@ -31,7 +32,7 @@ describe('mountListener', () => {
       await Promise.resolve()
       return 1
     })
-    const ctx: MountContext = {
+    const ctx: DomContext = {
       doc: document, win: window, html: document.documentElement,
       body: document.body, el: document.createElement('div'),
     }

@@ -13,6 +13,8 @@ export type Signal<T> = {
     get(): T;
     set(v: T | ((prev: T) => T)): void;
     subscribe(fn: (v: T) => void): () => void;
+    /** Read the value without registering as a computed dependency. */
+    untrack(): T;
 };
 /**
  * A lazily-computed, cached derivative of one or more signals.
@@ -26,6 +28,8 @@ export type Computed<T> = {
     readonly __kind: 'computed';
     get(): T;
     subscribe(fn: (v: T) => void): () => void;
+    /** Read the value without registering as a computed dependency. */
+    untrack(): T;
 };
 /**
  * A named piece of client-side behavior.
@@ -92,5 +96,17 @@ export type SignalOptions = {
     localStorage: string;
 } | {
     sessionStorage: string;
+};
+/**
+ * The DOM context passed to mount listeners and onChange callbacks.
+ * `el` is the element the onMount binding is on (for mount listeners) or
+ * `document.documentElement` (for onChange, where there's no specific element).
+ */
+export type DomContext = {
+    doc: Document;
+    win: Window;
+    html: HTMLElement;
+    body: HTMLElement;
+    el: Element;
 };
 //# sourceMappingURL=types.d.ts.map

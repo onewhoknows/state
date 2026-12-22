@@ -1,7 +1,8 @@
 // src/fe/signal.test.ts
 
-import { describe, it, expect, vi } from 'vitest'
 import { signal } from './signal.ts'
+import { computed } from './computed.ts'
+import { describe, it, expect, vi } from 'vitest'
 
 describe('signal — construction', () => {
   it('returns an object with __kind "signal"', () => {
@@ -150,5 +151,27 @@ describe('signal — subscribe()', () => {
     s.set(1)
     expect(fn).toHaveBeenCalledTimes(1)
     u2()
+  })
+
+  it('untrack() reads the value without registering a dependency', () => {
+    const s = signal(42)
+    expect(s.untrack()).toBe(42)
+  })
+
+  it('untrack() inside a computed does not create a dependency', () => {
+    const a = signal(1)
+    const b = signal(100)
+    const c = computed(() => a.get() + b.untrack())
+
+    expect(c.get()).toBe(101)
+
+    // b changes — c should NOT recompute (no dep registered)
+    b.set(200)
+    // a unchanged → cached value still 101
+    expect(c.get()).toBe(101)
+
+    // a changes — c recomputes and now reads new b
+    a.set(2)
+    expect(c.get()).toBe(202)
   })
 })

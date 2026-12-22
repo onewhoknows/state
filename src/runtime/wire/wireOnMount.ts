@@ -1,7 +1,7 @@
 // src/runtime/wireOnMount.ts
 //
 // Handle `data-state-on-mount` with JSON payload { id, args? }. Invokes the
-// action immediately with a MountContext:
+// action immediately with a DomContext:
 //   { doc, win, html, body, el }
 // plus any args from the payload.
 //

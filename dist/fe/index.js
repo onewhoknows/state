@@ -207,6 +207,7 @@ function signal(initial, options) {
   }
   const s = {
     __kind: "signal",
+    untrack: () => value,
     get: () => {
       track(s);
       return value;
@@ -273,6 +274,10 @@ function computed(fn) {
   };
   const c = {
     __kind: "computed",
+    untrack: () => {
+      recompute();
+      return value;
+    },
     get: () => {
       recompute();
       track(c);
@@ -306,6 +311,30 @@ function eventListener(fn) {
 // src/fe/mountListener.ts
 function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
+}
+
+// src/fe/onChange.ts
+function onChange(signal2, fn) {
+  if (typeof document === "undefined") {
+    return () => {
+    };
+  }
+  let oldValue = void 0;
+  let isFirst = true;
+  return signal2.subscribe((newValue) => {
+    const prevValue = isFirst ? void 0 : oldValue;
+    isFirst = false;
+    oldValue = newValue;
+    fn({
+      doc: document,
+      win: window,
+      html: document.documentElement,
+      body: document.body ?? document.documentElement,
+      el: document.documentElement,
+      oldValue: prevValue,
+      newValue
+    });
+  });
 }
 
 // src/runtime/registry.ts
@@ -366,38 +395,6 @@ function hydrate() {
     const source = lookup(id);
     if (source && source.__kind === "signal") {
       source.set(value);
-    }
-  }
-}
-
-// src/runtime/transferSignals.ts
-function kindOrder(v) {
-  const kind = v?.__kind;
-  if (kind === "signal") return 0;
-  if (kind === "computed") return 1;
-  return 2;
-}
-function transferSignals(oldProxy, newProxy) {
-  const keys = Object.keys(oldProxy).sort(
-    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
-  );
-  for (const key of keys) {
-    const oldVal = oldProxy[key];
-    const newVal = newProxy[key];
-    if (!oldVal || !newVal) continue;
-    if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
-      const oldSig = oldVal;
-      const newSig = newVal;
-      newSig.set(oldSig.get());
-      for (const sub of getSubscribers(oldSig)) {
-        newSig.subscribe(sub);
-      }
-    } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
-      const oldComp = oldVal;
-      const newComp = newVal;
-      for (const sub of getSubscribers(oldComp)) {
-        newComp.subscribe(sub);
-      }
     }
   }
 }
@@ -640,9 +637,9 @@ export {
   createSignals,
   eventListener,
   mountListener,
+  onChange,
   register,
   runOnDemand,
   runOnPageLoad,
-  signal,
-  transferSignals
+  signal
 };

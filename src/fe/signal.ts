@@ -20,6 +20,8 @@ export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {
   const s: Signal<T> = {
     __kind: 'signal',
 
+    untrack: () => value,
+
     get: () => {
       track(s)
       return value
