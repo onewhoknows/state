@@ -28,7 +28,10 @@ export async function compileAll(options: CompileAllOptions): Promise<CompileAll
     writeCompiledState(c, { outDir: outDirAbs, srcDir: srcDirAbs })
   }
 
-  const { path: indexPath } = writeIndex(compiled, { outDir: outDirAbs })
+  const { path: indexPath } = writeIndex(compiled, {
+    outDir: outDirAbs,
+    srcDir: srcDirAbs,
+  })
 
   return { files: compiled, indexPath }
 }
@@ -82,5 +85,6 @@ export async function compileIncremental(
     fileBase: path.basename(f, '.state.ts'),
     keys: [],
   }))
-  writeIndex(compiledForIndex, { outDir: outDirAbs })
+
+  writeIndex(compiledForIndex, { outDir: outDirAbs, srcDir: srcDirAbs })
 }

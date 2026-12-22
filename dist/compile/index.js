@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 function writeIndex(compiled, options) {
   const outDirAbs = path.resolve(options.outDir);
+  const srcDirAbs = path.resolve(options.srcDir);
   const indexPath = path.join(outDirAbs, "index.ts");
   const seen = /* @__PURE__ */ new Map();
   for (const file of compiled) {
@@ -23,10 +24,9 @@ function writeIndex(compiled, options) {
   }
   lines.push(``);
   for (const file of compiled) {
-    const relFromOut = path.relative(outDirAbs, file.filePath);
-    const relProxy = relFromOut.replace(/\.state\.ts$/, ".ts").replace(/\\/g, "/");
-    const importPath = relProxy.startsWith(".") ? relProxy : `./${relProxy}`;
-    lines.push(`export { ${file.fileBase} } from ${JSON.stringify(importPath)}`);
+    const relFromSrc = path.relative(srcDirAbs, file.filePath);
+    const relProxy = relFromSrc.replace(/\.state\.ts$/, ".ts").replace(/\\/g, "/");
+    lines.push(`export { ${file.fileBase} } from ${JSON.stringify(`./${relProxy}`)}`);
   }
   lines.push(``);
   const content = lines.join("\n");
@@ -199,7 +199,10 @@ async function compileAll(options) {
   for (const c of compiled) {
     writeCompiledState(c, { outDir: outDirAbs, srcDir: srcDirAbs });
   }
-  const { path: indexPath } = writeIndex(compiled, { outDir: outDirAbs });
+  const { path: indexPath } = writeIndex(compiled, {
+    outDir: outDirAbs,
+    srcDir: srcDirAbs
+  });
   return { files: compiled, indexPath };
 }
 function walkForStateFiles(dir, excludeDirs, outDirAbs) {
@@ -235,7 +238,7 @@ async function compileIncremental(filePath, options) {
     fileBase: path5.basename(f, ".state.ts"),
     keys: []
   }));
-  writeIndex(compiledForIndex, { outDir: outDirAbs });
+  writeIndex(compiledForIndex, { outDir: outDirAbs, srcDir: srcDirAbs });
 }
 export {
   compileAll,

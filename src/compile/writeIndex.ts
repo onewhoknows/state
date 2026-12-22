@@ -1,14 +1,4 @@
 // src/compile/writeIndex.ts
-//
-// Generate `.state/index.ts` — a barrel re-exporting every compiled proxy.
-//
-// Consumers import:
-//   import { home, login } from '@onewhoknows/state/compiled'
-// instead of importing each proxy file individually.
-//
-// Collision detection: if two source files share a `fileBase`, we error out —
-// the barrel would have duplicate export names, which is a TypeScript error
-// the user would see at .tsx-compile time. Better to fail loudly at compile time.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,6 +6,7 @@ import type { CompiledStateFile } from './types.ts'
 
 export type WriteIndexOptions = {
   outDir: string
+  srcDir: string
 }
 
 export function writeIndex(
@@ -23,9 +14,9 @@ export function writeIndex(
   options: WriteIndexOptions,
 ): { path: string; content: string } {
   const outDirAbs = path.resolve(options.outDir)
+  const srcDirAbs = path.resolve(options.srcDir)
   const indexPath = path.join(outDirAbs, 'index.ts')
 
-  // Collision detection — same fileBase from two different paths
   const seen = new Map<string, string>()
   for (const file of compiled) {
     const existing = seen.get(file.fileBase)
@@ -50,12 +41,9 @@ export function writeIndex(
   lines.push(``)
 
   for (const file of compiled) {
-    const relFromOut = path.relative(outDirAbs, file.filePath)
-    const relProxy = relFromOut
-      .replace(/\.state\.ts$/, '.ts')
-      .replace(/\\/g, '/')
-    const importPath = relProxy.startsWith('.') ? relProxy : `./${relProxy}`
-    lines.push(`export { ${file.fileBase} } from ${JSON.stringify(importPath)}`)
+    const relFromSrc = path.relative(srcDirAbs, file.filePath)
+    const relProxy = relFromSrc.replace(/\.state\.ts$/, '.ts').replace(/\\/g, '/')
+    lines.push(`export { ${file.fileBase} } from ${JSON.stringify(`./${relProxy}`)}`)
   }
 
   lines.push(``)
