@@ -274,6 +274,34 @@ function lookup(id) {
   return registry.get(id);
 }
 
+// src/fe/createSignals.ts
+function createSignals(factory, options) {
+  const result = factory();
+  if (options?.id) {
+    const prefix = options.id;
+    for (const [key, val] of Object.entries(result)) {
+      if (val && (typeof val === "object" || typeof val === "function") && "__kind" in val) {
+        Object.assign(val, { __id: `${prefix}.${key}` });
+      }
+    }
+    register(result);
+  }
+  return {
+    ...result,
+    dispose: () => {
+      for (const val of Object.values(result)) {
+        if (val && (typeof val === "object" || typeof val === "function") && "__kind" in val) {
+          const kind = val.__kind;
+          if (kind === "signal" || kind === "computed") {
+            const subs = getSubscribers(val);
+            subs.clear();
+          }
+        }
+      }
+    }
+  };
+}
+
 // src/runtime/hydrate.ts
 var STATE_SCRIPT_ID = "onewhoknows-state";
 function hydrate() {
@@ -561,6 +589,7 @@ function runOnDemand(root = document) {
 export {
   batch,
   computed,
+  createSignals,
   eventListener,
   mountListener,
   register,

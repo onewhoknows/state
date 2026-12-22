@@ -19,3 +19,14 @@ export function startStorageSync(): void {
   window.addEventListener('storage', handleStorageEvent as (e: StorageEvent) => void)
   document.addEventListener('visibilitychange', handleVisibilityChange)
 }
+
+/**
+ * Reset the internal "already started" flag — for testing only.
+ * Does NOT detach existing listeners (DOM listeners aren't removable without
+ * references). After reset, `startStorageSync()` will attach a fresh set on
+ * top of any old ones. Old handlers read from `signalsByKey` which `testState()`
+ * clears, so they're effectively no-ops in tests.
+ */
+export function resetStorageSync(): void {
+  storageSyncStarted = false
+}
