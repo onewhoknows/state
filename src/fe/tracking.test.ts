@@ -1,0 +1,38 @@
+// src/fe/subscribers.test.ts
+
+import { describe, it, expect } from 'vitest'
+import { attachSubscribers, getSubscribers } from './subscribers.ts'
+import { signal } from './signal.ts'
+import { computed } from './computed.ts'
+import type { Signal, Computed } from './types.ts'
+
+describe('attachSubscribers / getSubscribers', () => {
+  it('signal() attaches a subscriber set retrievable via getSubscribers', () => {
+    const s = signal(0)
+    const subs = getSubscribers(s)
+    expect(subs).toBeInstanceOf(Set)
+  })
+
+  it('computed() attaches a subscriber set retrievable via getSubscribers', () => {
+    const c = computed(() => 1)
+    const subs = getSubscribers(c)
+    expect(subs).toBeInstanceOf(Set)
+  })
+
+  it('returns an empty set for a source that was never attached', () => {
+    const fake = { __kind: 'signal' } as Signal<unknown>
+    expect(getSubscribers(fake).size).toBe(0)
+  })
+
+  it('returns an empty set for an unknown computed', () => {
+    const fake = { __kind: 'computed' } as Computed<unknown>
+    expect(getSubscribers(fake).size).toBe(0)
+  })
+
+  it('attachSubscribers replaces a previously attached set', () => {
+    const s = signal(0)
+    const custom = new Set<(v: number) => void>()
+    attachSubscribers(s, custom)
+    expect(getSubscribers(s)).toBe(custom)
+  })
+})

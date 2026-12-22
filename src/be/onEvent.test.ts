@@ -1,0 +1,161 @@
+// src/be/onEvent.test.ts
+
+import { describe, it, expect } from 'vitest'
+import { onEvent } from './onEvent.ts'
+import { action } from '../fe/action.ts'
+import type { Action, EventWith } from '../fe/types.ts'
+
+function mockAction<E extends Element, A extends any[] = []>(
+  id: string,
+): Action<[EventWith<E>, ...A]> {
+  return { __kind: 'action', __id: id } as unknown as Action<[EventWith<E>, ...A]>
+}
+
+describe('onEvent — basic', () => {
+  it('emits data-state-on-<eventName> with JSON payload', () => {
+    expect(onEvent('click', mockAction<HTMLButtonElement>('home.click')))
+      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'home.click', args: [] }) })
+  })
+
+  it('event name flows into the attribute key', () => {
+    expect(Object.keys(onEvent('keydown', mockAction<HTMLInputElement>('x'))))
+      .toEqual(['data-state-on-keydown'])
+  })
+})
+
+describe('onEvent — known DOM events get typed event payloads', () => {
+  it('click → MouseEvent', () => {
+    const a = Object.assign(
+      action((e: MouseEvent) => { void e.button }),
+      { __id: 'home.click' } as const,
+    )
+    const result = onEvent('click', a as any as Action<[EventWith<HTMLButtonElement>]>)
+    expect(Object.keys(result)).toEqual(['data-state-on-click'])
+  })
+
+  it('keydown → KeyboardEvent', () => {
+    const a = Object.assign(
+      action((e: KeyboardEvent) => { void e.key }),
+      { __id: 'home.keydown' } as const,
+    )
+    const result = onEvent('keydown', a as any as Action<[EventWith<HTMLInputElement>]>)
+    expect(Object.keys(result)).toEqual(['data-state-on-keydown'])
+  })
+
+  it('rejects wrong event type at compile time (KeyboardEvent for click)', () => {
+    const wrong = Object.assign(
+      action((e: KeyboardEvent) => { }),
+      { __id: 'home.wrong' } as const,
+    ) as unknown as Action<[KeyboardEvent]>
+    // @ts-expect-error — KeyboardEvent doesn't match MouseEvent
+    expect(() => onEvent('click', wrong)).not.toThrow()
+  })
+
+  it('custom event falls back to Event', () => {
+    const a = Object.assign(
+      action((e: Event) => { }),
+      { __id: 'home.custom' } as const,
+    )
+    const result = onEvent('custom-event', a as any as Action<[EventWith<HTMLDivElement>]>)
+    expect(Object.keys(result)).toEqual(['data-state-on-custom-event'])
+  })
+})
+
+describe('onEvent — args', () => {
+  it('emits args when provided', () => {
+    const result = onEvent(
+      'click',
+      mockAction<HTMLButtonElement, [{ id: number }]>('home.deleteTodo'),
+      { args: [{ id: 42 }] },
+    )
+    expect(result).toEqual({
+      'data-state-on-click': JSON.stringify({ id: 'home.deleteTodo', args: [{ id: 42 }] }),
+    })
+  })
+
+  it('emits multiple args', () => {
+    const result = onEvent(
+      'click',
+      mockAction<HTMLButtonElement, [string, number]>('home.log'),
+      { args: ['hello', 1] },
+    )
+    expect(result).toEqual({
+      'data-state-on-click': JSON.stringify({ id: 'home.log', args: ['hello', 1] }),
+    })
+  })
+})
+
+describe('onEvent — listener options', () => {
+  it('emits options object in payload', () => {
+    const result = onEvent('scroll', mockAction<HTMLDivElement>('home.scroll'), {
+      options: { passive: true },
+    })
+    expect(result).toEqual({
+      'data-state-on-scroll': JSON.stringify({
+        id: 'home.scroll',
+        args: [],
+        options: { passive: true },
+      }),
+    })
+  })
+
+  it('normalizes boolean options true → { capture: true }', () => {
+    const result = onEvent('click', mockAction<HTMLButtonElement>('home.click'), {
+      options: true,
+    })
+    expect(result).toEqual({
+      'data-state-on-click': JSON.stringify({
+        id: 'home.click',
+        args: [],
+        options: { capture: true },
+      }),
+    })
+  })
+
+  it('omits options for boolean false (default behaviour)', () => {
+    const result = onEvent('click', mockAction<HTMLButtonElement>('home.click'), {
+      options: false,
+    })
+    expect(result).toEqual({
+      'data-state-on-click': JSON.stringify({ id: 'home.click', args: [] }),
+    })
+  })
+
+  it('omits empty options object', () => {
+    const result = onEvent('click', mockAction<HTMLButtonElement>('home.click'), {
+      options: {},
+    })
+    expect(result).toEqual({
+      'data-state-on-click': JSON.stringify({ id: 'home.click', args: [] }),
+    })
+  })
+
+  it('emits args and options together', () => {
+    const result = onEvent(
+      'click',
+      mockAction<HTMLButtonElement, [{ id: number }]>('home.delete'),
+      { args: [{ id: 1 }], options: { once: true } },
+    )
+    expect(result).toEqual({
+      'data-state-on-click': JSON.stringify({
+        id: 'home.delete',
+        args: [{ id: 1 }],
+        options: { once: true },
+      }),
+    })
+  })
+})
+
+describe('onEvent — runtime guard', () => {
+  it('throws when given a raw action (no __id)', () => {
+    const raw = action(() => { })
+    expect(() => onEvent('click', raw as any))
+      .toThrow(/@onewhoknows\/state\/onEvent/)
+  })
+
+  it('error message names the correct import path', () => {
+    const raw = action(() => { })
+    expect(() => onEvent('click', raw as any))
+      .toThrow(/@onewhoknows\/state\/compiled/)
+  })
+})

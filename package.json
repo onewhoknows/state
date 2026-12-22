@@ -1,0 +1,65 @@
+{
+  "name": "@onewhoknows/state",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "author": "https://github.com/onewhoknows",
+  "homepage": "https://github.com/onewhoknows/state#readme",
+  "description": "Type-safe, JSON-serializable, reactive state for Hono applications!",
+  "exports": {
+    "./fe": "./src/fe/index.ts",
+    "./be": "./src/be/index.ts",
+    "./be/onInput": "./src/be/onInput.ts",
+    "./be/onClick": "./src/be/onClick.ts",
+    "./be/onChange": "./src/be/onChange.ts",
+    "./be/onSubmit": "./src/be/onSubmit.ts",
+    "./be/onEvent": "./src/be/onEvent.ts",
+    "./be/setText": "./src/be/setText.ts",
+    "./be/setAttribute": "./src/be/setAttribute.ts",
+    "./compile": "./src/compile/index.ts",
+    "./compiled": "./.state/index.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "src",
+    "dist",
+    "!src/**/*.test.ts",
+    "vitest/badge.svg",
+    "vitest/vitest.config.ts"
+  ],
+  "scripts": {
+    "prepublishOnly": "npm run build",
+    "lib:pack": "npm run build && scripts lib:pack",
+    "git:push": "npm run build && scripts git:push",
+    "build": "npm run lib:build && scripts test:build",
+    "lib:build": "scripts lib:build src/fe/index.ts src/be/index.ts src/compile/index.ts"
+  },
+  "peerDependencies": {
+    "esbuild": ">=0.20",
+    "hono": ">=4",
+    "vite": ">=6"
+  },
+  "peerDependenciesMeta": {
+    "esbuild": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@onewhoknows/scripts": "^1.0.0",
+    "@types/node": "^26.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "esbuild": "^0.28.0",
+    "hono": "^5.0.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.0.0",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,0 +1,154 @@
+// src/fe/signal.test.ts
+
+import { describe, it, expect, vi } from 'vitest'
+import { signal } from './signal.ts'
+
+describe('signal — construction', () => {
+  it('returns an object with __kind "signal"', () => {
+    const s = signal(0)
+    expect(s.__kind).toBe('signal')
+  })
+
+  it('preserves the initial value through get()', () => {
+    expect(signal(42).get()).toBe(42)
+    expect(signal('hi').get()).toBe('hi')
+    expect(signal(true).get()).toBe(true)
+    expect(signal<number | null>(null).get()).toBeNull()
+  })
+})
+
+describe('signal — set()', () => {
+  it('assigns a plain value', () => {
+    const s = signal(0)
+    s.set(5)
+    expect(s.get()).toBe(5)
+  })
+
+  it('calls an updater function with the current value', () => {
+    const s = signal(10)
+    s.set((prev) => prev + 5)
+    expect(s.get()).toBe(15)
+  })
+
+  it('updater chaining produces expected accumulations', () => {
+    const s = signal(0)
+    s.set((p) => p + 1)
+    s.set((p) => p + 1)
+    s.set((p) => p + 1)
+    expect(s.get()).toBe(3)
+  })
+
+  it('does NOT notify subscribers when the new value equals the old (Object.is)', () => {
+    const s = signal(5)
+    const fn = vi.fn()
+    s.subscribe(fn)
+    fn.mockClear()
+
+    s.set(5)
+    expect(fn).not.toHaveBeenCalled()
+
+    s.set((p) => p)
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('treats NaN as equal to NaN (Object.is semantics)', () => {
+    const s = signal<number>(NaN)
+    const fn = vi.fn()
+    s.subscribe(fn)
+    fn.mockClear()
+
+    s.set(NaN)
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('notifies subscribers when the value actually changes', () => {
+    const s = signal(0)
+    const fn = vi.fn()
+    s.subscribe(fn)
+    fn.mockClear()
+
+    s.set(1)
+    expect(fn).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('signal — subscribe()', () => {
+  it('calls the subscriber immediately with the current value (initial render)', () => {
+    const s = signal('hello')
+    const fn = vi.fn()
+    s.subscribe(fn)
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(fn).toHaveBeenCalledWith('hello')
+  })
+
+  it('calls the subscriber on every subsequent set', () => {
+    const s = signal(0)
+    const fn = vi.fn()
+    s.subscribe(fn)
+    fn.mockClear()
+
+    s.set(1)
+    s.set(2)
+    s.set(3)
+    expect(fn.mock.calls).toEqual([[1], [2], [3]])
+  })
+
+  it('returns an unsubscribe function that stops further calls', () => {
+    const s = signal(0)
+    const fn = vi.fn()
+    const unsub = s.subscribe(fn)
+    fn.mockClear()
+
+    s.set(1)
+    expect(fn).toHaveBeenCalledTimes(1)
+
+    unsub()
+    s.set(2)
+    expect(fn).toHaveBeenCalledTimes(1)  // no new call
+  })
+
+  it('notifies multiple subscribers', () => {
+    const s = signal(0)
+    const a = vi.fn()
+    const b = vi.fn()
+    const c = vi.fn()
+    s.subscribe(a)
+    s.subscribe(b)
+    s.subscribe(c)
+    a.mockClear(); b.mockClear(); c.mockClear()
+
+    s.set(1)
+    expect(a).toHaveBeenCalledWith(1)
+    expect(b).toHaveBeenCalledWith(1)
+    expect(c).toHaveBeenCalledWith(1)
+  })
+
+  it('is safe when a subscriber unsubscribes itself during notification (snapshot iteration)', () => {
+    const s = signal(0)
+    const b = vi.fn()
+    let unsubA: (() => void) | undefined
+    const a = vi.fn(() => { unsubA?.() })
+    unsubA = s.subscribe(a)   // immediate call → unsubA is undefined → no-op; then unsubA assigned
+    s.subscribe(b)            // immediate call → fine
+    a.mockClear()
+    b.mockClear()
+
+    s.set(1)                  // snapshot taken → a runs (unsubscribes itself), b still runs
+    expect(a).toHaveBeenCalledTimes(1)
+    expect(b).toHaveBeenCalledTimes(1)
+  })
+
+  it('supports multiple subscribe/unsubscribe cycles', () => {
+    const s = signal(0)
+    const fn = vi.fn()
+
+    const u1 = s.subscribe(fn)
+    u1()
+    const u2 = s.subscribe(fn)  // re-subscribe same fn
+    fn.mockClear()
+
+    s.set(1)
+    expect(fn).toHaveBeenCalledTimes(1)
+    u2()
+  })
+})
