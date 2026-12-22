@@ -2,7 +2,8 @@
 
 import path from 'node:path'
 import type { Plugin } from 'vite'
-import { compileAll, compileIncremental } from '../compile/compileAll.ts'
+import { compileAll } from '../compile/compileAll.ts'
+import { compileIncremental } from '../compile/compileIncremental.ts'
 
 export type StatePluginOptions = {
   /** Directory to scan for `.state.ts` files. Default: `src`. */

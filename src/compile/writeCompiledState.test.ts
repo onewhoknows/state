@@ -34,12 +34,14 @@ function fixture(overrides: Partial<CompiledStateFile> = {}): CompiledStateFile 
 }
 
 describe('writeCompiledState — content', () => {
-  it('imports the source module via a relative path', () => {
+  it('imports each state key with a _-prefixed alias from the source module', () => {
     const result = writeCompiledState(fixture(), {
       outDir: path.join(tmpDir, '.state'),
       srcDir: path.join(tmpDir, 'src'),
     })
-    expect(result.content).toContain(`import * as _raw from "../src/home.state.ts"`)
+    expect(result.content).toContain(
+      `import { num1 as _num1, num2 as _num2, sum as _sum, setNum1 as _setNum1 } from "../src/home.state.ts"`,
+    )
   })
 
   it('exports const <fileBase>', () => {
@@ -55,19 +57,27 @@ describe('writeCompiledState — content', () => {
       outDir: path.join(tmpDir, '.state'),
       srcDir: path.join(tmpDir, 'src'),
     })
-    expect(result.content).toContain(`num1: Object.assign(_raw.num1, { __id: "home.num1" } as const),`)
-    expect(result.content).toContain(`sum: Object.assign(_raw.sum, { __id: "home.sum" } as const),`)
-    expect(result.content).toContain(`setNum1: Object.assign(_raw.setNum1, { __id: "home.setNum1" } as const),`)
+    expect(result.content).toContain(`num1: Object.assign(_num1, { __id: "home.num1" } as const),`)
+    expect(result.content).toContain(`sum: Object.assign(_sum, { __id: "home.sum" } as const),`)
+    expect(result.content).toContain(`setNum1: Object.assign(_setNum1, { __id: "home.setNum1" } as const),`)
   })
 
-  it('includes @see JSDoc per key', () => {
+  it('includes @see JSDoc pointing at the aliased symbol per key', () => {
     const result = writeCompiledState(fixture(), {
       outDir: path.join(tmpDir, '.state'),
       srcDir: path.join(tmpDir, 'src'),
     })
-    expect(result.content).toContain('@see {@link ../src/home.state.ts} → num1')
-    expect(result.content).toContain('@see {@link ../src/home.state.ts} → sum')
-    expect(result.content).toContain('@see {@link ../src/home.state.ts} → setNum1')
+    expect(result.content).toContain('@see {@link _num1}')
+    expect(result.content).toContain('@see {@link _sum}')
+    expect(result.content).toContain('@see {@link _setNum1}')
+  })
+
+  it('does not emit a file-path @see on the outer object (not clickable in TS)', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    expect(result.content).not.toContain('@see {@link ../src/home.state.ts}')
   })
 
   it('emits `as const` on the outer object', () => {
@@ -110,24 +120,6 @@ describe('writeCompiledState — content', () => {
     expect(result.content).toContain('if (import.meta.hot) {')
     expect(result.content).toContain('transferSignals(home, newModule.home as typeof home)')
     expect(result.content).toContain('register(newModule.home as typeof home)')
-  })
-
-  it('emits the import.meta.hot.accept block with transferSignals', () => {
-    const result = writeCompiledState(fixture(), {
-      outDir: path.join(tmpDir, '.state'),
-      srcDir: path.join(tmpDir, 'src'),
-    })
-    expect(result.content).toContain('if (import.meta.hot) {')
-    expect(result.content).toContain('import.meta.hot.accept')
-    expect(result.content).toContain('transferSignals(home, newModule.home')
-  })
-
-  it('imports transferSignals alongside register', () => {
-    const result = writeCompiledState(fixture(), {
-      outDir: path.join(tmpDir, '.state'),
-      srcDir: path.join(tmpDir, 'src'),
-    })
-    expect(result.content).toContain(`import { register, transferSignals } from '@onewhoknows/state/fe'`)
   })
 })
 

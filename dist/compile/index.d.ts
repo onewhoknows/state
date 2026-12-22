@@ -1,7 +1,8 @@
+export { compileAll } from './compileAll.ts';
 export { writeIndex } from './writeIndex.ts';
 export { compileStateFile } from './compileStateFile.ts';
 export { compileStateFiles } from './compileStateFiles.ts';
 export { writeCompiledState } from './writeCompiledState.ts';
-export { compileAll, compileIncremental } from './compileAll.ts';
+export { compileIncremental } from './compileIncremental.ts';
 export type { StateKind, StateKey, CompiledStateFile, CompileAllOptions, CompileAllResult, } from './types.ts';
 //# sourceMappingURL=index.d.ts.map

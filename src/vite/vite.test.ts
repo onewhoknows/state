@@ -10,6 +10,9 @@ const { mockCompileAll, mockCompileIncremental } = vi.hoisted(() => ({
 
 vi.mock('../compile/compileAll.ts', () => ({
   compileAll: mockCompileAll,
+}))
+
+vi.mock('../compile/compileIncremental.ts', () => ({
   compileIncremental: mockCompileIncremental,
 }))
 
@@ -125,6 +128,7 @@ describe('state plugin — configureServer watcher', () => {
       expect.objectContaining({ srcDir: 'src', outDir: '.state' }),
     )
   })
+
 
   it('does not trigger a full reload on .state.ts change — relies on HMR accept', async () => {
     const plugin = state()
