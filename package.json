@@ -43,7 +43,7 @@
     "lib:pack": "npm run build && scripts lib:pack",
     "git:push": "npm run build && scripts git:push",
     "build": "npm run lib:build && scripts test:build",
-    "lib:build": "scripts lib:build src/fe/index.ts src/be/index.ts src/compile/index.ts"
+    "lib:build": "scripts lib:build src/fe/index.ts src/be/index.ts src/compile/index.ts src/ssr/index.ts src/vite/vite.ts"
   },
   "peerDependencies": {
     "esbuild": ">=0.20",
