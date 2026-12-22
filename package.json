@@ -7,10 +7,26 @@
   "homepage": "https://github.com/onewhoknows/state#readme",
   "description": "Type-safe, JSON-serializable, reactive state for Hono applications!",
   "exports": {
-    "./fe": "./src/fe/index.ts",
-    "./be": "./src/be/index.ts",
-    "./compile": "./src/compile/index.ts",
-    "./vite": "./src/vite/vite.ts"
+    "./fe": {
+      "types": "./dist/fe/index.d.ts",
+      "import": "./dist/fe/index.js"
+    },
+    "./be": {
+      "types": "./dist/be/index.d.ts",
+      "import": "./dist/be/index.js"
+    },
+    "./compile": {
+      "types": "./dist/compile/index.d.ts",
+      "import": "./dist/compile/index.js"
+    },
+    "./ssr": {
+      "types": "./dist/ssr/index.d.ts",
+      "import": "./dist/ssr/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite/vite.d.ts",
+      "import": "./dist/vite/vite.js"
+    }
   },
   "publishConfig": {
     "access": "public"
@@ -31,7 +47,7 @@
   },
   "peerDependencies": {
     "esbuild": ">=0.20",
-    "hono": ">=4",
+    "hono": ">=5",
     "vite": ">=6"
   },
   "peerDependenciesMeta": {
