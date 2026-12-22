@@ -294,6 +294,38 @@ function hydrate() {
   }
 }
 
+// src/runtime/transferSignals.ts
+function kindOrder(v) {
+  const kind = v?.__kind;
+  if (kind === "signal") return 0;
+  if (kind === "computed") return 1;
+  return 2;
+}
+function transferSignals(oldProxy, newProxy) {
+  const keys = Object.keys(oldProxy).sort(
+    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
+  );
+  for (const key of keys) {
+    const oldVal = oldProxy[key];
+    const newVal = newProxy[key];
+    if (!oldVal || !newVal) continue;
+    if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
+      const oldSig = oldVal;
+      const newSig = newVal;
+      newSig.set(oldSig.get());
+      for (const sub of getSubscribers(oldSig)) {
+        newSig.subscribe(sub);
+      }
+    } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
+      const oldComp = oldVal;
+      const newComp = newVal;
+      for (const sub of getSubscribers(oldComp)) {
+        newComp.subscribe(sub);
+      }
+    }
+  }
+}
+
 // src/runtime/wire/wireSet.ts
 var SET_PREFIX = "data-state-set-";
 function wireSet(el) {
@@ -534,5 +566,6 @@ export {
   register,
   runOnDemand,
   runOnPageLoad,
-  signal
+  signal,
+  transferSignals
 };
