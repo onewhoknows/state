@@ -34,7 +34,7 @@ describe('compileIncremental', () => {
       'export const x = { __kind: "signal", __id: "a.x" }\nexport const z = { __kind: "signal", __id: "a.z" }')
     await compileIncremental(path.join(srcDir, 'a.state.ts'), { srcDir, outDir })
 
-    const proxy = fs.readFileSync(path.join(outDir, 'a.ts'), 'utf8')
+    const proxy = fs.readFileSync(path.join(outDir, 'a.js'), 'utf8')
     expect(proxy).toContain('z:')
     const index = fs.readFileSync(path.join(outDir, 'index.ts'), 'utf8')
     expect(index).toContain('export { a }')
@@ -53,7 +53,8 @@ describe('compileIncremental', () => {
     fs.rmSync(path.join(srcDir, 'a.state.ts'))
     await compileIncremental(path.join(srcDir, 'a.state.ts'), { srcDir, outDir })
 
-    expect(fs.existsSync(path.join(outDir, 'a.ts'))).toBe(false)
+    expect(fs.existsSync(path.join(outDir, 'a.js'))).toBe(false)
+    expect(fs.existsSync(path.join(outDir, 'a.d.ts'))).toBe(false)
     const index = fs.readFileSync(path.join(outDir, 'index.ts'), 'utf8')
     expect(index).not.toContain('export { a }')
   })

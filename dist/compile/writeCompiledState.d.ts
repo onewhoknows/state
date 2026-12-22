@@ -4,7 +4,7 @@ export type WriteCompiledStateOptions = {
     srcDir: string;
 };
 export declare function writeCompiledState(compiled: CompiledStateFile, options: WriteCompiledStateOptions): {
-    path: string;
-    content: string;
+    jsPath: string;
+    dtsPath: string;
 };
 //# sourceMappingURL=writeCompiledState.d.ts.map

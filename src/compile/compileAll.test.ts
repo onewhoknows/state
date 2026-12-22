@@ -36,10 +36,12 @@ describe('compileAll — end-to-end', () => {
 
   it('writes compiled proxy files at mirrored paths', async () => {
     const outDir = path.join(tmpDir, '.state')
-    const result = await compileAll({ srcDir: FIXTURES, outDir })
+    await compileAll({ srcDir: FIXTURES, outDir })
 
-    expect(fs.existsSync(path.join(outDir, 'home.ts'))).toBe(true)
-    expect(fs.existsSync(path.join(outDir, 'nested', 'login.ts'))).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'home.js'))).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'home.d.ts'))).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'nested', 'login.js'))).toBe(true)
+    expect(fs.existsSync(path.join(outDir, 'nested', 'login.d.ts'))).toBe(true)
   })
 
   it('writes an index barrel at <outDir>/index.ts', async () => {
@@ -58,10 +60,15 @@ describe('compileAll — end-to-end', () => {
     const outDir = path.join(tmpDir, '.state')
     await compileAll({ srcDir: FIXTURES, outDir })
 
-    const homeProxy = fs.readFileSync(path.join(outDir, 'home.ts'), 'utf8')
-    expect(homeProxy).toContain('num1: Object.assign(_num1, { __id: "home.num1" } as const),')
-    expect(homeProxy).toContain('setNum1: Object.assign(_setNum1, { __id: "home.setNum1" } as const),')
-    expect(homeProxy).not.toContain('HELPER')
+    const homeJs = fs.readFileSync(path.join(outDir, 'home.js'), 'utf8')
+    expect(homeJs).toContain('num1: Object.assign(num1, { __id: "home.num1" }),')
+    expect(homeJs).toContain('setNum1: Object.assign(setNum1, { __id: "home.setNum1" }),')
+    expect(homeJs).not.toContain('HELPER')
+
+    const homeDts = fs.readFileSync(path.join(outDir, 'home.d.ts'), 'utf8')
+    expect(homeDts).toContain('@see {@link _num1}')
+    expect(homeDts).toContain('@see {@link _setNum1}')
+    expect(homeDts).toContain('typeof _num1 & { readonly __id: "home.num1" }')
   })
 })
 

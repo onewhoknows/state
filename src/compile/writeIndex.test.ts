@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 // src/compile/writeIndex.test.ts
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
@@ -37,8 +39,8 @@ describe('writeIndex — barrel content', () => {
       srcDir: path.join(tmpDir, 'src'),
     })
 
-    expect(result.content).toContain('export { home } from "./home.ts"')
-    expect(result.content).toContain('export { login } from "./auth/login.ts"')
+    expect(result.content).toContain('export { home } from "./home.js"')
+    expect(result.content).toContain('export { login } from "./auth/login.js"')
   })
 
   it('includes a source comment for each file', () => {

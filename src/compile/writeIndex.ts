@@ -42,7 +42,7 @@ export function writeIndex(
 
   for (const file of compiled) {
     const relFromSrc = path.relative(srcDirAbs, file.filePath)
-    const relProxy = relFromSrc.replace(/\.state\.ts$/, '.ts').replace(/\\/g, '/')
+    const relProxy = relFromSrc.replace(/\.state\.ts$/, '.js').replace(/\\/g, '/')
     lines.push(`export { ${file.fileBase} } from ${JSON.stringify(`./${relProxy}`)}`)
   }
 

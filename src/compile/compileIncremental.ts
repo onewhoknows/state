@@ -29,8 +29,9 @@ export async function compileIncremental(
   } else {
     // File removed — delete its proxy
     const relFromSrc = path.relative(srcDirAbs, absPath)
-    const proxyPath = path.join(outDirAbs, relFromSrc.replace(/\.state\.ts$/, '.ts'))
-    fs.rmSync(proxyPath, { force: true })
+    const base = relFromSrc.replace(/\.state\.ts$/, '')
+    fs.rmSync(path.join(outDirAbs, `${base}.js`), { force: true })
+    fs.rmSync(path.join(outDirAbs, `${base}.d.ts`), { force: true })
   }
 
   // Re-write the index from a fresh walk (cheap — no esbuild)
