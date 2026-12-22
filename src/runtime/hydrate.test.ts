@@ -6,7 +6,7 @@ import { hydrate } from './hydrate.ts'
 import { register, clearRegistry } from './registry.ts'
 import { signal } from '../fe/signal.ts'
 import { computed } from '../fe/computed.ts'
-import { action } from '../fe/action.ts'
+import { eventListener } from '../fe/eventListener.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -101,7 +101,7 @@ describe('hydrate — non-signal sources', () => {
   })
 
   it('skips action sources', () => {
-    const a = Object.assign(action(() => { }), { __id: 'home.fn' } as const)
+    const a = Object.assign(eventListener(() => { }), { __id: 'home.fn' } as const)
     register({ fn: a })
     addStateScript({ 'home.fn': 'anything' })
 

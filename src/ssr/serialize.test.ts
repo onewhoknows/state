@@ -5,7 +5,7 @@ import { serializeState, stateToJSON } from './serialize.ts'
 import { register, clearRegistry } from '../runtime/registry.ts'
 import { signal } from '../fe/signal.ts'
 import { computed } from '../fe/computed.ts'
-import { action } from '../fe/action.ts'
+import { eventListener } from '../fe/eventListener.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -41,7 +41,7 @@ describe('serializeState — filtering', () => {
   })
 
   it('excludes actions', () => {
-    const fn = Object.assign(action(() => { }), { __id: 'home.fn' } as const)
+    const fn = Object.assign(eventListener(() => { }), { __id: 'home.fn' } as const)
     register({ fn })
     expect(serializeState()).toEqual({})
   })
@@ -49,7 +49,7 @@ describe('serializeState — filtering', () => {
   it('mixes signals with computeds and actions correctly', () => {
     const a = Object.assign(signal(1), { __id: 'home.a' } as const)
     const b = Object.assign(computed(() => a.get() * 2), { __id: 'home.b' } as const)
-    const c = Object.assign(action(() => { }), { __id: 'home.c' } as const)
+    const c = Object.assign(eventListener(() => { }), { __id: 'home.c' } as const)
     register({ a, b, c })
 
     expect(serializeState()).toEqual({ 'home.a': 1 })

@@ -64,13 +64,18 @@ function flush() {
   }
 }
 
-// src/fe/persist.ts
+// src/fe/persist/signalsByKey.ts
+var signalsByKey = /* @__PURE__ */ new Map();
+
+// src/fe/persist/createPersist.ts
 function createPersist(config) {
   if ("localStorage" in config) {
     return { type: "localStorage", key: config.localStorage };
   }
   return { type: "sessionStorage", key: config.sessionStorage };
 }
+
+// src/fe/persist/readPersist.ts
 function readPersist(info) {
   try {
     const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
@@ -82,6 +87,8 @@ function readPersist(info) {
     return void 0;
   }
 }
+
+// src/fe/persist/writePersist.ts
 function writePersist(info, value) {
   try {
     const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
@@ -89,6 +96,68 @@ function writePersist(info, value) {
     storage.setItem(info.key, JSON.stringify(value));
   } catch {
   }
+}
+
+// src/fe/persist/registerPersistKey.ts
+function registerPersistKey(key, signal2, initial) {
+  let arr = signalsByKey.get(key);
+  if (!arr) {
+    arr = [];
+    signalsByKey.set(key, arr);
+  }
+  arr.push({ signal: signal2, initial });
+}
+
+// src/fe/persist/handleStorageEvent.ts
+function handleStorageEvent(e) {
+  if (!e.key) return;
+  if (e.storageArea !== localStorage) return;
+  const entries = signalsByKey.get(e.key);
+  if (!entries) return;
+  if (e.newValue === null) {
+    for (const { signal: signal2, initial } of entries) signal2.set(initial);
+    return;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(e.newValue);
+  } catch {
+    return;
+  }
+  for (const { signal: signal2 } of entries) {
+    signal2.set(parsed);
+  }
+}
+
+// src/fe/persist/handleVisibilityChange.ts
+function handleVisibilityChange() {
+  if (document.visibilityState !== "visible") return;
+  for (const [key, entries] of signalsByKey) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) {
+      for (const { signal: signal2, initial } of entries) {
+        signal2.set(initial);
+      }
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      for (const { signal: signal2 } of entries) {
+        signal2.set(parsed);
+      }
+    } catch {
+    }
+  }
+}
+
+// src/fe/persist/startStorageSync.ts
+var storageSyncStarted = false;
+function startStorageSync() {
+  if (storageSyncStarted) return;
+  storageSyncStarted = true;
+  if (typeof window === "undefined") return;
+  window.addEventListener("storage", handleStorageEvent);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
 // src/fe/signal.ts
@@ -126,6 +195,9 @@ function signal(initial, options) {
     }
   };
   attachSubscribers(s, subscribers);
+  if (persist) {
+    registerPersistKey(persist.key, s, initial);
+  }
   return s;
 }
 
@@ -178,8 +250,13 @@ function computed(fn) {
   return c;
 }
 
-// src/fe/action.ts
-function action(fn) {
+// src/fe/eventListener.ts
+function eventListener(fn) {
+  return Object.assign(fn, { __kind: "action" });
+}
+
+// src/fe/mountListener.ts
+function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
 }
 
@@ -195,38 +272,6 @@ function register(state) {
 }
 function lookup(id) {
   return registry.get(id);
-}
-
-// src/runtime/transferSignals.ts
-function kindOrder(v) {
-  const kind = v?.__kind;
-  if (kind === "signal") return 0;
-  if (kind === "computed") return 1;
-  return 2;
-}
-function transferSignals(oldProxy, newProxy) {
-  const keys = Object.keys(oldProxy).sort(
-    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
-  );
-  for (const key of keys) {
-    const oldVal = oldProxy[key];
-    const newVal = newProxy[key];
-    if (!oldVal || !newVal) continue;
-    if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
-      const oldSig = oldVal;
-      const newSig = newVal;
-      newSig.set(oldSig.get());
-      for (const sub of getSubscribers(oldSig)) {
-        newSig.subscribe(sub);
-      }
-    } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
-      const oldComp = oldVal;
-      const newComp = newVal;
-      for (const sub of getSubscribers(oldComp)) {
-        newComp.subscribe(sub);
-      }
-    }
-  }
 }
 
 // src/runtime/hydrate.ts
@@ -249,23 +294,30 @@ function hydrate() {
   }
 }
 
-// src/runtime/wireElement.ts
-var WIRED_MARKER = "data-state-wired";
-var ON_PREFIX = "data-state-on-";
-var TEXT_ATTR = "data-state-text";
-var ATTR_ATTR = "data-state-attribute";
-var MODEL_ATTR = "data-state-model";
-var HTML_ATTR = "data-state-html";
-function wireElement(el) {
-  if (el.hasAttribute(WIRED_MARKER)) return;
-  wireSet(el);
-  wireText(el);
-  wireAttribute(el);
-  wireModel(el);
-  wireOn(el);
-  wireHtml(el);
-  el.setAttribute(WIRED_MARKER, "");
+// src/runtime/wire/wireSet.ts
+var SET_PREFIX = "data-state-set-";
+function wireSet(el) {
+  for (const name of el.getAttributeNames()) {
+    if (!name.startsWith(SET_PREFIX)) continue;
+    const signalId = name.slice(SET_PREFIX.length);
+    if (!signalId) continue;
+    const raw = el.getAttribute(name);
+    if (!raw) continue;
+    let value;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    const signal2 = lookup(signalId);
+    if (signal2 && signal2.__kind === "signal") {
+      signal2.set(value);
+    }
+  }
 }
+
+// src/runtime/wire/wireText.ts
+var TEXT_ATTR = "data-state-text";
 function wireText(el) {
   const id = el.getAttribute(TEXT_ATTR);
   if (!id) return;
@@ -275,7 +327,10 @@ function wireText(el) {
     el.textContent = String(value);
   });
 }
-function wireAttribute(el) {
+
+// src/runtime/wire/wireSetAttribute.ts
+var ATTR_ATTR = "data-state-attribute";
+function wireSetAttribute(el) {
   const spec = el.getAttribute(ATTR_ATTR);
   if (!spec) return;
   let parsed;
@@ -313,6 +368,9 @@ function wireAttribute(el) {
     });
   }
 }
+
+// src/runtime/wire/wireModel.ts
+var MODEL_ATTR = "data-state-model";
 function wireModel(el) {
   const id = el.getAttribute(MODEL_ATTR);
   if (!id) return;
@@ -328,9 +386,14 @@ function wireModel(el) {
     source.set(input.value);
   });
 }
-function wireOn(el) {
+
+// src/runtime/wire/wireOnEvent.ts
+var ON_PREFIX = "data-state-on-";
+var ON_MOUNT_ATTR = "data-state-on-mount";
+function wireOnEvent(el) {
   for (const name of el.getAttributeNames()) {
     if (!name.startsWith(ON_PREFIX)) continue;
+    if (name === ON_MOUNT_ATTR) continue;
     const eventName = name.slice(ON_PREFIX.length);
     if (!eventName) continue;
     const raw = el.getAttribute(name);
@@ -348,10 +411,10 @@ function wireOn(el) {
     const actionArgs = Array.isArray(payload.args) ? payload.args : [];
     const options = payload.options;
     const listener = (e) => {
-      const action2 = lookup(actionId);
-      if (action2 && action2.__kind === "action") {
+      const action = lookup(actionId);
+      if (action && action.__kind === "action") {
         ;
-        action2(e, ...actionArgs);
+        action(e, ...actionArgs);
       }
     };
     if (options && Object.keys(options).length > 0) {
@@ -361,26 +424,9 @@ function wireOn(el) {
     }
   }
 }
-var SET_PREFIX = "data-state-set-";
-function wireSet(el) {
-  for (const name of el.getAttributeNames()) {
-    if (!name.startsWith(SET_PREFIX)) continue;
-    const signalId = name.slice(SET_PREFIX.length);
-    if (!signalId) continue;
-    const raw = el.getAttribute(name);
-    if (!raw) continue;
-    let value;
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      continue;
-    }
-    const signal2 = lookup(signalId);
-    if (signal2 && signal2.__kind === "signal") {
-      signal2.set(value);
-    }
-  }
-}
+
+// src/runtime/wire/wireHtml.ts
+var HTML_ATTR = "data-state-html";
 function wireHtml(el) {
   const id = el.getAttribute(HTML_ATTR);
   if (!id) return;
@@ -404,7 +450,48 @@ function hasStateAttribute(el) {
   return false;
 }
 
-// src/runtime/wireTree.ts
+// src/runtime/wire/wireOnMount.ts
+var ON_MOUNT_ATTR2 = "data-state-on-mount";
+function wireOnMount(el) {
+  const spec = el.getAttribute(ON_MOUNT_ATTR2);
+  if (!spec) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(spec);
+  } catch {
+    return;
+  }
+  if (!parsed || typeof parsed !== "object") return;
+  const payload = parsed;
+  if (typeof payload.id !== "string") return;
+  const action = lookup(payload.id);
+  if (!action || action.__kind !== "action") return;
+  const args = Array.isArray(payload.args) ? payload.args : [];
+  const context = {
+    doc: document,
+    win: window,
+    html: document.documentElement,
+    body: document.body,
+    el
+  };
+  action(context, ...args);
+}
+
+// src/runtime/wire/wireElement.ts
+var WIRED_MARKER = "data-state-wired";
+function wireElement(el) {
+  if (el.hasAttribute(WIRED_MARKER)) return;
+  wireSet(el);
+  wireText(el);
+  wireSetAttribute(el);
+  wireModel(el);
+  wireOnEvent(el);
+  wireHtml(el);
+  wireOnMount(el);
+  el.setAttribute(WIRED_MARKER, "");
+}
+
+// src/runtime/wire/wireTree.ts
 function wireTree(root) {
   if (root instanceof Element && hasStateAttribute2(root)) {
     wireElement(root);
@@ -432,6 +519,7 @@ async function runOnPageLoad() {
   }
   hydrate();
   wireTree(document);
+  startStorageSync();
 }
 
 // src/runtime/runOnDemand.ts
@@ -439,12 +527,12 @@ function runOnDemand(root = document) {
   wireTree(root);
 }
 export {
-  action,
   batch,
   computed,
+  eventListener,
+  mountListener,
   register,
   runOnDemand,
   runOnPageLoad,
-  signal,
-  transferSignals
+  signal
 };

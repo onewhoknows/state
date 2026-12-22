@@ -1,11 +1,8 @@
 // src/runtime/runOnPageLoad.ts
-//
-// Entry point for the client bundle. Hydrates signals from #onewhoknows-state,
-// then wires the entire document. Awaits DOMContentLoaded if the document is
-// still loading.
 
 import { hydrate } from './hydrate.ts'
-import { wireTree } from './wireTree.ts'
+import { wireTree } from './wire/wireTree.ts'
+import { startStorageSync } from '../fe/persist/index.ts'
 
 export async function runOnPageLoad(): Promise<void> {
   if (typeof document === 'undefined') return
@@ -18,4 +15,5 @@ export async function runOnPageLoad(): Promise<void> {
 
   hydrate()
   wireTree(document)
+  startStorageSync()
 }

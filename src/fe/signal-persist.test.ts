@@ -76,4 +76,21 @@ describe('signal — no persistence', () => {
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
   })
+
+  it('registers the signal for cross-tab storage sync', async () => {
+    const { signal } = await import('./signal.ts')
+    const { startStorageSync } = await import('./persist/startStorageSync.ts')
+
+
+    const s = signal('initial', { localStorage: 'sync-test' })
+    startStorageSync()
+
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'sync-test',
+      newValue: JSON.stringify('synced'),
+      storageArea: localStorage,
+    }))
+
+    expect(s.get()).toBe('synced')
+  })
 })

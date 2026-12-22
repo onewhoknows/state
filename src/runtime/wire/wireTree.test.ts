@@ -3,8 +3,8 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { wireTree } from './wireTree.ts'
-import { register, clearRegistry } from './registry.ts'
-import { signal } from '../fe/signal.ts'
+import { register, clearRegistry } from '../registry.ts'
+import { signal } from '../../fe/signal.ts'
 
 beforeEach(() => {
   clearRegistry()

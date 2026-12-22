@@ -1,23 +1,12 @@
 // @vitest-environment jsdom
+// src/fe/persist/readPersist.test.ts
 
-// src/fe/persist.test.ts
-
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { createPersist, readPersist, writePersist } from './persist.ts'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { readPersist } from './readPersist.ts'
 
 beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
-})
-
-describe('createPersist', () => {
-  it('returns localStorage info for { localStorage: key }', () => {
-    expect(createPersist({ localStorage: 'k' })).toEqual({ type: 'localStorage', key: 'k' })
-  })
-
-  it('returns sessionStorage info for { sessionStorage: key }', () => {
-    expect(createPersist({ sessionStorage: 'k' })).toEqual({ type: 'sessionStorage', key: 'k' })
-  })
 })
 
 describe('readPersist', () => {
@@ -56,39 +45,11 @@ describe('readPersist', () => {
       configurable: true,
       get() { return undefined },
     })
+
     try {
       expect(readPersist({ type: 'localStorage', key: 'k' })).toBeUndefined()
     } finally {
       if (original) Object.defineProperty(window, 'localStorage', original)
-    }
-  })
-})
-
-describe('writePersist', () => {
-  it('writes JSON to localStorage', () => {
-    writePersist({ type: 'localStorage', key: 'k' }, { x: 1 })
-    expect(localStorage.getItem('k')).toBe(JSON.stringify({ x: 1 }))
-  })
-
-  it('writes JSON to sessionStorage', () => {
-    writePersist({ type: 'sessionStorage', key: 'k' }, 'hello')
-    expect(sessionStorage.getItem('k')).toBe('"hello"')
-  })
-
-  it('silently ignores when setItem throws (quota exceeded)', () => {
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('quota exceeded')
-    })
-    expect(() => writePersist({ type: 'localStorage', key: 'k' }, 'x')).not.toThrow()
-    spy.mockRestore()
-  })
-
-  it('silently returns when storage is unavailable', () => {
-    vi.stubGlobal('localStorage', undefined)
-    try {
-      expect(() => writePersist({ type: 'localStorage', key: 'k' }, 'x')).not.toThrow()
-    } finally {
-      vi.unstubAllGlobals()
     }
   })
 })

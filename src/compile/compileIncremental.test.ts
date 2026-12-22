@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 // src/compile/compileIncremental.test.ts
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'

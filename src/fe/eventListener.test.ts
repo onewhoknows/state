@@ -1,29 +1,29 @@
-// src/fe/action.test.ts
+// src/fe/eventListener.test.ts
 
 import { describe, it, expect, vi } from 'vitest'
-import { action } from './action.ts'
+import { eventListener } from './eventListener.ts'
 
-describe('action', () => {
+describe('eventListener', () => {
   it('returns a callable with __kind "action"', () => {
-    const a = action(() => { })
+    const a = eventListener(() => { })
     expect(a.__kind).toBe('action')
     expect(typeof a).toBe('function')
   })
 
   it('calls the underlying function with the provided args', () => {
     const fn = vi.fn()
-    const a = action(fn)
+    const a = eventListener(fn)
     a()
     expect(fn).toHaveBeenCalledTimes(1)
 
     const fn2 = vi.fn<(x: number, y: string) => void>()
-    const a2 = action(fn2)
+    const a2 = eventListener(fn2)
     a2(42, 'hi')
     expect(fn2).toHaveBeenCalledWith(42, 'hi')
   })
 
   it('preserves async return values', async () => {
-    const a = action(async (x: number) => {
+    const a = eventListener(async (x: number) => {
       await Promise.resolve()
       return x
     })
@@ -32,10 +32,8 @@ describe('action', () => {
 
   it('the same function can be wrapped and referenced multiple times', () => {
     const fn = vi.fn()
-    const a = action(fn)
-    const ref1 = a
-    const ref2 = a
-    expect(ref1).toBe(ref2)  // same reference — mutation of __kind is idempotent
-    expect(ref1.__kind).toBe('action')
+    const a = eventListener(fn)
+    expect(a).toBe(a)
+    expect(a.__kind).toBe('action')
   })
 })

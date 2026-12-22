@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { transferSignals } from './transferSignals.ts'
 import { signal } from '../fe/signal.ts'
 import { computed } from '../fe/computed.ts'
-import { action } from '../fe/action.ts'
+import { eventListener } from '../fe/eventListener.ts'
 
 describe('transferSignals — signals', () => {
   it('copies the current value from old signal to new signal', () => {
@@ -135,8 +135,8 @@ describe('transferSignals — edge cases', () => {
   })
 
   it('skips actions (no state to transfer)', () => {
-    const oldAction = action(() => { })
-    const newAction = action(() => { })
+    const oldAction = eventListener(() => { })
+    const newAction = eventListener(() => { })
     expect(() => transferSignals({ x: oldAction }, { x: newAction })).not.toThrow()
   })
 
@@ -172,9 +172,9 @@ describe('transferSignals — edge cases', () => {
 
   it('sorts non-signal/non-computed values after signals and computeds', () => {
     const oldSig = signal(1)
-    const oldAct = action(() => { })
+    const oldAct = eventListener(() => { })
     const newSig = signal(0)
-    const newAct = action(() => { })
+    const newAct = eventListener(() => { })
 
     expect(() =>
       transferSignals(

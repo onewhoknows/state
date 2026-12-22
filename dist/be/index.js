@@ -32,6 +32,17 @@ function onEvent(eventName, action, config) {
   };
 }
 
+// src/be/onMount.ts
+function onMount(action, config) {
+  const payload = {
+    id: getId(action, "onMount"),
+    args: config?.args ?? []
+  };
+  return {
+    "data-state-on-mount": JSON.stringify(payload)
+  };
+}
+
 // src/be/setSignal.ts
 function setSignal(signal, value) {
   const id = getId(signal, "setSignal");
@@ -62,18 +73,19 @@ function setAttribute(condition, name, value) {
   };
 }
 
-// src/be/model.ts
-function model(signal) {
-  return { "data-state-model": getId(signal, "model") };
-}
-
 // src/be/setHtml.ts
 function setHtml(source) {
   return { "data-state-html": getId(source, "setHtml") };
 }
+
+// src/be/model.ts
+function model(signal) {
+  return { "data-state-model": getId(signal, "model") };
+}
 export {
   model,
   onEvent,
+  onMount,
   setAttribute,
   setHtml,
   setSignal,

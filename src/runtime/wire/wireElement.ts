@@ -1,0 +1,39 @@
+// src/runtime/wireElement.ts
+//
+// Wire one element from its data-state-* attributes. Delegates to the
+// per-attribute wiring functions in the order below. Idempotent — marks the
+// element with `data-state-wired` after wiring so a second call is a no-op.
+//
+// Order matters:
+//   wireSet       — sets signals before subscribers attach (wireText's initial
+//                   render reads the freshly-set value)
+//   wireText      — subscribes
+//   wireSetAttribute — subscribes
+//   wireModel     — subscribes + attaches input listener
+//   wireOnEvent   — attaches event listeners
+//   wireHtml      — sets innerHTML + wires descendants
+//   wireOnMount   — fires mount listener LAST, after all other wiring is done
+
+import { wireSet } from './wireSet.ts'
+import { wireText } from './wireText.ts'
+import { wireSetAttribute } from './wireSetAttribute.ts'
+import { wireModel } from './wireModel.ts'
+import { wireOnEvent } from './wireOnEvent.ts'
+import { wireHtml } from './wireHtml.ts'
+import { wireOnMount } from './wireOnMount.ts'
+
+const WIRED_MARKER = 'data-state-wired'
+
+export function wireElement(el: Element): void {
+  if (el.hasAttribute(WIRED_MARKER)) return
+
+  wireSet(el)
+  wireText(el)
+  wireSetAttribute(el)
+  wireModel(el)
+  wireOnEvent(el)
+  wireHtml(el)
+  wireOnMount(el)
+
+  el.setAttribute(WIRED_MARKER, '')
+}

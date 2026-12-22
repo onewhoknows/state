@@ -2,7 +2,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { onEvent } from './onEvent.ts'
-import { action } from '../fe/action.ts'
+import { eventListener } from '../fe/eventListener.ts'
 import type { Action, EventWith } from '../fe/types.ts'
 
 function mockAction<E extends Element, A extends any[] = []>(
@@ -26,7 +26,7 @@ describe('onEvent — basic', () => {
 describe('onEvent — known DOM events get typed event payloads', () => {
   it('click → MouseEvent', () => {
     const a = Object.assign(
-      action((e: MouseEvent) => { void e.button }),
+      eventListener((e: MouseEvent) => { void e.button }),
       { __id: 'home.click' } as const,
     )
     const result = onEvent('click', a as any as Action<[EventWith<HTMLButtonElement>]>)
@@ -35,7 +35,7 @@ describe('onEvent — known DOM events get typed event payloads', () => {
 
   it('keydown → KeyboardEvent', () => {
     const a = Object.assign(
-      action((e: KeyboardEvent) => { void e.key }),
+      eventListener((e: KeyboardEvent) => { void e.key }),
       { __id: 'home.keydown' } as const,
     )
     const result = onEvent('keydown', a as any as Action<[EventWith<HTMLInputElement>]>)
@@ -44,7 +44,7 @@ describe('onEvent — known DOM events get typed event payloads', () => {
 
   it('rejects wrong event type at compile time (KeyboardEvent for click)', () => {
     const wrong = Object.assign(
-      action((e: KeyboardEvent) => { }),
+      eventListener((e: KeyboardEvent) => { }),
       { __id: 'home.wrong' } as const,
     ) as unknown as Action<[KeyboardEvent]>
     // @ts-expect-error — KeyboardEvent doesn't match MouseEvent
@@ -53,7 +53,7 @@ describe('onEvent — known DOM events get typed event payloads', () => {
 
   it('custom event falls back to Event', () => {
     const a = Object.assign(
-      action((e: Event) => { }),
+      eventListener((e: Event) => { }),
       { __id: 'home.custom' } as const,
     )
     const result = onEvent('custom-event', a as any as Action<[EventWith<HTMLDivElement>]>)
@@ -148,13 +148,13 @@ describe('onEvent — listener options', () => {
 
 describe('onEvent — runtime guard', () => {
   it('throws when given a raw action (no __id)', () => {
-    const raw = action(() => { })
+    const raw = eventListener(() => { })
     expect(() => onEvent('click', raw as any))
       .toThrow(/@onewhoknows\/state\/onEvent/)
   })
 
   it('error message names the correct import path', () => {
-    const raw = action(() => { })
+    const raw = eventListener(() => { })
     expect(() => onEvent('click', raw as any))
       .toThrow(/@onewhoknows\/state\/compiled/)
   })
