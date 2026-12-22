@@ -25,6 +25,41 @@ function getSubscribers(source) {
   return SUBSCRIBERS.get(source) ?? EMPTY_SET;
 }
 
+// src/fe/scheduler.ts
+var pendingComputeds = /* @__PURE__ */ new Set();
+var isFlushing = false;
+function scheduleRecompute(c) {
+  pendingComputeds.add(c);
+}
+function flushScheduler() {
+  if (isFlushing) return;
+  isFlushing = true;
+  try {
+    while (pendingComputeds.size > 0) {
+      const batch2 = Array.from(pendingComputeds);
+      pendingComputeds.clear();
+      batch2.sort((a, b) => a._depth - b._depth);
+      const oldValues = /* @__PURE__ */ new Map();
+      for (const comp of batch2) {
+        oldValues.set(comp, comp._peekValue());
+        comp._forceRecompute();
+      }
+      for (const comp of batch2) {
+        const oldVal = oldValues.get(comp);
+        const newVal = comp._peekValue();
+        if (!Object.is(oldVal, newVal)) {
+          const subs = Array.from(getSubscribers(comp));
+          for (const sub of subs) {
+            sub(newVal);
+          }
+        }
+      }
+    }
+  } finally {
+    isFlushing = false;
+  }
+}
+
 // src/fe/batch.ts
 var batchDepth = 0;
 var flushing = false;
@@ -58,6 +93,7 @@ function flush() {
           sub(value);
         }
       }
+      flushScheduler();
     }
   } finally {
     flushing = false;
@@ -184,6 +220,7 @@ function signal(initial, options) {
         deferNotify(s);
       } else {
         for (const fn of Array.from(subscribers)) fn(value);
+        flushScheduler();
       }
     },
     subscribe: (fn) => {
@@ -205,6 +242,7 @@ function signal(initial, options) {
 function computed(fn) {
   let value;
   let cached = false;
+  let depth = 1;
   const deps = [];
   const subscribers = /* @__PURE__ */ new Set();
   const recompute = () => {
@@ -212,6 +250,13 @@ function computed(fn) {
     const tracked = /* @__PURE__ */ new Set();
     value = withTracking(fn, tracked);
     if (deps.length === 0) {
+      let maxDepDepth = 0;
+      for (const dep of tracked) {
+        const depDepth = dep.__kind === "signal" ? 0 : dep._depth;
+        if (depDepth > maxDepDepth) maxDepDepth = depDepth;
+      }
+      depth = maxDepDepth + 1;
+      c._depth = depth;
       for (const dep of tracked) {
         deps.push(dep);
         let isInitial = true;
@@ -220,12 +265,7 @@ function computed(fn) {
             isInitial = false;
             return;
           }
-          const oldValue = value;
-          cached = false;
-          recompute();
-          if (!Object.is(oldValue, value)) {
-            for (const sub of Array.from(subscribers)) sub(value);
-          }
+          scheduleRecompute(c);
         });
       }
     }
@@ -246,6 +286,14 @@ function computed(fn) {
       };
     }
   };
+  Object.assign(c, {
+    _depth: depth,
+    _peekValue: () => value,
+    _forceRecompute: () => {
+      cached = false;
+      recompute();
+    }
+  });
   attachSubscribers(c, subscribers);
   return c;
 }

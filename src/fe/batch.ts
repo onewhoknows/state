@@ -5,8 +5,10 @@
 // set during the flush (from inside a subscriber) are deferred again and
 // flushed in a follow-up iteration of the same flush loop.
 
-import { getSubscribers } from './subscribers.ts'
 import type { Signal } from './types.ts'
+import { getSubscribers } from './subscribers.ts'
+import { flushScheduler } from './scheduler.ts'
+
 
 let batchDepth = 0
 let flushing = false
@@ -44,6 +46,10 @@ function flush(): void {
           sub(value)
         }
       }
+      // After each signal batch, drain scheduled computeds.
+      // Computed notifications may set new signals (deferred again since
+      // flushing=true) — picked up by the next while-loop iteration.
+      flushScheduler()
     }
   } finally {
     flushing = false

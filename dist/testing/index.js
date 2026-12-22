@@ -1,3 +1,11 @@
+// src/fe/scheduler.ts
+var pendingComputeds = /* @__PURE__ */ new Set();
+var isFlushing = false;
+function resetScheduler() {
+  pendingComputeds.clear();
+  isFlushing = false;
+}
+
 // src/runtime/registry.ts
 var registry = /* @__PURE__ */ new Map();
 function clearRegistry() {
@@ -18,6 +26,7 @@ function testState() {
   clearRegistry();
   signalsByKey.clear();
   resetStorageSync();
+  resetScheduler();
   try {
     localStorage.clear();
   } catch {

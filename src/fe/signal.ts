@@ -3,9 +3,9 @@
 import { track } from './tracking.ts'
 import { attachSubscribers } from './subscribers.ts'
 import { shouldDefer, deferNotify } from './batch.ts'
+import { flushScheduler } from './scheduler.ts'
 import type { Signal, SignalOptions } from './types.ts'
 import { createPersist, readPersist, writePersist, registerPersistKey } from './persist/index.ts'
-
 
 export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {
   let value = initial
@@ -36,6 +36,7 @@ export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {
         deferNotify(s)
       } else {
         for (const fn of Array.from(subscribers)) fn(value)
+        flushScheduler()
       }
     },
 
@@ -47,10 +48,8 @@ export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {
   }
 
   attachSubscribers(s, subscribers as Set<(v: any) => void>)
-
   if (persist) {
     registerPersistKey(persist.key, s as Signal<unknown>, initial)
   }
-
   return s
 }

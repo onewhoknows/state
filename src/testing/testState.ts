@@ -12,6 +12,7 @@
 //   - DOM (use `document.body.innerHTML = ''` if your test touches DOM)
 //   - `vi.useFakeTimers()` state (call `vi.useRealTimers()` if you use fake timers)
 
+import { resetScheduler } from '../fe/scheduler.ts'
 import { clearRegistry } from '../runtime/registry.ts'
 import { signalsByKey } from '../fe/persist/signalsByKey.ts'
 import { resetStorageSync } from '../fe/persist/startStorageSync.ts'
@@ -20,6 +21,8 @@ export function testState(): void {
   clearRegistry()
   signalsByKey.clear()
   resetStorageSync()
+  resetScheduler()
+
   try {
     localStorage.clear()
   } catch {
