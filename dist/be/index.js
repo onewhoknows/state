@@ -43,6 +43,13 @@ function onMount(action, config) {
   };
 }
 
+// src/be/onChange.ts
+function onChange(listener) {
+  return {
+    "data-state-on-change": getId(listener, "onChange")
+  };
+}
+
 // src/be/setSignal.ts
 function setSignal(signal, value) {
   const id = getId(signal, "setSignal");
@@ -84,6 +91,7 @@ function model(signal) {
 }
 export {
   model,
+  onChange,
   onEvent,
   onMount,
   setAttribute,

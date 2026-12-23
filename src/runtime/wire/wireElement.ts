@@ -21,6 +21,7 @@ import { wireModel } from './wireModel.ts'
 import { wireOnEvent } from './wireOnEvent.ts'
 import { wireHtml } from './wireHtml.ts'
 import { wireOnMount } from './wireOnMount.ts'
+import { wireOnChange } from './wireOnChange.ts'
 
 const WIRED_MARKER = 'data-state-wired'
 
@@ -34,6 +35,7 @@ export function wireElement(el: Element): void {
   wireOnEvent(el)
   wireHtml(el)
   wireOnMount(el)
+  wireOnChange(el)
 
   el.setAttribute(WIRED_MARKER, '')
 }

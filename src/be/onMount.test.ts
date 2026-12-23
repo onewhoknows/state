@@ -1,13 +1,13 @@
 // src/be/onMount.test.ts
 
 import { onMount } from './onMount.ts'
-import type { Action, DomContext } from '../fe/types.ts'
+import type { Action, MountContext } from '../fe/types.ts'
 import { describe, it, expect } from 'vitest'
 import { mountListener } from '../fe/mountListener.ts'
 
 
-function mockMountAction<A extends any[] = []>(id: string): Action<[DomContext, ...A]> {
-  return { __kind: 'action', __id: id } as unknown as Action<[DomContext, ...A]>
+function mockMountAction<A extends any[] = []>(id: string): Action<[MountContext, ...A]> {
+  return { __kind: 'action', __id: id } as unknown as Action<[MountContext, ...A]>
 }
 
 

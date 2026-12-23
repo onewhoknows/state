@@ -25,81 +25,6 @@ function getSubscribers(source) {
   return SUBSCRIBERS.get(source) ?? EMPTY_SET;
 }
 
-// src/fe/scheduler.ts
-var pendingComputeds = /* @__PURE__ */ new Set();
-var isFlushing = false;
-function scheduleRecompute(c) {
-  pendingComputeds.add(c);
-}
-function flushScheduler() {
-  if (isFlushing) return;
-  isFlushing = true;
-  try {
-    while (pendingComputeds.size > 0) {
-      const batch2 = Array.from(pendingComputeds);
-      pendingComputeds.clear();
-      batch2.sort((a, b) => a._depth - b._depth);
-      const oldValues = /* @__PURE__ */ new Map();
-      for (const comp of batch2) {
-        oldValues.set(comp, comp._peekValue());
-        comp._forceRecompute();
-      }
-      for (const comp of batch2) {
-        const oldVal = oldValues.get(comp);
-        const newVal = comp._peekValue();
-        if (!Object.is(oldVal, newVal)) {
-          const subs = Array.from(getSubscribers(comp));
-          for (const sub of subs) {
-            sub(newVal);
-          }
-        }
-      }
-    }
-  } finally {
-    isFlushing = false;
-  }
-}
-
-// src/fe/batch.ts
-var batchDepth = 0;
-var flushing = false;
-var pendingSignals = /* @__PURE__ */ new Set();
-function shouldDefer() {
-  return batchDepth > 0 || flushing;
-}
-function deferNotify(sig) {
-  pendingSignals.add(sig);
-}
-function batch(fn) {
-  batchDepth++;
-  try {
-    return fn();
-  } finally {
-    batchDepth--;
-    if (batchDepth === 0 && pendingSignals.size > 0) {
-      flush();
-    }
-  }
-}
-function flush() {
-  flushing = true;
-  try {
-    while (pendingSignals.size > 0) {
-      const signals = Array.from(pendingSignals);
-      pendingSignals.clear();
-      for (const sig of signals) {
-        const value = sig.get();
-        for (const sub of Array.from(getSubscribers(sig))) {
-          sub(value);
-        }
-      }
-      flushScheduler();
-    }
-  } finally {
-    flushing = false;
-  }
-}
-
 // src/fe/persist/signalsByKey.ts
 var signalsByKey = /* @__PURE__ */ new Map();
 
@@ -196,6 +121,101 @@ function startStorageSync() {
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
+// src/fe/scheduler.ts
+var pendingComputeds = /* @__PURE__ */ new Set();
+var isFlushing = false;
+function scheduleRecompute(c) {
+  pendingComputeds.add(c);
+}
+function flushScheduler() {
+  if (isFlushing) return;
+  isFlushing = true;
+  try {
+    while (pendingComputeds.size > 0) {
+      const batch2 = Array.from(pendingComputeds);
+      pendingComputeds.clear();
+      batch2.sort((a, b) => a._depth - b._depth);
+      const oldValues = /* @__PURE__ */ new Map();
+      for (const comp of batch2) {
+        oldValues.set(comp, comp._peekValue());
+        comp._forceRecompute();
+      }
+      for (const comp of batch2) {
+        const oldVal = oldValues.get(comp);
+        const newVal = comp._peekValue();
+        if (!Object.is(oldVal, newVal)) {
+          const subs = Array.from(getSubscribers(comp));
+          for (const sub of subs) {
+            sub(newVal);
+          }
+        }
+      }
+    }
+  } finally {
+    isFlushing = false;
+  }
+}
+
+// src/fe/batch.ts
+var batchDepth = 0;
+var flushing = false;
+var pendingSignals = /* @__PURE__ */ new Set();
+function shouldDefer() {
+  return batchDepth > 0 || flushing;
+}
+function deferNotify(sig) {
+  pendingSignals.add(sig);
+}
+function batch(fn) {
+  batchDepth++;
+  try {
+    return fn();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0 && pendingSignals.size > 0) {
+      flush();
+    }
+  }
+}
+function flush() {
+  flushing = true;
+  try {
+    while (pendingSignals.size > 0) {
+      const signals = Array.from(pendingSignals);
+      pendingSignals.clear();
+      for (const sig of signals) {
+        const value = sig.get();
+        for (const sub of Array.from(getSubscribers(sig))) {
+          sub(value);
+        }
+      }
+      flushScheduler();
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+// src/fe/makeDomContext.ts
+function makeDomContext(el) {
+  if (typeof document === "undefined") {
+    return {
+      doc: null,
+      win: null,
+      html: null,
+      body: null,
+      el: null
+    };
+  }
+  return {
+    doc: document,
+    win: window,
+    html: document.documentElement,
+    body: document.body ?? document.documentElement,
+    el: el ?? document.documentElement
+  };
+}
+
 // src/fe/signal.ts
 function signal(initial, options) {
   let value = initial;
@@ -207,13 +227,11 @@ function signal(initial, options) {
   }
   const s = {
     __kind: "signal",
-    untrack: () => value,
     get: () => {
       track(s);
       return value;
     },
-    set: (next) => {
-      const newValue = typeof next === "function" ? next(value) : next;
+    set: (newValue) => {
       if (Object.is(newValue, value)) return;
       value = newValue;
       if (persist) writePersist(persist, value);
@@ -224,13 +242,18 @@ function signal(initial, options) {
         flushScheduler();
       }
     },
+    update: (fn) => {
+      const ctx = { ...makeDomContext(), value };
+      s.set(fn(ctx));
+    },
     subscribe: (fn) => {
       subscribers.add(fn);
       fn(value);
       return () => {
         subscribers.delete(fn);
       };
-    }
+    },
+    untrack: () => value
   };
   attachSubscribers(s, subscribers);
   if (persist) {
@@ -249,7 +272,8 @@ function computed(fn) {
   const recompute = () => {
     if (cached) return;
     const tracked = /* @__PURE__ */ new Set();
-    value = withTracking(fn, tracked);
+    const ctx = makeDomContext();
+    value = withTracking(() => fn(ctx), tracked);
     if (deps.length === 0) {
       let maxDepDepth = 0;
       for (const dep of tracked) {
@@ -274,10 +298,6 @@ function computed(fn) {
   };
   const c = {
     __kind: "computed",
-    untrack: () => {
-      recompute();
-      return value;
-    },
     get: () => {
       recompute();
       track(c);
@@ -289,6 +309,10 @@ function computed(fn) {
       return () => {
         subscribers.delete(fn2);
       };
+    },
+    untrack: () => {
+      recompute();
+      return value;
     }
   };
   Object.assign(c, {
@@ -313,28 +337,32 @@ function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
 }
 
-// src/fe/onChange.ts
-function onChange(signal2, fn) {
-  if (typeof document === "undefined") {
-    return () => {
-    };
-  }
-  let oldValue = void 0;
-  let isFirst = true;
-  return signal2.subscribe((newValue) => {
-    const prevValue = isFirst ? void 0 : oldValue;
-    isFirst = false;
-    oldValue = newValue;
-    fn({
-      doc: document,
-      win: window,
-      html: document.documentElement,
-      body: document.body ?? document.documentElement,
-      el: document.documentElement,
-      oldValue: prevValue,
-      newValue
-    });
-  });
+// src/fe/changeListener.ts
+function changeListener(fn) {
+  let isSetup = false;
+  const wrapped = (ctx) => {
+    if (isSetup) {
+      fn(ctx);
+      return [];
+    }
+    isSetup = true;
+    const tracked = /* @__PURE__ */ new Set();
+    withTracking(() => fn(ctx), tracked);
+    const unsubs = [];
+    for (const dep of tracked) {
+      let isInitial = true;
+      const unsub = dep.subscribe(() => {
+        if (isInitial) {
+          isInitial = false;
+          return;
+        }
+        fn(makeDomContext(ctx.el));
+      });
+      unsubs.push(unsub);
+    }
+    return unsubs;
+  };
+  return Object.assign(wrapped, { __kind: "action" });
 }
 
 // src/runtime/registry.ts
@@ -396,6 +424,68 @@ function hydrate() {
     if (source && source.__kind === "signal") {
       source.set(value);
     }
+  }
+}
+
+// src/runtime/transferSignals.ts
+function kindOrder(v) {
+  const kind = v?.__kind;
+  if (kind === "signal") return 0;
+  if (kind === "computed") return 1;
+  return 2;
+}
+function transferSignals(oldProxy, newProxy) {
+  const keys = Object.keys(oldProxy).sort(
+    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
+  );
+  for (const key of keys) {
+    const oldVal = oldProxy[key];
+    const newVal = newProxy[key];
+    if (!oldVal || !newVal) continue;
+    if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
+      const oldSig = oldVal;
+      const newSig = newVal;
+      newSig.set(oldSig.get());
+      for (const sub of getSubscribers(oldSig)) {
+        newSig.subscribe(sub);
+      }
+    } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
+      const oldComp = oldVal;
+      const newComp = newVal;
+      for (const sub of getSubscribers(oldComp)) {
+        newComp.subscribe(sub);
+      }
+    }
+  }
+}
+
+// src/runtime/wire/wireOnChange.ts
+var ON_CHANGE_ATTR = "data-state-on-change";
+var WIRED_MARKER = "data-state-on-change-wired";
+function wireOnChange(el) {
+  if (el.hasAttribute(WIRED_MARKER)) return;
+  const id = el.getAttribute(ON_CHANGE_ATTR);
+  if (!id) return;
+  const listener = lookup(id);
+  if (!listener || listener.__kind !== "action") return;
+  const ctx = makeDomContext(el);
+  const result = listener(ctx);
+  el.__changeListenerUnsubs = Array.isArray(result) ? result : [];
+  el.setAttribute(WIRED_MARKER, "");
+}
+
+// src/runtime/rewireChangeListeners.ts
+function rewireChangeListeners() {
+  if (typeof document === "undefined") return;
+  for (const el of document.querySelectorAll("[data-state-on-change]")) {
+    const unsubs = el.__changeListenerUnsubs;
+    if (unsubs && unsubs.length > 0) {
+      for (const unsub of unsubs) unsub();
+    }
+    ;
+    el.__changeListenerUnsubs = [];
+    el.removeAttribute("data-state-on-change-wired");
+    wireOnChange(el);
   }
 }
 
@@ -572,20 +662,14 @@ function wireOnMount(el) {
   const action = lookup(payload.id);
   if (!action || action.__kind !== "action") return;
   const args = Array.isArray(payload.args) ? payload.args : [];
-  const context = {
-    doc: document,
-    win: window,
-    html: document.documentElement,
-    body: document.body,
-    el
-  };
+  const context = makeDomContext(el);
   action(context, ...args);
 }
 
 // src/runtime/wire/wireElement.ts
-var WIRED_MARKER = "data-state-wired";
+var WIRED_MARKER2 = "data-state-wired";
 function wireElement(el) {
-  if (el.hasAttribute(WIRED_MARKER)) return;
+  if (el.hasAttribute(WIRED_MARKER2)) return;
   wireSet(el);
   wireText(el);
   wireSetAttribute(el);
@@ -593,7 +677,8 @@ function wireElement(el) {
   wireOnEvent(el);
   wireHtml(el);
   wireOnMount(el);
-  el.setAttribute(WIRED_MARKER, "");
+  wireOnChange(el);
+  el.setAttribute(WIRED_MARKER2, "");
 }
 
 // src/runtime/wire/wireTree.ts
@@ -633,13 +718,15 @@ function runOnDemand(root = document) {
 }
 export {
   batch,
+  changeListener,
   computed,
   createSignals,
   eventListener,
   mountListener,
-  onChange,
   register,
+  rewireChangeListeners,
   runOnDemand,
   runOnPageLoad,
-  signal
+  signal,
+  transferSignals
 };

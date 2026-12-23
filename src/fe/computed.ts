@@ -3,9 +3,10 @@
 import { track, withTracking } from './tracking.ts'
 import { attachSubscribers } from './subscribers.ts'
 import { scheduleRecompute, type ComputedInternal } from './scheduler.ts'
-import type { Computed, Source } from './types.ts'
+import { makeDomContext } from './makeDomContext.ts'
+import type { Computed, Source, DomContext } from './types.ts'
 
-export function computed<T>(fn: () => T): Computed<T> {
+export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
   let value!: T
   let cached = false
   let depth = 1
@@ -15,10 +16,10 @@ export function computed<T>(fn: () => T): Computed<T> {
   const recompute = (): void => {
     if (cached) return
     const tracked = new Set<Source>()
-    value = withTracking(fn, tracked)
+    const ctx = makeDomContext()
+    value = withTracking(() => fn(ctx), tracked)
 
     if (deps.length === 0) {
-      // First evaluation — compute depth and subscribe to deps
       let maxDepDepth = 0
       for (const dep of tracked) {
         const depDepth = dep.__kind === 'signal' ? 0 : ((dep as unknown as ComputedInternal)._depth)
@@ -32,8 +33,6 @@ export function computed<T>(fn: () => T): Computed<T> {
         let isInitial = true
         dep.subscribe(() => {
           if (isInitial) { isInitial = false; return }
-          // Schedule recompute instead of immediate recompute + notify.
-          // The scheduler processes all pending computeds in depth order.
           scheduleRecompute(c as unknown as ComputedInternal)
         })
       }
@@ -43,16 +42,15 @@ export function computed<T>(fn: () => T): Computed<T> {
 
   const c: Computed<T> = {
     __kind: 'computed',
-    untrack: () => { recompute(); return value },
     get: () => { recompute(); track(c); return value },
     subscribe: (fn) => {
       subscribers.add(fn)
       fn(c.get())
       return () => { subscribers.delete(fn) }
     },
+    untrack: () => { recompute(); return value },
   }
 
-  // Internal fields for the scheduler
   Object.assign(c, {
     _depth: depth,
     _peekValue: () => value,

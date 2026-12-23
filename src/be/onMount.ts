@@ -10,16 +10,16 @@
 // The action never runs on an event — it's a page-load side effect. Useful
 // for document-level click delegation, window resize listeners, etc.
 
-import type { Action, DomContext } from '../fe/types.ts'
+import type { Action, MountContext } from '../fe/types.ts'
 import { getId } from './ids.ts'
 
 export type OnMountOptions<A extends any[] = []> = {
-  /** Args passed to the action after the DomContext. Must be JSON-serializable. */
+  /** Args passed to the action after the MountContext. Must be JSON-serializable. */
   args?: A
 }
 
 export function onMount<A extends any[] = []>(
-  action: Action<[DomContext, ...A]>,
+  action: Action<[MountContext, ...A]>,
   config?: OnMountOptions<A>,
 ): { 'data-state-on-mount': string } {
   const payload: Record<string, unknown> = {

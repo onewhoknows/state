@@ -9,6 +9,7 @@
 // state (text updates, attribute bindings, etc. all already applied).
 
 import { lookup } from '../registry.ts'
+import { makeDomContext } from '../../fe/makeDomContext.ts'
 
 const ON_MOUNT_ATTR = 'data-state-on-mount'
 
@@ -31,12 +32,6 @@ export function wireOnMount(el: Element): void {
   if (!action || action.__kind !== 'action') return
 
   const args = Array.isArray(payload.args) ? payload.args : []
-  const context = {
-    doc: document,
-    win: window,
-    html: document.documentElement,
-    body: document.body,
-    el,
-  }
+  const context = makeDomContext(el)
     ; (action as (...a: unknown[]) => void)(context, ...args)
 }

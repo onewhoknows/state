@@ -37,17 +37,37 @@ function testState() {
   }
 }
 
-// src/testing/createDomContext.ts
-function createDomContext(el) {
+// src/fe/makeDomContext.ts
+function makeDomContext(el) {
+  if (typeof document === "undefined") {
+    return {
+      doc: null,
+      win: null,
+      html: null,
+      body: null,
+      el: null
+    };
+  }
   return {
     doc: document,
     win: window,
     html: document.documentElement,
-    body: document.body,
-    el: el ?? document.createElement("div")
+    body: document.body ?? document.documentElement,
+    el: el ?? document.documentElement
   };
 }
+
+// src/testing/createMountContext.ts
+function createMountContext(el) {
+  return makeDomContext(el);
+}
+
+// src/testing/createChangeContext.ts
+function createChangeContext(el) {
+  return makeDomContext(el);
+}
 export {
-  createDomContext,
+  createChangeContext,
+  createMountContext,
   testState
 };

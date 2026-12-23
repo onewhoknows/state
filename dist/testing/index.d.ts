@@ -1,3 +1,4 @@
 export { testState } from './testState.ts';
-export { createDomContext } from './createDomContext.ts';
+export { createMountContext } from './createMountContext.ts';
+export { createChangeContext } from './createChangeContext.ts';
 //# sourceMappingURL=index.d.ts.map

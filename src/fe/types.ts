@@ -14,7 +14,10 @@
 export type Signal<T> = {
   readonly __kind: 'signal'
   get(): T
-  set(v: T | ((prev: T) => T)): void
+  /** Set the value directly. For computed-updates from the current value, use `.update(fn)`. */
+  set(v: T): void
+  /** Compute the new value from the current value + DOM context. */
+  update(fn: (ctx: UpdateContext<T>) => T): void
   subscribe(fn: (v: T) => void): () => void
   /** Read the value without registering as a computed dependency. */
   untrack(): T
@@ -111,11 +114,6 @@ export type SignalOptions =
   | { sessionStorage: string }
 
 
-/**
- * The DOM context passed to mount listeners and onChange callbacks.
- * `el` is the element the onMount binding is on (for mount listeners) or
- * `document.documentElement` (for onChange, where there's no specific element).
- */
 export type DomContext = {
   doc: Document
   win: Window
@@ -123,3 +121,12 @@ export type DomContext = {
   body: HTMLElement
   el: Element
 }
+
+/** Branded context for changeListener/onChange. Prevents misuse via contravariance. */
+export type ChangeContext = DomContext & { readonly __isChangeContext: true }
+
+/** Branded context for mountListener/onMount. Prevents misuse via contravariance. */
+export type MountContext = DomContext & { readonly __isMountContext: true }
+
+/** Context passed to `signal.update(fn)` — DomContext + the current signal value. */
+export type UpdateContext<T> = DomContext & { value: T }

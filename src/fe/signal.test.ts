@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // src/fe/signal.test.ts
 
 import { signal } from './signal.ts'
@@ -27,15 +29,15 @@ describe('signal — set()', () => {
 
   it('calls an updater function with the current value', () => {
     const s = signal(10)
-    s.set((prev) => prev + 5)
+    s.update(({ value }) => value + 5)
     expect(s.get()).toBe(15)
   })
 
   it('updater chaining produces expected accumulations', () => {
     const s = signal(0)
-    s.set((p) => p + 1)
-    s.set((p) => p + 1)
-    s.set((p) => p + 1)
+    s.update(({ value }) => value + 1)
+    s.update(({ value }) => value + 1)
+    s.update(({ value }) => value + 1)
     expect(s.get()).toBe(3)
   })
 
@@ -48,7 +50,7 @@ describe('signal — set()', () => {
     s.set(5)
     expect(fn).not.toHaveBeenCalled()
 
-    s.set((p) => p)
+    s.update(({ value }) => value)
     expect(fn).not.toHaveBeenCalled()
   })
 
@@ -70,6 +72,28 @@ describe('signal — set()', () => {
 
     s.set(1)
     expect(fn).toHaveBeenCalledWith(1)
+  })
+
+  it('update() passes oldValue and DomContext to the updater', () => {
+    const s = signal(0)
+    let receivedCtx: any
+    s.update((ctx) => { receivedCtx = ctx; return ctx.value + 1 })
+    expect(receivedCtx.value).toBe(0)
+    expect(receivedCtx.doc).toBe(document)
+    expect(s.get()).toBe(1)
+  })
+
+  it('set() with a function sets the function as value (no more updater confusion)', () => {
+    const s = signal<() => number>(() => 1)
+    const newFn = () => 2
+    s.set(newFn)
+    expect(s.get()).toBe(newFn)
+  })
+
+  it('set() with non-function value sets it directly', () => {
+    const s = signal(0)
+    s.set(5)
+    expect(s.get()).toBe(5)
   })
 })
 

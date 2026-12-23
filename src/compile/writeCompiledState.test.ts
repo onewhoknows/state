@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 // src/compile/writeCompiledState.test.ts
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
@@ -79,6 +81,29 @@ describe('writeCompiledState — runtime (.js)', () => {
     expect(content).toContain('if (import.meta.hot) {')
     expect(content).toContain('transferSignals(home, newModule.home)')
     expect(content).toContain('register(newModule.home)')
+  })
+
+  it('imports register, transferSignals, and rewireChangeListeners from @onewhoknows/state/fe', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    const content = fs.readFileSync(result.jsPath, 'utf8')
+    expect(content).toContain(
+      `import { register, transferSignals, rewireChangeListeners } from '@onewhoknows/state/fe'`,
+    )
+  })
+
+  it('emits an HMR accept block that transfers signals, re-registers, and re-wires changeListeners', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    const content = fs.readFileSync(result.jsPath, 'utf8')
+    expect(content).toContain('if (import.meta.hot) {')
+    expect(content).toContain('transferSignals(home, newModule.home)')
+    expect(content).toContain('register(newModule.home)')
+    expect(content).toContain('rewireChangeListeners()')
   })
 })
 
