@@ -178,6 +178,7 @@ function batch(fn) {
   }
 }
 function flush() {
+  if (flushing) return;
   flushing = true;
   try {
     while (pendingSignals.size > 0) {

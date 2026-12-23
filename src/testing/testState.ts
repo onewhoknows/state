@@ -12,6 +12,7 @@
 //   - DOM (use `document.body.innerHTML = ''` if your test touches DOM)
 //   - `vi.useFakeTimers()` state (call `vi.useRealTimers()` if you use fake timers)
 
+import { resetBatch } from '../fe/batch.ts'
 import { resetScheduler } from '../fe/scheduler.ts'
 import { clearRegistry } from '../runtime/registry.ts'
 import { signalsByKey } from '../fe/persist/signalsByKey.ts'
@@ -22,6 +23,7 @@ export function testState(): void {
   signalsByKey.clear()
   resetStorageSync()
   resetScheduler()
+  resetBatch()
 
   try {
     localStorage.clear()

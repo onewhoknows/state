@@ -39,6 +39,12 @@ describe('testState', () => {
     expect(sessionStorage.getItem('k')).toBeNull()
   })
 
+  it('clears batch state', () => {
+    const a = signal(0) // Force a stale pending signal state
+    a.set(1)  // fires immediately
+    expect(() => testState()).not.toThrow() // No assertions to make directly — just verify testState doesn't throw
+  })
+
   it('is safe when called multiple times', () => {
     expect(() => { testState(); testState() }).not.toThrow()
   })

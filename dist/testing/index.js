@@ -6,6 +6,16 @@ function resetScheduler() {
   isFlushing = false;
 }
 
+// src/fe/batch.ts
+var batchDepth = 0;
+var flushing = false;
+var pendingSignals = /* @__PURE__ */ new Set();
+function resetBatch() {
+  batchDepth = 0;
+  flushing = false;
+  pendingSignals.clear();
+}
+
 // src/runtime/registry.ts
 var registry = /* @__PURE__ */ new Map();
 function clearRegistry() {
@@ -27,6 +37,7 @@ function testState() {
   signalsByKey.clear();
   resetStorageSync();
   resetScheduler();
+  resetBatch();
   try {
     localStorage.clear();
   } catch {
