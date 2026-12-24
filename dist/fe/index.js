@@ -973,17 +973,90 @@ async function runOnPageLoad() {
 function runOnDemand(root = document) {
   wireTree(root);
 }
+
+// src/fe/helpers/push.ts
+function push(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [...value, item]);
+}
+
+// src/fe/helpers/unshift.ts
+function unshift(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [item, ...value]);
+}
+
+// src/fe/helpers/removeAt.ts
+function removeAt(list, index) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    return [...value.slice(0, index), ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/removeWhere.ts
+function removeWhere(list, predicate) {
+  list.update(({ value }) => {
+    const next = value.filter((item) => !predicate(item));
+    if (next.length === value.length) return value;
+    return next;
+  });
+}
+
+// src/fe/helpers/upsert.ts
+function upsert(list, keyFn, item) {
+  list.update(({ value }) => {
+    const itemKey = keyFn(item);
+    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
+    if (idx === -1) return [...value, item];
+    if (value[idx] === item) return value;
+    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
+  });
+}
+
+// src/fe/helpers/updateAt.ts
+function updateAt(list, index, compute) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    const current = value[index];
+    const next = compute(current);
+    if (Object.is(next, current)) return value;
+    return [...value.slice(0, index), next, ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/assign.ts
+function assign(sig, partial) {
+  sig.update(({ value }) => {
+    let changed = false;
+    for (const [key, val] of Object.entries(partial)) {
+      if (!Object.is(value[key], val)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return value;
+    return { ...value, ...partial };
+  });
+}
 export {
+  assign,
   batch,
   changeListener,
   computed,
   createSignals,
   eventListener,
   mountListener,
+  push,
   register,
+  removeAt,
+  removeWhere,
   rewireChangeListeners,
   runOnDemand,
   runOnPageLoad,
   signal,
-  transferSignals
+  transferSignals,
+  unshift,
+  updateAt,
+  upsert
 };
