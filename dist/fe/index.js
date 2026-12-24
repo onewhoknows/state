@@ -1,3 +1,89 @@
+// src/fe/subscribers.ts
+var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
+var EMPTY_SET = /* @__PURE__ */ new Set();
+function attachSubscribers(source, set) {
+  SUBSCRIBERS.set(source, set);
+}
+function getSubscribers(source) {
+  return SUBSCRIBERS.get(source) ?? EMPTY_SET;
+}
+
+// src/fe/scheduler.ts
+var pendingComputeds = /* @__PURE__ */ new Set();
+var isFlushing = false;
+function scheduleRecompute(c) {
+  pendingComputeds.add(c);
+}
+function flushScheduler() {
+  if (isFlushing) return;
+  isFlushing = true;
+  try {
+    while (pendingComputeds.size > 0) {
+      const batch2 = Array.from(pendingComputeds);
+      pendingComputeds.clear();
+      batch2.sort((a, b) => a._depth - b._depth);
+      const oldValues = /* @__PURE__ */ new Map();
+      for (const comp of batch2) {
+        oldValues.set(comp, comp._peekValue());
+        comp._forceRecompute();
+      }
+      for (const comp of batch2) {
+        const oldVal = oldValues.get(comp);
+        const newVal = comp._peekValue();
+        if (!Object.is(oldVal, newVal)) {
+          const subs = Array.from(getSubscribers(comp));
+          for (const sub of subs) {
+            sub(newVal);
+          }
+        }
+      }
+    }
+  } finally {
+    isFlushing = false;
+  }
+}
+
+// src/fe/batch.ts
+var batchDepth = 0;
+var flushing = false;
+var pendingSignals = /* @__PURE__ */ new Set();
+function shouldDefer() {
+  return batchDepth > 0 || flushing;
+}
+function deferNotify(sig) {
+  pendingSignals.add(sig);
+}
+function batch(fn) {
+  batchDepth++;
+  try {
+    return fn();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0 && pendingSignals.size > 0) {
+      flush();
+    }
+  }
+}
+function flush() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    while (pendingSignals.size > 0) {
+      const signals = Array.from(pendingSignals);
+      pendingSignals.clear();
+      for (const sig of signals) {
+        const value = sig.get();
+        for (const sub of Array.from(getSubscribers(sig))) {
+          sub(value);
+        }
+      }
+      flushScheduler();
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
 // src/fe/tracking.ts
 var currentTracker = null;
 function track(source) {
@@ -13,16 +99,6 @@ function withTracking(fn, tracker) {
   } finally {
     currentTracker = prev;
   }
-}
-
-// src/fe/subscribers.ts
-var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
-var EMPTY_SET = /* @__PURE__ */ new Set();
-function attachSubscribers(source, set) {
-  SUBSCRIBERS.set(source, set);
-}
-function getSubscribers(source) {
-  return SUBSCRIBERS.get(source) ?? EMPTY_SET;
 }
 
 // src/fe/persist/signalsByKey.ts
@@ -119,82 +195,6 @@ function startStorageSync() {
   if (typeof window === "undefined") return;
   window.addEventListener("storage", handleStorageEvent);
   document.addEventListener("visibilitychange", handleVisibilityChange);
-}
-
-// src/fe/scheduler.ts
-var pendingComputeds = /* @__PURE__ */ new Set();
-var isFlushing = false;
-function scheduleRecompute(c) {
-  pendingComputeds.add(c);
-}
-function flushScheduler() {
-  if (isFlushing) return;
-  isFlushing = true;
-  try {
-    while (pendingComputeds.size > 0) {
-      const batch2 = Array.from(pendingComputeds);
-      pendingComputeds.clear();
-      batch2.sort((a, b) => a._depth - b._depth);
-      const oldValues = /* @__PURE__ */ new Map();
-      for (const comp of batch2) {
-        oldValues.set(comp, comp._peekValue());
-        comp._forceRecompute();
-      }
-      for (const comp of batch2) {
-        const oldVal = oldValues.get(comp);
-        const newVal = comp._peekValue();
-        if (!Object.is(oldVal, newVal)) {
-          const subs = Array.from(getSubscribers(comp));
-          for (const sub of subs) {
-            sub(newVal);
-          }
-        }
-      }
-    }
-  } finally {
-    isFlushing = false;
-  }
-}
-
-// src/fe/batch.ts
-var batchDepth = 0;
-var flushing = false;
-var pendingSignals = /* @__PURE__ */ new Set();
-function shouldDefer() {
-  return batchDepth > 0 || flushing;
-}
-function deferNotify(sig) {
-  pendingSignals.add(sig);
-}
-function batch(fn) {
-  batchDepth++;
-  try {
-    return fn();
-  } finally {
-    batchDepth--;
-    if (batchDepth === 0 && pendingSignals.size > 0) {
-      flush();
-    }
-  }
-}
-function flush() {
-  if (flushing) return;
-  flushing = true;
-  try {
-    while (pendingSignals.size > 0) {
-      const signals = Array.from(pendingSignals);
-      pendingSignals.clear();
-      for (const sig of signals) {
-        const value = sig.get();
-        for (const sub of Array.from(getSubscribers(sig))) {
-          sub(value);
-        }
-      }
-      flushScheduler();
-    }
-  } finally {
-    flushing = false;
-  }
 }
 
 // src/fe/makeDomContext.ts
@@ -1039,6 +1039,33 @@ function assign(sig, partial) {
     return { ...value, ...partial };
   });
 }
+
+// src/fe/helpers/move.ts
+function move(list, predicate, target) {
+  list.update(({ value }) => {
+    const idx = value.findIndex(predicate);
+    if (idx === -1) return value;
+    let targetIdx;
+    if ("direction" in target) {
+      if (target.direction === "up") {
+        targetIdx = idx - 1;
+        if (targetIdx < 0) return value;
+      } else {
+        targetIdx = idx + 1;
+        if (targetIdx >= value.length) return value;
+      }
+    } else {
+      targetIdx = target.to;
+      if (targetIdx < 0) targetIdx = value.length + targetIdx;
+      if (targetIdx < 0 || targetIdx >= value.length) return value;
+      if (targetIdx === idx) return value;
+    }
+    const next = [...value];
+    const [item] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, item);
+    return next;
+  });
+}
 export {
   assign,
   batch,
@@ -1047,6 +1074,7 @@ export {
   createSignals,
   eventListener,
   mountListener,
+  move,
   push,
   register,
   removeAt,
