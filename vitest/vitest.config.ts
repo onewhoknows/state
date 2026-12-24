@@ -11,13 +11,7 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/**/*.test.{ts,tsx}',
-        'src/fe/index.ts',
-        'src/be/index.ts',
-        'src/be/types.ts',
-        'src/compile/index.ts',
-        'src/compile/types.ts',
         'src/compile/__fixtures__/**',
-        'src/runtime/index.ts',
         'src/bin/bin.ts',
       ],
       thresholds: {

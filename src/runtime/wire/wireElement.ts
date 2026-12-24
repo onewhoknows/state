@@ -18,11 +18,11 @@ import { wireSet } from './wireSet.ts'
 import { wireText } from './wireText.ts'
 import { wireSetAttribute } from './wireSetAttribute.ts'
 import { wireModel } from './wireModel.ts'
-import { wireOnEvent } from './wireOnEvent/index.ts'
+import { wireOnEvent } from './wireOnEvent/wireOnEvent.ts'
 import { wireHtml } from './wireHtml.ts'
 import { wireOnMount } from './wireOnMount.ts'
 import { wireOnChange } from './wireOnChange.ts'
-import { wireEach } from './wireEach/index.ts'
+import { wireEach } from './wireEach/wireEach.ts'
 
 const WIRED_MARKER = 'data-state-wired'
 

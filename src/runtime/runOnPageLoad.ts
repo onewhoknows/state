@@ -2,7 +2,7 @@
 
 import { hydrate } from './hydrate.ts'
 import { wireTree } from './wire/wireTree.ts'
-import { startStorageSync } from '../fe/persist/index.ts'
+import { startStorageSync } from '../fe/persist/startStorageSync.ts'
 
 export async function runOnPageLoad(): Promise<void> {
   if (typeof document === 'undefined') return

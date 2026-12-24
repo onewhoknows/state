@@ -1,8 +1,5 @@
+import type { ParsedRowField } from '../types';
 export declare const ROW_FIELD_PREFIX = "__row__:";
-export type ParsedRowField = {
-    keyValue: string;
-    field: string;
-};
 /**
  * Parse an EachField __id into its parts.
  * Returns `null` if the id is not a row-field reference or is malformed.

@@ -1,11 +1,14 @@
 // src/fe/signal.ts
 
 import { track } from './tracking.ts'
-import { attachSubscribers } from './subscribers.ts'
-import { createPersist, readPersist, writePersist, registerPersistKey } from './persist/index.ts'
-import { shouldDefer, deferNotify } from './batch.ts'
 import { flushScheduler } from './scheduler.ts'
+import { attachSubscribers } from './subscribers.ts'
+import { shouldDefer, deferNotify } from './batch.ts'
 import { makeDomContext } from './makeDomContext.ts'
+import { readPersist } from './persist/readPersist.ts'
+import { writePersist } from './persist/writePersist.ts'
+import { createPersist } from './persist/createPersist.ts'
+import { registerPersistKey } from './persist/registerPersistKey.ts'
 import type { Signal, SignalOptions, UpdateContext } from '../types.ts'
 
 /**

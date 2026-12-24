@@ -85,8 +85,8 @@ export type EventContext<
 > = Omit<DomContext, 'el'> & {
   readonly __isEventContext: true
   event: EventWith<E>
-  row: R
-  args: A
+  feEachItem: R
+  beArgs: A
   el: E
 }
 
@@ -199,6 +199,11 @@ export type OnChangeOptions<A extends Record<string, unknown> = Record<string, u
 }
 
 export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+
+export type ParsedRowField = {
+  keyValue: string
+  field: string
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 

@@ -1,5 +1,7 @@
 // src/be/parseRowFieldId.ts
-//
+
+import type { ParsedRowField } from '../types'
+
 // Parser for EachField __id references — the format `makeRow` and
 // `makeTemplateRow` produce for `row('field')` inside `each()`'s render
 // callback.
@@ -22,11 +24,6 @@
 //   field value and applies it to the bound element.
 
 export const ROW_FIELD_PREFIX = '__row__:'
-
-export type ParsedRowField = {
-  keyValue: string
-  field: string
-}
 
 /**
  * Parse an EachField __id into its parts.

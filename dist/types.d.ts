@@ -145,6 +145,10 @@ export type OnChangeOptions<A extends Record<string, unknown> = Record<string, u
     row?: RowAccessor<any>;
 };
 export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+export type ParsedRowField = {
+    keyValue: string;
+    field: string;
+};
 export type MoveTarget = {
     direction: 'up' | 'down';
 } | {

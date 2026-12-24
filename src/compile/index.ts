@@ -8,9 +8,9 @@ export { writeCompiledState } from './writeCompiledState.ts'
 export { writeIndex } from './writeIndex.ts'
 
 export type {
-  StateKind,
-  StateKey,
-  CompiledStateFile,
   CompileAllOptions,
   CompileAllResult,
+  CompiledStateFile,
+  StateKey,
+  StateKind,
 } from '../types.ts'

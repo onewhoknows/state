@@ -1,6 +1,9 @@
-// state/src/vite/vite.test.ts
+/// <reference types="node" />
+
+// state/src/vite/statePlugin.test.ts
 
 import path from 'node:path'
+import { statePlugin } from './statePlugin.ts'
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest'
 
 const { mockCompileAll, mockCompileIncremental } = vi.hoisted(() => ({
@@ -16,7 +19,6 @@ vi.mock('../compile/compileIncremental.ts', () => ({
   compileIncremental: mockCompileIncremental,
 }))
 
-import { state } from './vite.ts'
 
 let cwdSpy: MockInstance
 
@@ -32,13 +34,13 @@ afterEach(() => {
 
 describe('state plugin — shape', () => {
   it('returns a plugin with the right name and enforce', () => {
-    const plugin = state()
+    const plugin = statePlugin()
     expect(plugin.name).toBe('@onewhoknows/state')
     expect(plugin.enforce).toBe('pre')
   })
 
   it('exposes config, configResolved, configureServer hooks', () => {
-    const plugin = state()
+    const plugin = statePlugin()
     expect(typeof plugin.config).toBe('function')
     expect(typeof plugin.configResolved).toBe('function')
     expect(typeof plugin.configureServer).toBe('function')
@@ -47,7 +49,7 @@ describe('state plugin — shape', () => {
 
 describe('state plugin — config (alias)', () => {
   it('injects the @onewhoknows/state/compiled alias with default outDir', () => {
-    const plugin = state()
+    const plugin = statePlugin()
     const result = (plugin.config as any)()
 
     expect(result.resolve.alias['@onewhoknows/state/compiled'])
@@ -55,7 +57,7 @@ describe('state plugin — config (alias)', () => {
   })
 
   it('respects custom outDir in the alias', () => {
-    const plugin = state({ outDir: '.gen' })
+    const plugin = statePlugin({ outDir: '.gen' })
     const result = (plugin.config as any)()
 
     expect(result.resolve.alias['@onewhoknows/state/compiled'])
@@ -65,7 +67,7 @@ describe('state plugin — config (alias)', () => {
 
 describe('state plugin — configResolved', () => {
   it('runs compileAll with default options', async () => {
-    const plugin = state()
+    const plugin = statePlugin()
     await (plugin.configResolved as any)()
 
     expect(mockCompileAll).toHaveBeenCalledWith({
@@ -76,7 +78,7 @@ describe('state plugin — configResolved', () => {
   })
 
   it('passes custom srcDir/outDir/exclude through', async () => {
-    const plugin = state({ srcDir: 'app', outDir: '.gen', exclude: ['dist'] })
+    const plugin = statePlugin({ srcDir: 'app', outDir: '.gen', exclude: ['dist'] })
     await (plugin.configResolved as any)()
 
     expect(mockCompileAll).toHaveBeenCalledWith({
@@ -95,7 +97,7 @@ describe('state plugin — configureServer watcher', () => {
   }
 
   it('registers add, change, unlink handlers', () => {
-    const plugin = state()
+    const plugin = statePlugin()
     const server = makeServer()
       ; (plugin.configureServer as any)(server)
 
@@ -105,7 +107,7 @@ describe('state plugin — configureServer watcher', () => {
   })
 
   it('change handler ignores non-.state.ts files', async () => {
-    const plugin = state()
+    const plugin = statePlugin()
     const server = makeServer()
       ; (plugin.configureServer as any)(server)
 
@@ -116,7 +118,7 @@ describe('state plugin — configureServer watcher', () => {
   })
 
   it('change handler re-compiles .state.ts files', async () => {
-    const plugin = state()
+    const plugin = statePlugin()
     const server = makeServer()
       ; (plugin.configureServer as any)(server)
 
@@ -131,7 +133,7 @@ describe('state plugin — configureServer watcher', () => {
 
 
   it('does not trigger a full reload on .state.ts change — relies on HMR accept', async () => {
-    const plugin = state()
+    const plugin = statePlugin()
     const server = makeServer()
       ; (plugin.configureServer as any)(server)
 

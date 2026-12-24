@@ -1,3 +1,19 @@
+// src/be/parseRowFieldId.ts
+var ROW_FIELD_PREFIX = "__row__:";
+function parseRowFieldId(id) {
+  if (!id.startsWith(ROW_FIELD_PREFIX)) return null;
+  const rest = id.slice(ROW_FIELD_PREFIX.length);
+  const lastColon = rest.lastIndexOf(":");
+  if (lastColon === -1) return null;
+  const keyValue = rest.slice(0, lastColon);
+  const field = rest.slice(lastColon + 1);
+  if (!keyValue || !field) return null;
+  return { keyValue, field };
+}
+function isRowFieldId(id) {
+  return id.startsWith(ROW_FIELD_PREFIX);
+}
+
 // src/fe/isStateValue.ts
 function isStateValue(val) {
   return val !== null && (typeof val === "object" || typeof val === "function");
@@ -11,88 +27,6 @@ function getId(x, bindingName) {
   throw new Error(
     `@onewhoknows/state/${bindingName}: expected a value from @onewhoknows/state/compiled (a signal, computed, or action with an __id). Got ${typeof x}. This usually means you're passing a raw value from your .state.ts file \u2014 use the compiled proxy from '@onewhoknows/state/compiled' instead.`
   );
-}
-
-// src/be/onEvent.ts
-function onEvent(eventName, action, config) {
-  const payload = {
-    id: getId(action, "onEvent"),
-    args: config?.args ?? {}
-  };
-  const opts = config?.options;
-  if (opts !== void 0) {
-    if (typeof opts === "boolean") {
-      if (opts) payload.options = { capture: true };
-    } else if (Object.keys(opts).length > 0) {
-      payload.options = opts;
-    }
-  }
-  if (config?.row !== void 0) {
-    payload.row = true;
-  }
-  return {
-    [`data-state-on-${eventName}`]: JSON.stringify(payload)
-  };
-}
-
-// src/be/onMount.ts
-function onMount(action, config) {
-  const payload = {
-    id: getId(action, "onMount"),
-    args: config?.args ?? {}
-  };
-  if (config?.row !== void 0) payload.row = true;
-  return { "data-state-on-mount": JSON.stringify(payload) };
-}
-
-// src/be/onChange.ts
-function onChange(listener, config) {
-  const payload = {
-    id: getId(listener, "onChange")
-  };
-  if (config?.row !== void 0) payload.row = true;
-  if (config?.args && Object.keys(config.args).length > 0) payload.args = config.args;
-  return { "data-state-on-change": JSON.stringify(payload) };
-}
-
-// src/be/setSignal.ts
-function setSignal(signal, value) {
-  const id = getId(signal, "setSignal");
-  return {
-    [`data-state-set-${id}`]: JSON.stringify(value)
-  };
-}
-
-// src/be/setText.ts
-function setText(source) {
-  return { "data-state-text": getId(source, "setText") };
-}
-
-// src/be/setAttribute.ts
-function setAttribute(condition, name, value) {
-  const condId = getId(condition, "setAttribute");
-  if (typeof value === "string") {
-    return {
-      "data-state-attribute": JSON.stringify({ condition: condId, name, value })
-    };
-  }
-  return {
-    "data-state-attribute": JSON.stringify({
-      condition: condId,
-      name,
-      valueSignal: getId(value, "setAttribute")
-    })
-  };
-}
-
-// src/be/setHtml.ts
-function setHtml(source) {
-  return { "data-state-html": getId(source, "setHtml") };
-}
-
-// src/be/model.ts
-function model(signal) {
-  return { "data-state-model": getId(signal, "model") };
 }
 
 // src/be/makeRow.ts
@@ -241,20 +175,86 @@ function each(config) {
   return buildWrapper(wrapper, listId, keyField, rows, template);
 }
 
-// src/be/parseRowFieldId.ts
-var ROW_FIELD_PREFIX = "__row__:";
-function parseRowFieldId(id) {
-  if (!id.startsWith(ROW_FIELD_PREFIX)) return null;
-  const rest = id.slice(ROW_FIELD_PREFIX.length);
-  const lastColon = rest.lastIndexOf(":");
-  if (lastColon === -1) return null;
-  const keyValue = rest.slice(0, lastColon);
-  const field = rest.slice(lastColon + 1);
-  if (!keyValue || !field) return null;
-  return { keyValue, field };
+// src/be/model.ts
+function model(signal) {
+  return { "data-state-model": getId(signal, "model") };
 }
-function isRowFieldId(id) {
-  return id.startsWith(ROW_FIELD_PREFIX);
+
+// src/be/onChange.ts
+function onChange(listener, config) {
+  const payload = {
+    id: getId(listener, "onChange")
+  };
+  if (config?.row !== void 0) payload.row = true;
+  if (config?.args && Object.keys(config.args).length > 0) payload.args = config.args;
+  return { "data-state-on-change": JSON.stringify(payload) };
+}
+
+// src/be/onEvent.ts
+function onEvent(eventName, action, config) {
+  const payload = {
+    id: getId(action, "onEvent"),
+    args: config?.args ?? {}
+  };
+  const opts = config?.options;
+  if (opts !== void 0) {
+    if (typeof opts === "boolean") {
+      if (opts) payload.options = { capture: true };
+    } else if (Object.keys(opts).length > 0) {
+      payload.options = opts;
+    }
+  }
+  if (config?.row !== void 0) {
+    payload.row = true;
+  }
+  return {
+    [`data-state-on-${eventName}`]: JSON.stringify(payload)
+  };
+}
+
+// src/be/onMount.ts
+function onMount(action, config) {
+  const payload = {
+    id: getId(action, "onMount"),
+    args: config?.args ?? {}
+  };
+  if (config?.row !== void 0) payload.row = true;
+  return { "data-state-on-mount": JSON.stringify(payload) };
+}
+
+// src/be/setAttribute.ts
+function setAttribute(condition, name, value) {
+  const condId = getId(condition, "setAttribute");
+  if (typeof value === "string") {
+    return {
+      "data-state-attribute": JSON.stringify({ condition: condId, name, value })
+    };
+  }
+  return {
+    "data-state-attribute": JSON.stringify({
+      condition: condId,
+      name,
+      valueSignal: getId(value, "setAttribute")
+    })
+  };
+}
+
+// src/be/setHtml.ts
+function setHtml(source) {
+  return { "data-state-html": getId(source, "setHtml") };
+}
+
+// src/be/setSignal.ts
+function setSignal(signal, value) {
+  const id = getId(signal, "setSignal");
+  return {
+    [`data-state-set-${id}`]: JSON.stringify(value)
+  };
+}
+
+// src/be/setText.ts
+function setText(source) {
+  return { "data-state-text": getId(source, "setText") };
 }
 export {
   ROW_FIELD_PREFIX,

@@ -1,18 +1,16 @@
-// src/fe/tracking.ts
-var currentTracker = null;
-function track(source) {
-  if (currentTracker !== null) {
-    currentTracker.add(source);
-  }
-}
-function withTracking(fn, tracker) {
-  const prev = currentTracker;
-  currentTracker = tracker;
-  try {
-    return fn();
-  } finally {
-    currentTracker = prev;
-  }
+// src/fe/helpers/assign.ts
+function assign(sig, partial) {
+  sig.update(({ value }) => {
+    let changed = false;
+    for (const [key, val] of Object.entries(partial)) {
+      if (!Object.is(value[key], val)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return value;
+    return { ...value, ...partial };
+  });
 }
 
 // src/fe/subscribers.ts
@@ -23,102 +21,6 @@ function attachSubscribers(source, set) {
 }
 function getSubscribers(source) {
   return SUBSCRIBERS.get(source) ?? EMPTY_SET;
-}
-
-// src/fe/persist/signalsByKey.ts
-var signalsByKey = /* @__PURE__ */ new Map();
-
-// src/fe/persist/createPersist.ts
-function createPersist(config) {
-  if ("localStorage" in config) {
-    return { type: "localStorage", key: config.localStorage };
-  }
-  return { type: "sessionStorage", key: config.sessionStorage };
-}
-
-// src/fe/persist/readPersist.ts
-function readPersist(info) {
-  try {
-    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!storage) return void 0;
-    const raw = storage.getItem(info.key);
-    if (raw === null) return void 0;
-    return JSON.parse(raw);
-  } catch {
-    return void 0;
-  }
-}
-
-// src/fe/persist/writePersist.ts
-function writePersist(info, value) {
-  try {
-    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!storage) return;
-    storage.setItem(info.key, JSON.stringify(value));
-  } catch {
-  }
-}
-
-// src/fe/persist/registerPersistKey.ts
-function registerPersistKey(key, signal2, initial) {
-  let arr = signalsByKey.get(key);
-  if (!arr) {
-    arr = [];
-    signalsByKey.set(key, arr);
-  }
-  arr.push({ signal: signal2, initial });
-}
-
-// src/fe/persist/handleStorageEvent.ts
-function handleStorageEvent(e) {
-  if (!e.key) return;
-  if (e.storageArea !== localStorage) return;
-  const entries = signalsByKey.get(e.key);
-  if (!entries) return;
-  if (e.newValue === null) {
-    for (const { signal: signal2, initial } of entries) signal2.set(initial);
-    return;
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(e.newValue);
-  } catch {
-    return;
-  }
-  for (const { signal: signal2 } of entries) {
-    signal2.set(parsed);
-  }
-}
-
-// src/fe/persist/handleVisibilityChange.ts
-function handleVisibilityChange() {
-  if (document.visibilityState !== "visible") return;
-  for (const [key, entries] of signalsByKey) {
-    const raw = localStorage.getItem(key);
-    if (raw === null) {
-      for (const { signal: signal2, initial } of entries) {
-        signal2.set(initial);
-      }
-      continue;
-    }
-    try {
-      const parsed = JSON.parse(raw);
-      for (const { signal: signal2 } of entries) {
-        signal2.set(parsed);
-      }
-    } catch {
-    }
-  }
-}
-
-// src/fe/persist/startStorageSync.ts
-var storageSyncStarted = false;
-function startStorageSync() {
-  if (storageSyncStarted) return;
-  storageSyncStarted = true;
-  if (typeof window === "undefined") return;
-  window.addEventListener("storage", handleStorageEvent);
-  document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
 // src/fe/scheduler.ts
@@ -197,6 +99,23 @@ function flush() {
   }
 }
 
+// src/fe/tracking.ts
+var currentTracker = null;
+function track(source) {
+  if (currentTracker !== null) {
+    currentTracker.add(source);
+  }
+}
+function withTracking(fn, tracker) {
+  const prev = currentTracker;
+  currentTracker = tracker;
+  try {
+    return fn();
+  } finally {
+    currentTracker = prev;
+  }
+}
+
 // src/fe/makeDomContext.ts
 function makeDomContext(el) {
   if (typeof document === "undefined") {
@@ -217,50 +136,39 @@ function makeDomContext(el) {
   };
 }
 
-// src/fe/signal.ts
-function signal(initial, options) {
-  let value = initial;
-  const subscribers = /* @__PURE__ */ new Set();
-  const persist = options ? createPersist(options) : void 0;
-  if (persist) {
-    const stored = readPersist(persist);
-    if (stored !== void 0) value = stored;
-  }
-  const s = {
-    __kind: "signal",
-    get: () => {
-      track(s);
-      return value;
-    },
-    set: (newValue) => {
-      if (Object.is(newValue, value)) return;
-      value = newValue;
-      if (persist) writePersist(persist, value);
-      if (shouldDefer()) {
-        deferNotify(s);
-      } else {
-        for (const fn of Array.from(subscribers)) fn(value);
-        flushScheduler();
-      }
-    },
-    update: (fn) => {
-      const ctx = { ...makeDomContext(), value, __isUpdateContext: true };
-      s.set(fn(ctx));
-    },
-    subscribe: (fn) => {
-      subscribers.add(fn);
-      fn(value);
-      return () => {
-        subscribers.delete(fn);
-      };
-    },
-    untrack: () => value
+// src/fe/changeListener.ts
+function changeListener(fn) {
+  let isSetup = false;
+  const wrapped = (ctx) => {
+    if (isSetup) {
+      fn(ctx);
+      return [];
+    }
+    isSetup = true;
+    const tracked = /* @__PURE__ */ new Set();
+    withTracking(() => fn(ctx), tracked);
+    const unsubs = [];
+    for (const dep of tracked) {
+      let isInitial = true;
+      const unsub = dep.subscribe(() => {
+        if (isInitial) {
+          isInitial = false;
+          return;
+        }
+        const domCtx = makeDomContext(ctx.el);
+        fn({
+          ...domCtx,
+          row: ctx.row,
+          args: ctx.args,
+          el: ctx.el,
+          __isChangeContext: true
+        });
+      });
+      unsubs.push(unsub);
+    }
+    return unsubs;
   };
-  attachSubscribers(s, subscribers);
-  if (persist) {
-    registerPersistKey(persist.key, s, initial);
-  }
-  return s;
+  return Object.assign(wrapped, { __kind: "action" });
 }
 
 // src/fe/computed.ts
@@ -328,51 +236,6 @@ function computed(fn) {
   return c;
 }
 
-// src/fe/eventListener.ts
-function eventListener(fn) {
-  return Object.assign(fn, { __kind: "action" });
-}
-
-// src/fe/mountListener.ts
-function mountListener(fn) {
-  return Object.assign(fn, { __kind: "action" });
-}
-
-// src/fe/changeListener.ts
-function changeListener(fn) {
-  let isSetup = false;
-  const wrapped = (ctx) => {
-    if (isSetup) {
-      fn(ctx);
-      return [];
-    }
-    isSetup = true;
-    const tracked = /* @__PURE__ */ new Set();
-    withTracking(() => fn(ctx), tracked);
-    const unsubs = [];
-    for (const dep of tracked) {
-      let isInitial = true;
-      const unsub = dep.subscribe(() => {
-        if (isInitial) {
-          isInitial = false;
-          return;
-        }
-        const domCtx = makeDomContext(ctx.el);
-        fn({
-          ...domCtx,
-          row: ctx.row,
-          args: ctx.args,
-          el: ctx.el,
-          __isChangeContext: true
-        });
-      });
-      unsubs.push(unsub);
-    }
-    return unsubs;
-  };
-  return Object.assign(wrapped, { __kind: "action" });
-}
-
 // src/runtime/registry.ts
 var registry = /* @__PURE__ */ new Map();
 function register(state) {
@@ -415,56 +278,64 @@ function createSignals(factory, options) {
   };
 }
 
-// src/runtime/hydrate.ts
-var STATE_SCRIPT_ID = "onewhoknows-state";
-function hydrate() {
-  const script = document.getElementById(STATE_SCRIPT_ID);
-  if (!script || !script.textContent) return;
-  let data;
-  try {
-    data = JSON.parse(script.textContent);
-  } catch {
-    console.error(`@onewhoknows/state: failed to parse #${STATE_SCRIPT_ID}`);
-    return;
-  }
-  for (const [id, value] of Object.entries(data)) {
-    const source = lookup(id);
-    if (source && source.__kind === "signal") {
-      source.set(value);
-    }
-  }
+// src/fe/eventListener.ts
+function eventListener(fn) {
+  return Object.assign(fn, { __kind: "action" });
 }
 
-// src/runtime/transferSignals.ts
-function kindOrder(v) {
-  const kind = v?.__kind;
-  if (kind === "signal") return 0;
-  if (kind === "computed") return 1;
-  return 2;
+// src/fe/mountListener.ts
+function mountListener(fn) {
+  return Object.assign(fn, { __kind: "action" });
 }
-function transferSignals(oldProxy, newProxy) {
-  const keys = Object.keys(oldProxy).sort(
-    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
-  );
-  for (const key of keys) {
-    const oldVal = oldProxy[key];
-    const newVal = newProxy[key];
-    if (!oldVal || !newVal) continue;
-    if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
-      const oldSig = oldVal;
-      const newSig = newVal;
-      newSig.set(oldSig.get());
-      for (const sub of getSubscribers(oldSig)) {
-        newSig.subscribe(sub);
+
+// src/fe/helpers/move.ts
+function move(list, predicate, target) {
+  list.update(({ value }) => {
+    const idx = value.findIndex(predicate);
+    if (idx === -1) return value;
+    let targetIdx;
+    if ("direction" in target) {
+      if (target.direction === "up") {
+        targetIdx = idx - 1;
+        if (targetIdx < 0) return value;
+      } else {
+        targetIdx = idx + 1;
+        if (targetIdx >= value.length) return value;
       }
-    } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
-      const oldComp = oldVal;
-      const newComp = newVal;
-      for (const sub of getSubscribers(oldComp)) {
-        newComp.subscribe(sub);
-      }
+    } else {
+      targetIdx = target.to;
+      if (targetIdx < 0) targetIdx = value.length + targetIdx;
+      if (targetIdx < 0 || targetIdx >= value.length) return value;
+      if (targetIdx === idx) return value;
     }
-  }
+    const next = [...value];
+    const [item] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, item);
+    return next;
+  });
+}
+
+// src/fe/helpers/push.ts
+function push(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [...value, item]);
+}
+
+// src/fe/helpers/removeAt.ts
+function removeAt(list, index) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    return [...value.slice(0, index), ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/removeWhere.ts
+function removeWhere(list, predicate) {
+  list.update(({ value }) => {
+    const next = value.filter((item) => !predicate(item));
+    if (next.length === value.length) return value;
+    return next;
+  });
 }
 
 // src/runtime/eachState.ts
@@ -840,24 +711,6 @@ function wireOnMount(el) {
   action(ctx);
 }
 
-// src/runtime/wire/wireTree.ts
-function wireTree(root) {
-  if (root instanceof Element && hasStateAttribute2(root)) {
-    wireElement(root);
-  }
-  for (const el of root.querySelectorAll("*")) {
-    if (hasStateAttribute2(el)) {
-      wireElement(el);
-    }
-  }
-}
-function hasStateAttribute2(el) {
-  for (const attr of Array.from(el.attributes)) {
-    if (attr.name.startsWith("data-state-")) return true;
-  }
-  return false;
-}
-
 // src/runtime/wire/wireEach/removeRows.ts
 function removeRows(state, newList) {
   const newKeys = new Set(newList.map((item) => String(item[state.keyField])));
@@ -1022,6 +875,104 @@ function wireElement(el) {
   el.setAttribute(WIRED_MARKER2, "");
 }
 
+// src/runtime/wire/wireTree.ts
+function wireTree(root) {
+  if (root instanceof Element && hasStateAttribute2(root)) {
+    wireElement(root);
+  }
+  for (const el of root.querySelectorAll("*")) {
+    if (hasStateAttribute2(el)) {
+      wireElement(el);
+    }
+  }
+}
+function hasStateAttribute2(el) {
+  for (const attr of Array.from(el.attributes)) {
+    if (attr.name.startsWith("data-state-")) return true;
+  }
+  return false;
+}
+
+// src/runtime/runOnDemand.ts
+function runOnDemand(root = document) {
+  wireTree(root);
+}
+
+// src/runtime/hydrate.ts
+var STATE_SCRIPT_ID = "onewhoknows-state";
+function hydrate() {
+  const script = document.getElementById(STATE_SCRIPT_ID);
+  if (!script || !script.textContent) return;
+  let data;
+  try {
+    data = JSON.parse(script.textContent);
+  } catch {
+    console.error(`@onewhoknows/state: failed to parse #${STATE_SCRIPT_ID}`);
+    return;
+  }
+  for (const [id, value] of Object.entries(data)) {
+    const source = lookup(id);
+    if (source && source.__kind === "signal") {
+      source.set(value);
+    }
+  }
+}
+
+// src/fe/persist/signalsByKey.ts
+var signalsByKey = /* @__PURE__ */ new Map();
+
+// src/fe/persist/handleStorageEvent.ts
+function handleStorageEvent(e) {
+  if (!e.key) return;
+  if (e.storageArea !== localStorage) return;
+  const entries = signalsByKey.get(e.key);
+  if (!entries) return;
+  if (e.newValue === null) {
+    for (const { signal: signal2, initial } of entries) signal2.set(initial);
+    return;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(e.newValue);
+  } catch {
+    return;
+  }
+  for (const { signal: signal2 } of entries) {
+    signal2.set(parsed);
+  }
+}
+
+// src/fe/persist/handleVisibilityChange.ts
+function handleVisibilityChange() {
+  if (document.visibilityState !== "visible") return;
+  for (const [key, entries] of signalsByKey) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) {
+      for (const { signal: signal2, initial } of entries) {
+        signal2.set(initial);
+      }
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      for (const { signal: signal2 } of entries) {
+        signal2.set(parsed);
+      }
+    } catch {
+    }
+  }
+}
+
+// src/fe/persist/startStorageSync.ts
+var storageSyncStarted = false;
+function startStorageSync() {
+  if (storageSyncStarted) return;
+  storageSyncStarted = true;
+  if (typeof window === "undefined") return;
+  window.addEventListener("storage", handleStorageEvent);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+}
+
 // src/runtime/runOnPageLoad.ts
 async function runOnPageLoad() {
   if (typeof document === "undefined") return;
@@ -1035,49 +986,129 @@ async function runOnPageLoad() {
   startStorageSync();
 }
 
-// src/runtime/runOnDemand.ts
-function runOnDemand(root = document) {
-  wireTree(root);
+// src/fe/persist/readPersist.ts
+function readPersist(info) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return void 0;
+    const raw = storage.getItem(info.key);
+    if (raw === null) return void 0;
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
 }
 
-// src/fe/helpers/push.ts
-function push(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
-  list.update(({ value }) => [...value, item]);
+// src/fe/persist/writePersist.ts
+function writePersist(info, value) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return;
+    storage.setItem(info.key, JSON.stringify(value));
+  } catch {
+  }
+}
+
+// src/fe/persist/createPersist.ts
+function createPersist(config) {
+  if ("localStorage" in config) {
+    return { type: "localStorage", key: config.localStorage };
+  }
+  return { type: "sessionStorage", key: config.sessionStorage };
+}
+
+// src/fe/persist/registerPersistKey.ts
+function registerPersistKey(key, signal2, initial) {
+  let arr = signalsByKey.get(key);
+  if (!arr) {
+    arr = [];
+    signalsByKey.set(key, arr);
+  }
+  arr.push({ signal: signal2, initial });
+}
+
+// src/fe/signal.ts
+function signal(initial, options) {
+  let value = initial;
+  const subscribers = /* @__PURE__ */ new Set();
+  const persist = options ? createPersist(options) : void 0;
+  if (persist) {
+    const stored = readPersist(persist);
+    if (stored !== void 0) value = stored;
+  }
+  const s = {
+    __kind: "signal",
+    get: () => {
+      track(s);
+      return value;
+    },
+    set: (newValue) => {
+      if (Object.is(newValue, value)) return;
+      value = newValue;
+      if (persist) writePersist(persist, value);
+      if (shouldDefer()) {
+        deferNotify(s);
+      } else {
+        for (const fn of Array.from(subscribers)) fn(value);
+        flushScheduler();
+      }
+    },
+    update: (fn) => {
+      const ctx = { ...makeDomContext(), value, __isUpdateContext: true };
+      s.set(fn(ctx));
+    },
+    subscribe: (fn) => {
+      subscribers.add(fn);
+      fn(value);
+      return () => {
+        subscribers.delete(fn);
+      };
+    },
+    untrack: () => value
+  };
+  attachSubscribers(s, subscribers);
+  if (persist) {
+    registerPersistKey(persist.key, s, initial);
+  }
+  return s;
+}
+
+// src/runtime/transferSignals.ts
+function kindOrder(v) {
+  const kind = v?.__kind;
+  if (kind === "signal") return 0;
+  if (kind === "computed") return 1;
+  return 2;
+}
+function transferSignals(oldProxy, newProxy) {
+  const keys = Object.keys(oldProxy).sort(
+    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
+  );
+  for (const key of keys) {
+    const oldVal = oldProxy[key];
+    const newVal = newProxy[key];
+    if (!oldVal || !newVal) continue;
+    if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
+      const oldSig = oldVal;
+      const newSig = newVal;
+      newSig.set(oldSig.get());
+      for (const sub of getSubscribers(oldSig)) {
+        newSig.subscribe(sub);
+      }
+    } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
+      const oldComp = oldVal;
+      const newComp = newVal;
+      for (const sub of getSubscribers(oldComp)) {
+        newComp.subscribe(sub);
+      }
+    }
+  }
 }
 
 // src/fe/helpers/unshift.ts
 function unshift(list, itemOrCompute) {
   const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
   list.update(({ value }) => [item, ...value]);
-}
-
-// src/fe/helpers/removeAt.ts
-function removeAt(list, index) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    return [...value.slice(0, index), ...value.slice(index + 1)];
-  });
-}
-
-// src/fe/helpers/removeWhere.ts
-function removeWhere(list, predicate) {
-  list.update(({ value }) => {
-    const next = value.filter((item) => !predicate(item));
-    if (next.length === value.length) return value;
-    return next;
-  });
-}
-
-// src/fe/helpers/upsert.ts
-function upsert(list, keyFn, item) {
-  list.update(({ value }) => {
-    const itemKey = keyFn(item);
-    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
-    if (idx === -1) return [...value, item];
-    if (value[idx] === item) return value;
-    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
-  });
 }
 
 // src/fe/helpers/updateAt.ts
@@ -1091,45 +1122,14 @@ function updateAt(list, index, compute) {
   });
 }
 
-// src/fe/helpers/assign.ts
-function assign(sig, partial) {
-  sig.update(({ value }) => {
-    let changed = false;
-    for (const [key, val] of Object.entries(partial)) {
-      if (!Object.is(value[key], val)) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) return value;
-    return { ...value, ...partial };
-  });
-}
-
-// src/fe/helpers/move.ts
-function move(list, predicate, target) {
+// src/fe/helpers/upsert.ts
+function upsert(list, keyFn, item) {
   list.update(({ value }) => {
-    const idx = value.findIndex(predicate);
-    if (idx === -1) return value;
-    let targetIdx;
-    if ("direction" in target) {
-      if (target.direction === "up") {
-        targetIdx = idx - 1;
-        if (targetIdx < 0) return value;
-      } else {
-        targetIdx = idx + 1;
-        if (targetIdx >= value.length) return value;
-      }
-    } else {
-      targetIdx = target.to;
-      if (targetIdx < 0) targetIdx = value.length + targetIdx;
-      if (targetIdx < 0 || targetIdx >= value.length) return value;
-      if (targetIdx === idx) return value;
-    }
-    const next = [...value];
-    const [item] = next.splice(idx, 1);
-    next.splice(targetIdx, 0, item);
-    return next;
+    const itemKey = keyFn(item);
+    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
+    if (idx === -1) return [...value, item];
+    if (value[idx] === item) return value;
+    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
   });
 }
 export {

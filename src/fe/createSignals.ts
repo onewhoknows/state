@@ -25,12 +25,8 @@
 
 import { getSubscribers } from './subscribers.ts'
 import { register } from '../runtime/registry.ts'
-import type { Source } from '../types.ts'
+import type { CreateSignalsOptions, Source } from '../types.ts'
 
-export type CreateSignalsOptions = {
-  /** Namespace prefix for auto-assigned `__id` values. When set, signals are registered globally. */
-  id?: string
-}
 
 export function createSignals<T extends Record<string, unknown>>(
   factory: () => T,

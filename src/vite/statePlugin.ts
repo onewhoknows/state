@@ -1,14 +1,13 @@
-// state/src/vite/vite.ts
+// state/src/vite/statePlugin.ts
 
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import type { StatePluginOptions } from '../types.ts'
 import { compileAll } from '../compile/compileAll.ts'
 import { compileIncremental } from '../compile/compileIncremental.ts'
 
-import type { StatePluginOptions } from '../types.ts'
-export type { StatePluginOptions }
 
-export function state(options: StatePluginOptions = {}): Plugin {
+export function statePlugin(options: StatePluginOptions = {}): Plugin {
   const srcDir = options.srcDir ?? 'src'
   const outDir = options.outDir ?? '.state'
   const exclude = options.exclude
@@ -47,4 +46,3 @@ export function state(options: StatePluginOptions = {}): Plugin {
     },
   }
 }
-
