@@ -1,13 +1,4 @@
 // src/runtime/wire/wireOnEvent/wireOnEvent.ts
-//
-// Handle `data-state-on-<eventName>` with JSON payloads:
-//   { id, args?, options?, row? }
-// Adds an addEventListener that looks up the action at click time (so HMR
-// swaps work) and invokes it with (event, ...args). When `row: true` is in
-// the payload, resolveCurrentRowItem finds the current item from the
-// enclosing each row and passes it as the 2nd arg: (event, item, ...args).
-//
-// `data-state-on-mount` is explicitly skipped — that belongs to wireOnMount.
 
 import { lookup } from '../../registry.ts'
 import { resolveCurrentRowItem } from './resolveCurrentRowItem.ts'
@@ -49,12 +40,13 @@ export function wireOnEvent(el: Element): void {
       if (hasRow) {
         const item = resolveCurrentRowItem(e)
         if (item === undefined) return
-          ; (action as (...a: unknown[]) => void)(e, item, ...actionArgs)
+          ; (action as (...a: unknown[]) => void)(e, { row: item, args: actionArgs })
         return
       }
 
-      ; (action as (...a: unknown[]) => void)(e, ...actionArgs)
+      ; (action as (...a: unknown[]) => void)(e, { args: actionArgs })
     }
+     
 
     if (options && Object.keys(options).length > 0) {
       el.addEventListener(eventName, listener, options)

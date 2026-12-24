@@ -3,73 +3,138 @@
 import { describe, it, expect } from 'vitest'
 import { onEvent } from './onEvent.ts'
 import { eventListener } from '../fe/eventListener.ts'
-import type { Action, EventWith, RowAccessor } from '../fe/types.ts'
+import type {
+  Action,
+  EventBag,
+  EventWith,
+  RowAccessor,
+} from '../fe/types.ts'
+
+// ─── mocks ───────────────────────────────────────────────────────────
 
 function mockAction<E extends Element, A extends any[] = []>(
   id: string,
-): Action<[EventWith<E>, ...A]> {
-  return { __kind: 'action', __id: id } as unknown as Action<[EventWith<E>, ...A]>
+): Action<[EventWith<E>, EventBag<unknown, A>], void> {
+  return { __kind: 'action', __id: id } as unknown as Action<
+    [EventWith<E>, EventBag<unknown, A>],
+    void
+  >
 }
 
+function mockRowAction<E extends Element, T, A extends any[] = []>(
+  id: string,
+): Action<[EventWith<E>, EventBag<T, A>], void> {
+  return { __kind: 'action', __id: id } as unknown as Action<
+    [EventWith<E>, EventBag<T, A>],
+    void
+  >
+}
+
+function mockRow<T>(key: string): RowAccessor<T> {
+  const row = ((field?: keyof T): unknown => {
+    if (field === undefined) return undefined
+    return {
+      __kind: 'eachField',
+      __id: `__row__:${key}:${String(field)}`,
+      __rowKey: key,
+      __field: String(field),
+      get: () => undefined,
+      subscribe: () => () => { },
+    }
+  }) as unknown as RowAccessor<T>
+  Object.assign(row, { __kind: 'row', __rowKey: key })
+  return row
+}
+
+// ─── basic ───────────────────────────────────────────────────────────
+
 describe('onEvent — basic', () => {
-  it('emits data-state-on-<eventName> with JSON payload', () => {
+  it('emits data-state-on-<eventName> with JSON payload (id + empty args)', () => {
     expect(onEvent('click', mockAction<HTMLButtonElement>('home.click')))
-      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'home.click', args: [] }) })
+      .toEqual({
+        'data-state-on-click': JSON.stringify({ id: 'home.click', args: [] }),
+      })
   })
 
   it('event name flows into the attribute key', () => {
     expect(Object.keys(onEvent('keydown', mockAction<HTMLInputElement>('x'))))
       .toEqual(['data-state-on-keydown'])
   })
-})
 
-describe('onEvent — known DOM events get typed event payloads', () => {
-  it('click → MouseEvent', () => {
-    const a = Object.assign(
-      eventListener((e: MouseEvent) => { void e.button }),
-      { __id: 'home.click' } as const,
-    )
-    const result = onEvent('click', a as any as Action<[EventWith<HTMLButtonElement>]>)
-    expect(Object.keys(result)).toEqual(['data-state-on-click'])
+  it('returns exactly one attribute key', () => {
+    expect(Object.keys(onEvent('click', mockAction<HTMLButtonElement>('x'))))
+      .toEqual(['data-state-on-click'])
   })
 
-  it('keydown → KeyboardEvent', () => {
-    const a = Object.assign(
-      eventListener((e: KeyboardEvent) => { void e.key }),
-      { __id: 'home.keydown' } as const,
-    )
-    const result = onEvent('keydown', a as any as Action<[EventWith<HTMLInputElement>]>)
-    expect(Object.keys(result)).toEqual(['data-state-on-keydown'])
-  })
-
-  it('rejects wrong event type at compile time (KeyboardEvent for click)', () => {
-    const wrong = Object.assign(
-      eventListener((e: KeyboardEvent) => { }),
-      { __id: 'home.wrong' } as const,
-    ) as unknown as Action<[KeyboardEvent]>
-    // @ts-expect-error — KeyboardEvent doesn't match MouseEvent
-    expect(() => onEvent('click', wrong)).not.toThrow()
-  })
-
-  it('custom event falls back to Event', () => {
-    const a = Object.assign(
-      eventListener((e: Event) => { }),
-      { __id: 'home.custom' } as const,
-    )
-    const result = onEvent('custom-event', a as any as Action<[EventWith<HTMLDivElement>]>)
-    expect(Object.keys(result)).toEqual(['data-state-on-custom-event'])
+  it.each([
+    ['click', 'data-state-on-click'],
+    ['input', 'data-state-on-input'],
+    ['change', 'data-state-on-change'],
+    ['keydown', 'data-state-on-keydown'],
+    ['focus', 'data-state-on-focus'],
+    ['blur', 'data-state-on-blur'],
+    ['submit', 'data-state-on-submit'],
+    ['pointerdown', 'data-state-on-pointerdown'],
+    ['custom-event', 'data-state-on-custom-event'],
+  ])('event "%s" → attribute "%s"', (event, key) => {
+    expect(Object.keys(onEvent(event, mockAction<HTMLInputElement>('x'))))
+      .toEqual([key])
   })
 })
+
+// ─── element constraint (any Element) ───────────────────────────────
+
+describe('onEvent — element constraint', () => {
+  it('accepts HTMLButtonElement', () => {
+    expect(onEvent('click', mockAction<HTMLButtonElement>('a')))
+      .toEqual({
+        'data-state-on-click': JSON.stringify({ id: 'a', args: [] }),
+      })
+  })
+
+  it('accepts HTMLInputElement', () => {
+    expect(onEvent('input', mockAction<HTMLInputElement>('b')))
+      .toEqual({
+        'data-state-on-input': JSON.stringify({ id: 'b', args: [] }),
+      })
+  })
+
+  it('accepts SVGElement', () => {
+    expect(onEvent('click', mockAction<SVGElement>('c')))
+      .toEqual({
+        'data-state-on-click': JSON.stringify({ id: 'c', args: [] }),
+      })
+  })
+
+  it('accepts HTMLFormElement', () => {
+    expect(onEvent('submit', mockAction<HTMLFormElement>('d')))
+      .toEqual({
+        'data-state-on-submit': JSON.stringify({ id: 'd', args: [] }),
+      })
+  })
+
+  it('accepts generic HTMLElement', () => {
+    expect(onEvent('click', mockAction<HTMLElement>('e')))
+      .toEqual({
+        'data-state-on-click': JSON.stringify({ id: 'e', args: [] }),
+      })
+  })
+})
+
+// ─── args ────────────────────────────────────────────────────────────
 
 describe('onEvent — args', () => {
-  it('emits args when provided', () => {
+  it('emits args in the payload', () => {
     const result = onEvent(
       'click',
       mockAction<HTMLButtonElement, [{ id: number }]>('home.deleteTodo'),
       { args: [{ id: 42 }] },
     )
     expect(result).toEqual({
-      'data-state-on-click': JSON.stringify({ id: 'home.deleteTodo', args: [{ id: 42 }] }),
+      'data-state-on-click': JSON.stringify({
+        id: 'home.deleteTodo',
+        args: [{ id: 42 }],
+      }),
     })
   })
 
@@ -80,10 +145,15 @@ describe('onEvent — args', () => {
       { args: ['hello', 1] },
     )
     expect(result).toEqual({
-      'data-state-on-click': JSON.stringify({ id: 'home.log', args: ['hello', 1] }),
+      'data-state-on-click': JSON.stringify({
+        id: 'home.log',
+        args: ['hello', 1],
+      }),
     })
   })
 })
+
+// ─── options ─────────────────────────────────────────────────────────
 
 describe('onEvent — listener options', () => {
   it('emits options object in payload', () => {
@@ -146,103 +216,127 @@ describe('onEvent — listener options', () => {
   })
 })
 
-describe('onEvent — runtime guard', () => {
-  it('throws when given a raw action (no __id)', () => {
-    const raw = eventListener(() => { })
-    expect(() => onEvent('click', raw as any))
-      .toThrow(/@onewhoknows\/state\/onEvent/)
-  })
-
-  it('error message names the correct import path', () => {
-    const raw = eventListener(() => { })
-    expect(() => onEvent('click', raw as any))
-      .toThrow(/@onewhoknows\/state\/compiled/)
-  })
-})
+// ─── row support ─────────────────────────────────────────────────────
 
 describe('onEvent — row support', () => {
-  function mockRow<T>(key: string): RowAccessor<T> {
-    const row = ((field?: keyof T): unknown => {
-      if (field === undefined) return undefined
-      return {
-        __kind: 'eachField',
-        __id: `__row__:${key}:${String(field)}`,
-        __rowKey: key,
-        __field: String(field),
-        get: () => undefined,
-        subscribe: () => () => { },
-      }
-    }) as unknown as RowAccessor<T>
-    Object.assign(row, { __kind: 'row', __rowKey: key })
-    return row
-  }
-
   it('emits row: true when row is provided (2-arg action)', () => {
-    const act = Object.assign(
-      eventListener((_e: Event, _item: { id: string }) => { }),
-      { __id: 'home.deleteTodo' } as const,
-    )
+    const act = mockRowAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
     const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act as any, { row })
-    const payload = JSON.parse((result as { 'data-state-on-click': string })['data-state-on-click'])
+    const result = onEvent('click', act, { row })
+    const payload = JSON.parse(
+      (result as { 'data-state-on-click': string })['data-state-on-click'],
+    )
     expect(payload.row).toBe(true)
     expect(payload.id).toBe('home.deleteTodo')
     expect(payload.args).toEqual([])
   })
 
   it('emits row: true alongside args (3-arg action)', () => {
-    const act = Object.assign(
-      eventListener((_e: Event, _item: { id: string }, _extra: string) => { }),
-      { __id: 'home.deleteTodo' } as const,
+    const act = mockRowAction<HTMLButtonElement, { id: string }, [string]>(
+      'home.deleteTodo',
     )
     const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act as any, { row, args: ['extra'] })
-    const payload = JSON.parse((result as { 'data-state-on-click': string })['data-state-on-click'])
+    const result = onEvent('click', act, { row, args: ['extra'] })
+    const payload = JSON.parse(
+      (result as { 'data-state-on-click': string })['data-state-on-click'],
+    )
     expect(payload.row).toBe(true)
     expect(payload.args).toEqual(['extra'])
   })
 
   it('emits row: true alongside options', () => {
-    const act = Object.assign(
-      eventListener((_e: Event, _item: { id: string }) => { }),
-      { __id: 'home.deleteTodo' } as const,
-    )
+    const act = mockRowAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
     const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act as any, { row, options: { once: true } })
-    const payload = JSON.parse((result as { 'data-state-on-click': string })['data-state-on-click'])
+    const result = onEvent('click', act, { row, options: { once: true } })
+    const payload = JSON.parse(
+      (result as { 'data-state-on-click': string })['data-state-on-click'],
+    )
     expect(payload.row).toBe(true)
     expect(payload.options).toEqual({ once: true })
   })
 
   it('emits row: true alongside args and options together', () => {
-    const act = Object.assign(
-      eventListener((_e: Event, _item: { id: string }, _extra: string) => { }),
-      { __id: 'home.deleteTodo' } as const,
+    const act = mockRowAction<HTMLButtonElement, { id: string }, [string]>(
+      'home.deleteTodo',
     )
     const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act as any, {
+    const result = onEvent('click', act, {
       row,
       args: ['extra'],
       options: { once: true },
     })
-    const payload = JSON.parse((result as { 'data-state-on-click': string })['data-state-on-click'])
+    const payload = JSON.parse(
+      (result as { 'data-state-on-click': string })['data-state-on-click'],
+    )
     expect(payload.row).toBe(true)
     expect(payload.args).toEqual(['extra'])
     expect(payload.options).toEqual({ once: true })
   })
 
   it('rejects zero-arg action when row is provided (compile-time)', () => {
-    const act = Object.assign(eventListener((_e: Event) => { }), { __id: 'home.noop' } as const)
+    const act = mockAction<HTMLButtonElement>('home.noop')
     const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', act as any, { row })).not.toThrow()
+    expect(() => onEvent('click', act, { row })).not.toThrow()
   })
 
-  it('rejects action with wrong item type (compile-time)', () => {
+  it('rejects action with mismatched row type (compile-time)', () => {
+    const act = mockRowAction<HTMLButtonElement, { wrong: number }>('home.wrong')
+    const row = mockRow<{ id: string }>('abc')
+    // @ts-expect-error — T = { id: string } but action expects { wrong: number }
+    expect(() => onEvent('click', act, { row })).not.toThrow()
+  })
+
+  it('rejects eventListener without row spec when row is provided (compile-time)', () => {
+    const act = Object.assign(eventListener(() => { }), { __id: 'home.noop' } as const)
+    const row = mockRow<{ id: string }>('abc')
+    expect(() => onEvent('click', act, { row })).not.toThrow()
+  })
+
+  it('accepts eventListener with matching row spec when row is provided', () => {
     const act = Object.assign(
-      eventListener((_e: Event, _item: { wrong: number }) => { }),
-      { __id: 'home.wrong' } as const,
+      eventListener<{ row: { id: string } }>(({ row }) => {
+        void row.id
+      }),
+      { __id: 'home.row' } as const,
     )
     const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', act as any, { row })).not.toThrow()
+    expect(() => onEvent('click', act, { row })).not.toThrow()
+  })
+
+  it('accepts eventListener with row + args spec when both are provided', () => {
+    const act = Object.assign(
+      eventListener<{ row: { id: string }; args: [string] }>(
+        ({ row, args }) => {
+          void row.id
+          void args[0]
+        },
+      ),
+      { __id: 'home.row' } as const,
+    )
+    const row = mockRow<{ id: string }>('abc')
+    expect(() => onEvent('click', act, { row, args: ['extra'] })).not.toThrow()
+  })
+})
+
+// ─── runtime guard ───────────────────────────────────────────────────
+
+describe('onEvent — runtime guard', () => {
+  it('throws when given a raw eventListener without __id', () => {
+    const raw = eventListener(() => { })
+    expect(() => onEvent('click', raw))
+      .toThrow(/@onewhoknows\/state\/onEvent/)
+  })
+
+  it('error message names the correct import path', () => {
+    const raw = eventListener(() => { })
+    expect(() => onEvent('click', raw))
+      .toThrow(/@onewhoknows\/state\/compiled/)
+  })
+
+  it('throws when a raw action is given with row', () => {
+    const raw = eventListener<{ row: { id: string } }>(() => { })
+    const row = mockRow<{ id: string }>('abc')
+    expect(() => onEvent('click', raw, { row }))
+      .toThrow(/@onewhoknows\/state\/onEvent/)
   })
 })

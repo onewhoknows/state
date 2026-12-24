@@ -1,3 +1,96 @@
+// src/fe/helpers/push.ts
+function push(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [...value, item]);
+}
+
+// src/fe/helpers/unshift.ts
+function unshift(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [item, ...value]);
+}
+
+// src/fe/helpers/removeAt.ts
+function removeAt(list, index) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    return [...value.slice(0, index), ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/removeWhere.ts
+function removeWhere(list, predicate) {
+  list.update(({ value }) => {
+    const next = value.filter((item) => !predicate(item));
+    if (next.length === value.length) return value;
+    return next;
+  });
+}
+
+// src/fe/helpers/upsert.ts
+function upsert(list, keyFn, item) {
+  list.update(({ value }) => {
+    const itemKey = keyFn(item);
+    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
+    if (idx === -1) return [...value, item];
+    if (value[idx] === item) return value;
+    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
+  });
+}
+
+// src/fe/helpers/updateAt.ts
+function updateAt(list, index, compute) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    const current = value[index];
+    const next = compute(current);
+    if (Object.is(next, current)) return value;
+    return [...value.slice(0, index), next, ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/assign.ts
+function assign(sig, partial) {
+  sig.update(({ value }) => {
+    let changed = false;
+    for (const [key, val] of Object.entries(partial)) {
+      if (!Object.is(value[key], val)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return value;
+    return { ...value, ...partial };
+  });
+}
+
+// src/fe/helpers/move.ts
+function move(list, predicate, target) {
+  list.update(({ value }) => {
+    const idx = value.findIndex(predicate);
+    if (idx === -1) return value;
+    let targetIdx;
+    if ("direction" in target) {
+      if (target.direction === "up") {
+        targetIdx = idx - 1;
+        if (targetIdx < 0) return value;
+      } else {
+        targetIdx = idx + 1;
+        if (targetIdx >= value.length) return value;
+      }
+    } else {
+      targetIdx = target.to;
+      if (targetIdx < 0) targetIdx = value.length + targetIdx;
+      if (targetIdx < 0 || targetIdx >= value.length) return value;
+      if (targetIdx === idx) return value;
+    }
+    const next = [...value];
+    const [item] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, item);
+    return next;
+  });
+}
+
 // src/fe/subscribers.ts
 var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
 var EMPTY_SET = /* @__PURE__ */ new Set();
@@ -330,7 +423,21 @@ function computed(fn) {
 
 // src/fe/eventListener.ts
 function eventListener(fn) {
-  return Object.assign(fn, { __kind: "action" });
+  const wrapped = (event, bag) => {
+    const domCtx = makeDomContext();
+    const el = event.currentTarget ?? domCtx.el;
+    fn({
+      doc: domCtx.doc,
+      win: domCtx.win,
+      html: domCtx.html,
+      body: domCtx.body,
+      el,
+      event,
+      row: bag.row,
+      args: bag.args
+    });
+  };
+  return Object.assign(wrapped, { __kind: "action" });
 }
 
 // src/fe/mountListener.ts
@@ -714,11 +821,11 @@ function wireOnEvent(el) {
       if (hasRow) {
         const item = resolveCurrentRowItem(e);
         if (item === void 0) return;
-        action(e, item, ...actionArgs);
+        action(e, { row: item, args: actionArgs });
         return;
       }
       ;
-      action(e, ...actionArgs);
+      action(e, { args: actionArgs });
     };
     if (options && Object.keys(options).length > 0) {
       el.addEventListener(eventName, listener, options);
@@ -770,8 +877,16 @@ function wireOnMount(el) {
   const action = lookup(payload.id);
   if (!action || action.__kind !== "action") return;
   const args = Array.isArray(payload.args) ? payload.args : [];
-  const context = makeDomContext(el);
-  action(context, ...args);
+  const domCtx = makeDomContext(el);
+  const context = {
+    doc: domCtx.doc,
+    win: domCtx.win,
+    html: domCtx.html,
+    body: domCtx.body,
+    el: domCtx.el,
+    args
+  };
+  action(context);
 }
 
 // src/runtime/wire/wireTree.ts
@@ -972,99 +1087,6 @@ async function runOnPageLoad() {
 // src/runtime/runOnDemand.ts
 function runOnDemand(root = document) {
   wireTree(root);
-}
-
-// src/fe/helpers/push.ts
-function push(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
-  list.update(({ value }) => [...value, item]);
-}
-
-// src/fe/helpers/unshift.ts
-function unshift(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
-  list.update(({ value }) => [item, ...value]);
-}
-
-// src/fe/helpers/removeAt.ts
-function removeAt(list, index) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    return [...value.slice(0, index), ...value.slice(index + 1)];
-  });
-}
-
-// src/fe/helpers/removeWhere.ts
-function removeWhere(list, predicate) {
-  list.update(({ value }) => {
-    const next = value.filter((item) => !predicate(item));
-    if (next.length === value.length) return value;
-    return next;
-  });
-}
-
-// src/fe/helpers/upsert.ts
-function upsert(list, keyFn, item) {
-  list.update(({ value }) => {
-    const itemKey = keyFn(item);
-    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
-    if (idx === -1) return [...value, item];
-    if (value[idx] === item) return value;
-    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
-  });
-}
-
-// src/fe/helpers/updateAt.ts
-function updateAt(list, index, compute) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    const current = value[index];
-    const next = compute(current);
-    if (Object.is(next, current)) return value;
-    return [...value.slice(0, index), next, ...value.slice(index + 1)];
-  });
-}
-
-// src/fe/helpers/assign.ts
-function assign(sig, partial) {
-  sig.update(({ value }) => {
-    let changed = false;
-    for (const [key, val] of Object.entries(partial)) {
-      if (!Object.is(value[key], val)) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) return value;
-    return { ...value, ...partial };
-  });
-}
-
-// src/fe/helpers/move.ts
-function move(list, predicate, target) {
-  list.update(({ value }) => {
-    const idx = value.findIndex(predicate);
-    if (idx === -1) return value;
-    let targetIdx;
-    if ("direction" in target) {
-      if (target.direction === "up") {
-        targetIdx = idx - 1;
-        if (targetIdx < 0) return value;
-      } else {
-        targetIdx = idx + 1;
-        if (targetIdx >= value.length) return value;
-      }
-    } else {
-      targetIdx = target.to;
-      if (targetIdx < 0) targetIdx = value.length + targetIdx;
-      if (targetIdx < 0 || targetIdx >= value.length) return value;
-      if (targetIdx === idx) return value;
-    }
-    const next = [...value];
-    const [item] = next.splice(idx, 1);
-    next.splice(targetIdx, 0, item);
-    return next;
-  });
 }
 export {
   assign,

@@ -1,12 +1,4 @@
-// src/runtime/wireOnMount.ts
-//
-// Handle `data-state-on-mount` with JSON payload { id, args? }. Invokes the
-// action immediately with a DomContext:
-//   { doc, win, html, body, el }
-// plus any args from the payload.
-//
-// Runs LAST in wireElement — so the action sees the element in its fully-wired
-// state (text updates, attribute bindings, etc. all already applied).
+// state/src/runtime/wire/wireOnMount.ts
 
 import { lookup } from '../registry.ts'
 import { makeDomContext } from '../../fe/makeDomContext.ts'
@@ -32,6 +24,14 @@ export function wireOnMount(el: Element): void {
   if (!action || action.__kind !== 'action') return
 
   const args = Array.isArray(payload.args) ? payload.args : []
-  const context = makeDomContext(el)
-    ; (action as (...a: unknown[]) => void)(context, ...args)
+  const domCtx = makeDomContext(el)
+  const context = {
+    doc: domCtx.doc,
+    win: domCtx.win,
+    html: domCtx.html,
+    body: domCtx.body,
+    el: domCtx.el,
+    args,
+  }
+    ; (action as (...a: unknown[]) => void)(context)
 }

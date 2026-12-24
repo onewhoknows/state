@@ -7,12 +7,12 @@ export const num2 = signal(0)
 export const sum = computed(() => num1.get() + num2.get())
 export const isPositive = computed(() => sum.get() > 0)
 
-export const setNum1 = eventListener((e: Event & { target: HTMLInputElement }) => {
-  num1.set(Number(e.target.value))
+export const setNum1 = eventListener(({ event }) => {
+  num1.set(Number((event.target as HTMLInputElement).value))
 })
 
-export const setNum2 = eventListener((e: Event & { target: HTMLInputElement }) => {
-  num2.set(Number(e.target.value))
+export const setNum2 = eventListener(({ event }) => {
+  num2.set(Number((event.target as HTMLInputElement).value))
 })
 
 // Non-state export — must be filtered out by the compile engine

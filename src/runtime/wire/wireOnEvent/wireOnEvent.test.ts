@@ -7,13 +7,15 @@ import { register, clearRegistry } from '../../registry.ts'
 import { setEachState } from '../../eachState.ts'
 import { signal } from '../../../fe/signal.ts'
 import { eventListener } from '../../../fe/eventListener.ts'
+import type { EventContext } from '../../../fe/types.ts'
 
 beforeEach(() => {
   clearRegistry()
   document.body.innerHTML = ''
 })
 
-// Builds a row-inside-each DOM structure and registers EachState — for row tests
+// ─── helpers ────────────────────────────────────────────────────────
+
 function setupRow(button: HTMLButtonElement, keyValue: string): Element {
   const wrapper = document.createElement('div')
   wrapper.setAttribute('data-state-each', 'test.list')
@@ -37,10 +39,10 @@ function setupRow(button: HTMLButtonElement, keyValue: string): Element {
   return wrapper
 }
 
-// ─── basic dispatch ──────────────────────────────────────────────────
+// ─── basic dispatch ─────────────────────────────────────────────────
 
 describe('wireOnEvent — basic dispatch', () => {
-  it('adds a click listener that fires the action with the event', () => {
+  it('adds a click listener that fires the action with the event context', () => {
     const handler = vi.fn()
     const act = Object.assign(eventListener(handler), { __id: 'home.click' } as const)
     register({ click: act })
@@ -52,7 +54,9 @@ describe('wireOnEvent — basic dispatch', () => {
     el.dispatchEvent(new Event('click'))
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0]![0]).toBeInstanceOf(Event)
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    expect(ctx.event).toBeInstanceOf(Event)
+    expect(ctx.el).toBe(el)
   })
 
   it('handles any event name', () => {
@@ -87,7 +91,7 @@ describe('wireOnEvent — basic dispatch', () => {
     expect(focusHandler).toHaveBeenCalledTimes(1)
   })
 
-  it('passes extra args after the event', () => {
+  it('passes extra args inside ctx.args', () => {
     const handler = vi.fn()
     const act = Object.assign(eventListener(handler), { __id: 'home.log' } as const)
     register({ log: act })
@@ -99,8 +103,8 @@ describe('wireOnEvent — basic dispatch', () => {
     el.dispatchEvent(new Event('click'))
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0]![1]).toBe('hello')
-    expect(handler.mock.calls[0]![2]).toBe(42)
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    expect(ctx.args).toEqual(['hello', 42])
   })
 
   it('defaults args to [] when missing from payload', () => {
@@ -115,9 +119,14 @@ describe('wireOnEvent — basic dispatch', () => {
     el.dispatchEvent(new Event('click'))
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0]!.length).toBe(1) // only the event — no extra args
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    expect(ctx.args).toEqual([])
   })
+})
 
+// ─── listener options ───────────────────────────────────────────────
+
+describe('wireOnEvent — listener options', () => {
   it('applies listener options when provided', () => {
     const addSpy = vi.spyOn(HTMLButtonElement.prototype, 'addEventListener')
     const act = Object.assign(eventListener(() => { }), { __id: 'home.click' } as const)
@@ -145,48 +154,7 @@ describe('wireOnEvent — basic dispatch', () => {
   })
 })
 
-// ─── runtime guards ──────────────────────────────────────────────────
-
-describe('wireOnEvent — runtime guards', () => {
-  it('skips when the action is not found (still safe to click)', () => {
-    const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'nonexistent', args: [] }))
-    wireOnEvent(el)
-
-    expect(() => el.dispatchEvent(new Event('click'))).not.toThrow()
-  })
-
-  it('skips when the source is a signal (wrong kind)', () => {
-    const s = Object.assign(signal(0), { __id: 'home.num' } as const)
-    register({ num: s })
-
-    const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.num', args: [] }))
-    wireOnEvent(el)
-
-    expect(() => el.dispatchEvent(new Event('click'))).not.toThrow()
-  })
-
-  it('fires the CURRENT action, not the one captured at wire time (HMR support)', () => {
-    const first = vi.fn()
-    const second = vi.fn()
-    const action1 = Object.assign(eventListener(first), { __id: 'home.click' } as const)
-    const action2 = Object.assign(eventListener(second), { __id: 'home.click' } as const)
-    register({ click: action1 })
-
-    const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', args: [] }))
-    wireOnEvent(el)
-
-    register({ click: action2 })
-    el.dispatchEvent(new Event('click'))
-
-    expect(first).not.toHaveBeenCalled()
-    expect(second).toHaveBeenCalledTimes(1)
-  })
-})
-
-// ─── attribute scanning ──────────────────────────────────────────────
+// ─── attribute scanning ─────────────────────────────────────────────
 
 describe('wireOnEvent — attribute scanning', () => {
   it('skips data-state-on-mount (belongs to wireOnMount)', () => {
@@ -247,10 +215,51 @@ describe('wireOnEvent — attribute scanning', () => {
   })
 })
 
-// ─── row support ─────────────────────────────────────────────────────
+// ─── runtime guards ────────────────────────────────────────────────
+
+describe('wireOnEvent — runtime guards', () => {
+  it('skips when the action is not found (still safe to click)', () => {
+    const el = document.createElement('button')
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'nonexistent', args: [] }))
+    wireOnEvent(el)
+
+    expect(() => el.dispatchEvent(new Event('click'))).not.toThrow()
+  })
+
+  it('skips when the source is a signal (wrong kind)', () => {
+    const s = Object.assign(signal(0), { __id: 'home.num' } as const)
+    register({ num: s })
+
+    const el = document.createElement('button')
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.num', args: [] }))
+    wireOnEvent(el)
+
+    expect(() => el.dispatchEvent(new Event('click'))).not.toThrow()
+  })
+
+  it('fires the CURRENT action, not the one captured at wire time (HMR support)', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const action1 = Object.assign(eventListener(first), { __id: 'home.click' } as const)
+    const action2 = Object.assign(eventListener(second), { __id: 'home.click' } as const)
+    register({ click: action1 })
+
+    const el = document.createElement('button')
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', args: [] }))
+    wireOnEvent(el)
+
+    register({ click: action2 })
+    el.dispatchEvent(new Event('click'))
+
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ─── row support ────────────────────────────────────────────────────
 
 describe('wireOnEvent — row support', () => {
-  it('passes the current item from the enclosing each row', () => {
+  it('passes the current item from the enclosing each row via ctx.row', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -267,10 +276,11 @@ describe('wireOnEvent — row support', () => {
     button.click()
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0]![1]).toEqual({ id: 'a', name: 'Alice' })
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
   })
 
-  it('passes args after the item', () => {
+  it('passes args alongside the row', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -287,8 +297,9 @@ describe('wireOnEvent — row support', () => {
     button.click()
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0]![1]).toEqual({ id: 'a', name: 'Alice' })
-    expect(handler.mock.calls[0]![2]).toBe('extra')
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
+    expect(ctx.args).toEqual(['extra'])
   })
 
   it('resolves the item fresh at click time (not stale snapshot)', () => {
@@ -305,11 +316,12 @@ describe('wireOnEvent — row support', () => {
     setupRow(button, 'a')
 
     wireOnEvent(button)
-    list.set([{ id: 'a', name: 'Alicia' }])  // item changed after wire
+    list.set([{ id: 'a', name: 'Alicia' }])
     button.click()
 
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(handler.mock.calls[0]![1]).toEqual({ id: 'a', name: 'Alicia' })
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    expect(ctx.row).toEqual({ id: 'a', name: 'Alicia' })
   })
 
   it('skips firing when item resolution fails (item removed from list)', () => {
@@ -326,7 +338,7 @@ describe('wireOnEvent — row support', () => {
     setupRow(button, 'a')
 
     wireOnEvent(button)
-    list.set([])  // item removed after wire
+    list.set([])
     button.click()
 
     expect(handler).not.toHaveBeenCalled()

@@ -127,8 +127,30 @@ export type DomContext = {
 export type ChangeContext = DomContext & { readonly __isChangeContext: true }
 
 
-/** Branded context for mountListener/onMount. Prevents misuse via contravariance. */
-export type MountContext = DomContext & { readonly __isMountContext: true }
+/**
+ * Context passed to `mountListener` callbacks. Same shape as `EventContext`
+ * minus `event` — mount doesn't have an event. Includes:
+ * - `args` — extra args from `onMount`'s `{ args }` config
+ * - `el`   — the element the `onMount` binding is on
+ */
+export type MountContext<
+  E extends Element = Element,
+  A extends any[] = unknown[],
+> = Omit<DomContext, 'el'> & {
+  args: A
+  el: E
+}
+
+export type MountListenerSpec = {
+  el?: Element
+  args?: unknown[]
+}
+
+export type ResolveMountSpecEl<S extends MountListenerSpec> =
+  S extends { el: infer E extends Element } ? E : Element
+
+export type ResolveMountSpecArgs<S extends MountListenerSpec> =
+  S extends { args: infer A extends unknown[] } ? A : unknown[]
 
 
 /** Context passed to `signal.update(fn)` — DomContext + the current signal value. */
@@ -156,6 +178,7 @@ export type EachField<V> = {
   subscribe(fn: (v: V) => void): () => void
 }
 
+
 /**
  * The `row` accessor passed to `each()`'s `render` callback.
  * - `row()` → returns the current item snapshot (for static JSX content)
@@ -167,3 +190,67 @@ export type RowAccessor<T> = {
   readonly __kind: 'row'
   readonly __rowKey: string | number
 }
+
+
+/**
+ * Internal — the second argument passed to `eventListener`-wrapped actions at
+ * runtime. Do not construct directly — `wireOnEvent` builds this at dispatch
+ * time. Users interact via `eventListener` callbacks (which receive an
+ * `EventContext`) or via `onEvent`'s config (which controls what ends up in
+ * the bag).
+ */
+export type EventBag<R = unknown, A extends any[] = unknown[]> = {
+  /** The row item — set when `onEvent` is configured with `{ row }` */
+  row?: R
+  /** Extra args from `onEvent`'s `{ args }` config */
+  args: A
+}
+
+
+/**
+ * Context passed to `eventListener` callbacks. Includes DOM globals plus:
+ * - `event` — the DOM event (`EventWith<E>` — typed by element type)
+ * - `row` — the resolved row item (when `onEvent` has `{ row }`)
+ * - `args` — the extra args (from `onEvent`'s `{ args }`)
+ * - `el` — the binding element (typed as `E`)
+ *
+ * One object — no more positional args. Skip fields you don't use via
+ * destructuring: `({ row }) => ...` or `({ doc }) => ...` — no `_e` needed
+ * when the event itself isn't used.
+ */
+export type EventContext<
+  E extends Element = Element,
+  R = unknown,
+  A extends any[] = unknown[],
+> = Omit<DomContext, 'el'> & {
+  event: EventWith<E>
+  row: R
+  args: A
+  el: E
+}
+
+/**
+ * Generic spec for `eventListener`. Users specify only the fields they care
+ * about — the rest default:
+ *   eventListener<{ row: Calculation }>(...)
+ *   eventListener<{ row: Calculation; el: HTMLButtonElement }>(...)
+ *   eventListener<{ el: HTMLButtonElement }>(...)
+ *   eventListener<{ args: [string, number] }>(...)
+ *   eventListener(() => ...)  — no spec at all
+ *
+ * Object generic — more verbose than positional but self-documenting. You
+ * don't need to place placeholder types for the parts you don't care about
+ * (e.g. no `eventListener<Calculation, _>` when there's no row).
+ */
+export type EventListenerSpec = {
+  row?: unknown
+  el?: Element
+  args?: unknown[]
+}
+
+export type ResolveSpecEl<S extends EventListenerSpec> =
+  S extends { el: infer E extends Element } ? E : Element
+export type ResolveSpecRow<S extends EventListenerSpec> =
+  S extends { row: infer R } ? R : unknown
+export type ResolveSpecArgs<S extends EventListenerSpec> =
+  S extends { args: infer A extends unknown[] } ? A : unknown[]
