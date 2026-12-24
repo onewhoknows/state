@@ -1,7 +1,7 @@
 // src/compile/extractKeys.ts
 
 import { isStateValue } from '../fe/isStateValue.ts'
-import type { StateKey, StateKind } from './types.ts'
+import type { StateKey, StateKind } from '../types.ts'
 
 const STATE_KINDS: ReadonlySet<string> = new Set(['signal', 'computed', 'action'])
 

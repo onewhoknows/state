@@ -7,7 +7,7 @@
 import { lookup } from '../registry.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
 import { parseRowFieldId } from '../../be/parseRowFieldId.ts'
-import type { Signal } from '../../fe/types.ts'
+import type { Signal } from '../../types.ts'
 
 const MODEL_ATTR = 'data-state-model'
 

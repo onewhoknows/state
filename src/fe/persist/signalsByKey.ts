@@ -9,6 +9,6 @@
 // A single Map instance — module-level state. Tests clear it in `beforeEach`
 // via `signalsByKey.clear()`.
 
-import type { PersistEntry } from './types.ts'
+import type { PersistEntry } from '../../types.ts'
 
 export const signalsByKey = new Map<string, PersistEntry[]>()

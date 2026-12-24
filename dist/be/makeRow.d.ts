@@ -1,4 +1,4 @@
-import type { RowAccessor } from '../fe/types.ts';
+import type { RowAccessor } from '../types.ts';
 /**
  * Build a `RowAccessor<T>` for a real list item.
  * @param keyValue The value of the key field for this item (e.g. `item.id`)

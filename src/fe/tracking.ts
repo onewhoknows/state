@@ -9,7 +9,7 @@
 // Only `computed`'s first evaluation sets `currentTracker` to a Set,
 // runs the closure, and reads the Set afterward to discover its deps.
 
-import type { Source } from './types.ts'
+import type { Source } from '../types.ts'
 
 let currentTracker: Set<Source> | null = null
 

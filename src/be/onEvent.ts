@@ -1,25 +1,17 @@
 // src/be/onEvent.ts
 
-import type { Action, EventBag, EventFor, KnownEventName, RowAccessor } from '../fe/types.ts'
+import type { Action, EventContext, KnownEventName, RowAccessor, ListenerOptions } from '../types.ts'
 import { getId } from './ids.ts'
-
-export type ListenerOptions = Omit<AddEventListenerOptions, 'signal'>
-
-export type OnEventOptions<A extends any[]> = {
-  args?: A
-  options?: ListenerOptions | boolean
-  row?: RowAccessor<any>
-}
 
 // ─── Overload 1: no row ─────────────────────────────────────────────
 
 export function onEvent<
   E extends Element,
   N extends KnownEventName | (string & {}),
-  A extends any[] = unknown[],
+  A extends Record<string, unknown> = Record<string, unknown>,
 >(
   eventName: N,
-  action: Action<[EventFor<E, N>, EventBag<unknown, A>], void>,
+  action: Action<[EventContext<E, unknown, A>], void>,
   config?: { args?: A; options?: ListenerOptions | boolean; row?: never },
 ): { [K in `data-state-on-${N}`]: string }
 
@@ -29,35 +21,27 @@ export function onEvent<
   E extends Element,
   N extends KnownEventName | (string & {}),
   T,
-  A extends any[] = unknown[],
+  A extends Record<string, unknown> = Record<string, unknown>,
 >(
   eventName: N,
-  action: Action<[EventFor<E, N>, EventBag<T, A>], void>,
-  config: {
-    row: RowAccessor<T>
-    args?: A
-    options?: ListenerOptions | boolean
-  },
+  action: Action<[EventContext<E, T, A>], void>,
+  config: { row: RowAccessor<T>; args?: A; options?: ListenerOptions | boolean },
 ): { [K in `data-state-on-${N}`]: string }
 
 // ─── Implementation ─────────────────────────────────────────────────
 
-export function onEvent<
-  E extends Element,
-  N extends KnownEventName | (string & {}),
-  A extends any[] = unknown[],
->(
-  eventName: N,
-  action: Action<[EventFor<E, N>, EventBag<unknown, A>], void>,
+export function onEvent(
+  eventName: string,
+  action: Action<[EventContext<any, any, any>], void>,
   config?: {
-    args?: A
+    args?: Record<string, unknown>
     options?: ListenerOptions | boolean
     row?: RowAccessor<unknown>
   },
-): { [K in `data-state-on-${N}`]: string } {
+): Record<string, string> {
   const payload: Record<string, unknown> = {
     id: getId(action, 'onEvent'),
-    args: config?.args ?? [],
+    args: config?.args ?? {},
   }
 
   const opts = config?.options
@@ -75,5 +59,5 @@ export function onEvent<
 
   return {
     [`data-state-on-${eventName}`]: JSON.stringify(payload),
-  } as { [K in `data-state-on-${N}`]: string }
+  }
 }

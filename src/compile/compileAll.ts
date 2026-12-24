@@ -10,7 +10,7 @@ import { writeIndex } from './writeIndex.ts'
 import { compileStateFiles } from './compileStateFiles.ts'
 import { writeCompiledState } from './writeCompiledState.ts'
 import { DEFAULT_EXCLUDE, walkForStateFiles } from './walkForStateFiles.ts'
-import type { CompileAllOptions, CompileAllResult } from './types.ts'
+import type { CompileAllOptions, CompileAllResult } from '../types.ts'
 
 export async function compileAll(options: CompileAllOptions): Promise<CompileAllResult> {
   const srcDirAbs = path.resolve(options.srcDir)

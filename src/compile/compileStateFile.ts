@@ -6,7 +6,7 @@ import path from 'node:path'
 import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
 import { extractKeys } from './extractKeys.ts'
-import type { CompiledStateFile } from './types.ts'
+import type { CompiledStateFile } from '../types.ts'
 import { validateFileBase } from './validateFileBase.ts'
 
 export async function compileStateFile(filePath: string): Promise<CompiledStateFile> {

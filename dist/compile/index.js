@@ -209,6 +209,10 @@ async function compileAll(options) {
   return { files: compiled, indexPath };
 }
 
+// src/compile/compileIncremental.ts
+import fs6 from "node:fs";
+import path7 from "node:path";
+
 // src/compile/compileStateFile.ts
 import fs5 from "node:fs";
 import os2 from "node:os";
@@ -245,8 +249,6 @@ async function compileStateFile(filePath) {
 }
 
 // src/compile/compileIncremental.ts
-import fs6 from "node:fs";
-import path7 from "node:path";
 async function compileIncremental(filePath, options) {
   const srcDirAbs = path7.resolve(options.srcDir);
   const outDirAbs = path7.resolve(options.outDir);

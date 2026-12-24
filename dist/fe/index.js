@@ -1,182 +1,3 @@
-// src/fe/helpers/push.ts
-function push(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
-  list.update(({ value }) => [...value, item]);
-}
-
-// src/fe/helpers/unshift.ts
-function unshift(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
-  list.update(({ value }) => [item, ...value]);
-}
-
-// src/fe/helpers/removeAt.ts
-function removeAt(list, index) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    return [...value.slice(0, index), ...value.slice(index + 1)];
-  });
-}
-
-// src/fe/helpers/removeWhere.ts
-function removeWhere(list, predicate) {
-  list.update(({ value }) => {
-    const next = value.filter((item) => !predicate(item));
-    if (next.length === value.length) return value;
-    return next;
-  });
-}
-
-// src/fe/helpers/upsert.ts
-function upsert(list, keyFn, item) {
-  list.update(({ value }) => {
-    const itemKey = keyFn(item);
-    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
-    if (idx === -1) return [...value, item];
-    if (value[idx] === item) return value;
-    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
-  });
-}
-
-// src/fe/helpers/updateAt.ts
-function updateAt(list, index, compute) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    const current = value[index];
-    const next = compute(current);
-    if (Object.is(next, current)) return value;
-    return [...value.slice(0, index), next, ...value.slice(index + 1)];
-  });
-}
-
-// src/fe/helpers/assign.ts
-function assign(sig, partial) {
-  sig.update(({ value }) => {
-    let changed = false;
-    for (const [key, val] of Object.entries(partial)) {
-      if (!Object.is(value[key], val)) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) return value;
-    return { ...value, ...partial };
-  });
-}
-
-// src/fe/helpers/move.ts
-function move(list, predicate, target) {
-  list.update(({ value }) => {
-    const idx = value.findIndex(predicate);
-    if (idx === -1) return value;
-    let targetIdx;
-    if ("direction" in target) {
-      if (target.direction === "up") {
-        targetIdx = idx - 1;
-        if (targetIdx < 0) return value;
-      } else {
-        targetIdx = idx + 1;
-        if (targetIdx >= value.length) return value;
-      }
-    } else {
-      targetIdx = target.to;
-      if (targetIdx < 0) targetIdx = value.length + targetIdx;
-      if (targetIdx < 0 || targetIdx >= value.length) return value;
-      if (targetIdx === idx) return value;
-    }
-    const next = [...value];
-    const [item] = next.splice(idx, 1);
-    next.splice(targetIdx, 0, item);
-    return next;
-  });
-}
-
-// src/fe/subscribers.ts
-var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
-var EMPTY_SET = /* @__PURE__ */ new Set();
-function attachSubscribers(source, set) {
-  SUBSCRIBERS.set(source, set);
-}
-function getSubscribers(source) {
-  return SUBSCRIBERS.get(source) ?? EMPTY_SET;
-}
-
-// src/fe/scheduler.ts
-var pendingComputeds = /* @__PURE__ */ new Set();
-var isFlushing = false;
-function scheduleRecompute(c) {
-  pendingComputeds.add(c);
-}
-function flushScheduler() {
-  if (isFlushing) return;
-  isFlushing = true;
-  try {
-    while (pendingComputeds.size > 0) {
-      const batch2 = Array.from(pendingComputeds);
-      pendingComputeds.clear();
-      batch2.sort((a, b) => a._depth - b._depth);
-      const oldValues = /* @__PURE__ */ new Map();
-      for (const comp of batch2) {
-        oldValues.set(comp, comp._peekValue());
-        comp._forceRecompute();
-      }
-      for (const comp of batch2) {
-        const oldVal = oldValues.get(comp);
-        const newVal = comp._peekValue();
-        if (!Object.is(oldVal, newVal)) {
-          const subs = Array.from(getSubscribers(comp));
-          for (const sub of subs) {
-            sub(newVal);
-          }
-        }
-      }
-    }
-  } finally {
-    isFlushing = false;
-  }
-}
-
-// src/fe/batch.ts
-var batchDepth = 0;
-var flushing = false;
-var pendingSignals = /* @__PURE__ */ new Set();
-function shouldDefer() {
-  return batchDepth > 0 || flushing;
-}
-function deferNotify(sig) {
-  pendingSignals.add(sig);
-}
-function batch(fn) {
-  batchDepth++;
-  try {
-    return fn();
-  } finally {
-    batchDepth--;
-    if (batchDepth === 0 && pendingSignals.size > 0) {
-      flush();
-    }
-  }
-}
-function flush() {
-  if (flushing) return;
-  flushing = true;
-  try {
-    while (pendingSignals.size > 0) {
-      const signals = Array.from(pendingSignals);
-      pendingSignals.clear();
-      for (const sig of signals) {
-        const value = sig.get();
-        for (const sub of Array.from(getSubscribers(sig))) {
-          sub(value);
-        }
-      }
-      flushScheduler();
-    }
-  } finally {
-    flushing = false;
-  }
-}
-
 // src/fe/tracking.ts
 var currentTracker = null;
 function track(source) {
@@ -192,6 +13,16 @@ function withTracking(fn, tracker) {
   } finally {
     currentTracker = prev;
   }
+}
+
+// src/fe/subscribers.ts
+var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
+var EMPTY_SET = /* @__PURE__ */ new Set();
+function attachSubscribers(source, set) {
+  SUBSCRIBERS.set(source, set);
+}
+function getSubscribers(source) {
+  return SUBSCRIBERS.get(source) ?? EMPTY_SET;
 }
 
 // src/fe/persist/signalsByKey.ts
@@ -290,6 +121,82 @@ function startStorageSync() {
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
+// src/fe/scheduler.ts
+var pendingComputeds = /* @__PURE__ */ new Set();
+var isFlushing = false;
+function scheduleRecompute(c) {
+  pendingComputeds.add(c);
+}
+function flushScheduler() {
+  if (isFlushing) return;
+  isFlushing = true;
+  try {
+    while (pendingComputeds.size > 0) {
+      const batch2 = Array.from(pendingComputeds);
+      pendingComputeds.clear();
+      batch2.sort((a, b) => a._depth - b._depth);
+      const oldValues = /* @__PURE__ */ new Map();
+      for (const comp of batch2) {
+        oldValues.set(comp, comp._peekValue());
+        comp._forceRecompute();
+      }
+      for (const comp of batch2) {
+        const oldVal = oldValues.get(comp);
+        const newVal = comp._peekValue();
+        if (!Object.is(oldVal, newVal)) {
+          const subs = Array.from(getSubscribers(comp));
+          for (const sub of subs) {
+            sub(newVal);
+          }
+        }
+      }
+    }
+  } finally {
+    isFlushing = false;
+  }
+}
+
+// src/fe/batch.ts
+var batchDepth = 0;
+var flushing = false;
+var pendingSignals = /* @__PURE__ */ new Set();
+function shouldDefer() {
+  return batchDepth > 0 || flushing;
+}
+function deferNotify(sig) {
+  pendingSignals.add(sig);
+}
+function batch(fn) {
+  batchDepth++;
+  try {
+    return fn();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0 && pendingSignals.size > 0) {
+      flush();
+    }
+  }
+}
+function flush() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    while (pendingSignals.size > 0) {
+      const signals = Array.from(pendingSignals);
+      pendingSignals.clear();
+      for (const sig of signals) {
+        const value = sig.get();
+        for (const sub of Array.from(getSubscribers(sig))) {
+          sub(value);
+        }
+      }
+      flushScheduler();
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
 // src/fe/makeDomContext.ts
 function makeDomContext(el) {
   if (typeof document === "undefined") {
@@ -337,7 +244,7 @@ function signal(initial, options) {
       }
     },
     update: (fn) => {
-      const ctx = { ...makeDomContext(), value };
+      const ctx = { ...makeDomContext(), value, __isUpdateContext: true };
       s.set(fn(ctx));
     },
     subscribe: (fn) => {
@@ -423,21 +330,7 @@ function computed(fn) {
 
 // src/fe/eventListener.ts
 function eventListener(fn) {
-  const wrapped = (event, bag) => {
-    const domCtx = makeDomContext();
-    const el = event.currentTarget ?? domCtx.el;
-    fn({
-      doc: domCtx.doc,
-      win: domCtx.win,
-      html: domCtx.html,
-      body: domCtx.body,
-      el,
-      event,
-      row: bag.row,
-      args: bag.args
-    });
-  };
-  return Object.assign(wrapped, { __kind: "action" });
+  return Object.assign(fn, { __kind: "action" });
 }
 
 // src/fe/mountListener.ts
@@ -464,7 +357,14 @@ function changeListener(fn) {
           isInitial = false;
           return;
         }
-        fn(makeDomContext(ctx.el));
+        const domCtx = makeDomContext(ctx.el);
+        fn({
+          ...domCtx,
+          row: ctx.row,
+          args: ctx.args,
+          el: ctx.el,
+          __isChangeContext: true
+        });
       });
       unsubs.push(unsub);
     }
@@ -567,17 +467,79 @@ function transferSignals(oldProxy, newProxy) {
   }
 }
 
+// src/runtime/eachState.ts
+var STATES = /* @__PURE__ */ new WeakMap();
+function setEachState(wrapper, state) {
+  STATES.set(wrapper, state);
+}
+function getEachState(wrapper) {
+  return STATES.get(wrapper);
+}
+function registerEachBinding(state, keyValue, field, apply) {
+  let list = state.bindings.get(keyValue);
+  if (!list) {
+    list = [];
+    state.bindings.set(keyValue, list);
+  }
+  list.push({ field, apply });
+}
+
+// src/runtime/wire/resolveRowFromElement.ts
+function resolveRowFromElement(el) {
+  const rowEl = el.closest("[data-each-row]");
+  if (!rowEl) return void 0;
+  const rowKey = rowEl.getAttribute("data-each-row");
+  if (!rowKey) return void 0;
+  const wrapper = el.closest("[data-state-each]");
+  if (!wrapper) return void 0;
+  const state = getEachState(wrapper);
+  if (!state) return void 0;
+  if (state.itemsByKey && state.itemsByKey.size > 0) {
+    return state.itemsByKey.get(rowKey);
+  }
+  const listSignal = lookup(state.listId);
+  if (!listSignal || listSignal.__kind !== "signal") return void 0;
+  const list = listSignal.get();
+  return list.find((item) => String(item[state.keyField]) === rowKey);
+}
+
 // src/runtime/wire/wireOnChange.ts
 var ON_CHANGE_ATTR = "data-state-on-change";
 var WIRED_MARKER = "data-state-on-change-wired";
 function wireOnChange(el) {
   if (el.hasAttribute(WIRED_MARKER)) return;
-  const id = el.getAttribute(ON_CHANGE_ATTR);
-  if (!id) return;
-  const listener = lookup(id);
-  if (!listener || listener.__kind !== "action") return;
-  const ctx = makeDomContext(el);
-  const result = listener(ctx);
+  const raw = el.getAttribute(ON_CHANGE_ATTR);
+  if (!raw) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!parsed || typeof parsed !== "object") return;
+  const payload = parsed;
+  if (typeof payload.id !== "string") return;
+  const action = lookup(payload.id);
+  if (!action || action.__kind !== "action") return;
+  const rawArgs = payload.args;
+  const actionArgs = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs : {};
+  const hasRow = payload.row === true;
+  let row = void 0;
+  if (hasRow) {
+    row = resolveRowFromElement(el);
+  }
+  const domCtx = makeDomContext(el);
+  const ctx = {
+    doc: domCtx.doc,
+    win: domCtx.win,
+    html: domCtx.html,
+    body: domCtx.body,
+    el,
+    row,
+    args: actionArgs,
+    __isChangeContext: true
+  };
+  const result = action(ctx);
   el.__changeListenerUnsubs = Array.isArray(result) ? result : [];
   el.setAttribute(WIRED_MARKER, "");
 }
@@ -617,23 +579,6 @@ function wireSet(el) {
       signal2.set(value);
     }
   }
-}
-
-// src/runtime/eachState.ts
-var STATES = /* @__PURE__ */ new WeakMap();
-function setEachState(wrapper, state) {
-  STATES.set(wrapper, state);
-}
-function getEachState(wrapper) {
-  return STATES.get(wrapper);
-}
-function registerEachBinding(state, keyValue, field, apply) {
-  let list = state.bindings.get(keyValue);
-  if (!list) {
-    list = [];
-    state.bindings.set(keyValue, list);
-  }
-  list.push({ field, apply });
 }
 
 // src/be/parseRowFieldId.ts
@@ -774,21 +719,7 @@ function wireModel(el) {
 function resolveCurrentRowItem(e) {
   const currentTarget = e.currentTarget;
   if (!currentTarget) return void 0;
-  const rowEl = currentTarget.closest("[data-each-row]");
-  if (!rowEl) return void 0;
-  const rowKey = rowEl.getAttribute("data-each-row");
-  if (!rowKey) return void 0;
-  const wrapper = currentTarget.closest("[data-state-each]");
-  if (!wrapper) return void 0;
-  const state = getEachState(wrapper);
-  if (!state) return void 0;
-  if (state.itemsByKey && state.itemsByKey.size > 0) {
-    return state.itemsByKey.get(rowKey);
-  }
-  const listSignal = lookup(state.listId);
-  if (!listSignal || listSignal.__kind !== "signal") return void 0;
-  const list = listSignal.get();
-  return list.find((item) => String(item[state.keyField]) === rowKey);
+  return resolveRowFromElement(currentTarget);
 }
 
 // src/runtime/wire/wireOnEvent/wireOnEvent.ts
@@ -812,20 +743,31 @@ function wireOnEvent(el) {
     const payload = parsed;
     if (typeof payload.id !== "string") continue;
     const actionId = payload.id;
-    const actionArgs = Array.isArray(payload.args) ? payload.args : [];
+    const rawArgs = payload.args;
+    const actionArgs = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs : {};
     const options = payload.options;
     const hasRow = payload.row === true;
     const listener = (e) => {
       const action = lookup(actionId);
       if (!action || action.__kind !== "action") return;
+      let row = void 0;
       if (hasRow) {
-        const item = resolveCurrentRowItem(e);
-        if (item === void 0) return;
-        action(e, { row: item, args: actionArgs });
-        return;
+        row = resolveCurrentRowItem(e);
+        if (row === void 0) return;
       }
-      ;
-      action(e, { args: actionArgs });
+      const domCtx = makeDomContext(el);
+      const ctx = {
+        doc: domCtx.doc,
+        win: domCtx.win,
+        html: domCtx.html,
+        body: domCtx.body,
+        el,
+        event: e,
+        row,
+        args: actionArgs,
+        __isEventContext: true
+      };
+      action(ctx);
     };
     if (options && Object.keys(options).length > 0) {
       el.addEventListener(eventName, listener, options);
@@ -876,17 +818,26 @@ function wireOnMount(el) {
   if (typeof payload.id !== "string") return;
   const action = lookup(payload.id);
   if (!action || action.__kind !== "action") return;
-  const args = Array.isArray(payload.args) ? payload.args : [];
+  const rawArgs = payload.args;
+  const actionArgs = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs : {};
+  const hasRow = payload.row === true;
+  let row = void 0;
+  if (hasRow) {
+    row = resolveRowFromElement(el);
+    if (row === void 0) return;
+  }
   const domCtx = makeDomContext(el);
-  const context = {
+  const ctx = {
     doc: domCtx.doc,
     win: domCtx.win,
     html: domCtx.html,
     body: domCtx.body,
-    el: domCtx.el,
-    args
+    el,
+    row,
+    args: actionArgs,
+    __isMountContext: true
   };
-  action(context);
+  action(ctx);
 }
 
 // src/runtime/wire/wireTree.ts
@@ -1087,6 +1038,99 @@ async function runOnPageLoad() {
 // src/runtime/runOnDemand.ts
 function runOnDemand(root = document) {
   wireTree(root);
+}
+
+// src/fe/helpers/push.ts
+function push(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [...value, item]);
+}
+
+// src/fe/helpers/unshift.ts
+function unshift(list, itemOrCompute) {
+  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+  list.update(({ value }) => [item, ...value]);
+}
+
+// src/fe/helpers/removeAt.ts
+function removeAt(list, index) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    return [...value.slice(0, index), ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/removeWhere.ts
+function removeWhere(list, predicate) {
+  list.update(({ value }) => {
+    const next = value.filter((item) => !predicate(item));
+    if (next.length === value.length) return value;
+    return next;
+  });
+}
+
+// src/fe/helpers/upsert.ts
+function upsert(list, keyFn, item) {
+  list.update(({ value }) => {
+    const itemKey = keyFn(item);
+    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
+    if (idx === -1) return [...value, item];
+    if (value[idx] === item) return value;
+    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
+  });
+}
+
+// src/fe/helpers/updateAt.ts
+function updateAt(list, index, compute) {
+  list.update(({ value }) => {
+    if (index < 0 || index >= value.length) return value;
+    const current = value[index];
+    const next = compute(current);
+    if (Object.is(next, current)) return value;
+    return [...value.slice(0, index), next, ...value.slice(index + 1)];
+  });
+}
+
+// src/fe/helpers/assign.ts
+function assign(sig, partial) {
+  sig.update(({ value }) => {
+    let changed = false;
+    for (const [key, val] of Object.entries(partial)) {
+      if (!Object.is(value[key], val)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return value;
+    return { ...value, ...partial };
+  });
+}
+
+// src/fe/helpers/move.ts
+function move(list, predicate, target) {
+  list.update(({ value }) => {
+    const idx = value.findIndex(predicate);
+    if (idx === -1) return value;
+    let targetIdx;
+    if ("direction" in target) {
+      if (target.direction === "up") {
+        targetIdx = idx - 1;
+        if (targetIdx < 0) return value;
+      } else {
+        targetIdx = idx + 1;
+        if (targetIdx >= value.length) return value;
+      }
+    } else {
+      targetIdx = target.to;
+      if (targetIdx < 0) targetIdx = value.length + targetIdx;
+      if (targetIdx < 0 || targetIdx >= value.length) return value;
+      if (targetIdx === idx) return value;
+    }
+    const next = [...value];
+    const [item] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, item);
+    return next;
+  });
 }
 export {
   assign,

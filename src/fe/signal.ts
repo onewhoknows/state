@@ -6,7 +6,7 @@ import { createPersist, readPersist, writePersist, registerPersistKey } from './
 import { shouldDefer, deferNotify } from './batch.ts'
 import { flushScheduler } from './scheduler.ts'
 import { makeDomContext } from './makeDomContext.ts'
-import type { Signal, SignalOptions, UpdateContext } from './types.ts'
+import type { Signal, SignalOptions, UpdateContext } from '../types.ts'
 
 /**
  * Create a reactive signal.
@@ -71,7 +71,7 @@ export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {
     },
 
     update: (fn) => {
-      const ctx: UpdateContext<T> = { ...makeDomContext(), value }
+      const ctx: UpdateContext<T> = { ...makeDomContext(), value, __isUpdateContext: true }
       s.set(fn(ctx))
     },
 

@@ -1,12 +1,39 @@
 // src/be/onChange.ts
 
-import type { Action, ChangeContext } from '../fe/types.ts'
+import type { Action, ChangeContext, RowAccessor } from '../types.ts'
 import { getId } from './ids.ts'
 
+// ─── Overload 1: no row ─────────────────────────────────────────────
+
+export function onChange<
+  E extends Element,
+  A extends Record<string, unknown> = Record<string, unknown>,
+>(
+  listener: Action<[ChangeContext<E, unknown, A>], void>,
+  config?: { args?: A; row?: never },
+): { 'data-state-on-change': string }
+
+// ─── Overload 2: with row ───────────────────────────────────────────
+
+export function onChange<
+  E extends Element,
+  T,
+  A extends Record<string, unknown> = Record<string, unknown>,
+>(
+  listener: Action<[ChangeContext<E, T, A>], void>,
+  config: { row: RowAccessor<T>; args?: A },
+): { 'data-state-on-change': string }
+
+// ─── Implementation ─────────────────────────────────────────────────
+
 export function onChange(
-  listener: Action<[ChangeContext], (() => void)[]>,
+  listener: Action<[ChangeContext<any, any, any>], void>,
+  config?: { row?: RowAccessor<unknown>; args?: Record<string, unknown> },
 ): { 'data-state-on-change': string } {
-  return {
-    'data-state-on-change': getId(listener, 'onChange'),
+  const payload: Record<string, unknown> = {
+    id: getId(listener, 'onChange'),
   }
+  if (config?.row !== undefined) payload.row = true
+  if (config?.args && Object.keys(config.args).length > 0) payload.args = config.args
+  return { 'data-state-on-change': JSON.stringify(payload) }
 }

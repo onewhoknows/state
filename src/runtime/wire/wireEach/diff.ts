@@ -2,7 +2,7 @@
 
 import { lookup } from '../../registry.ts'
 import type { EachState } from '../../eachState.ts'
-import type { Signal } from '../../../fe/types.ts'
+import type { Signal } from '../../../types.ts'
 import { removeRows } from './removeRows.ts'
 import { addRows } from './addRows.ts'
 import { updateRows } from './updateRows.ts'

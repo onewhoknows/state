@@ -5,14 +5,8 @@ import type { Plugin } from 'vite'
 import { compileAll } from '../compile/compileAll.ts'
 import { compileIncremental } from '../compile/compileIncremental.ts'
 
-export type StatePluginOptions = {
-  /** Directory to scan for `.state.ts` files. Default: `src`. */
-  srcDir?: string
-  /** Directory to write compiled proxies. Default: `.state`. */
-  outDir?: string
-  /** Directory names to skip during the scan. Default: `['node_modules']`. */
-  exclude?: string[]
-}
+import type { StatePluginOptions } from '../types.ts'
+export type { StatePluginOptions }
 
 export function state(options: StatePluginOptions = {}): Plugin {
   const srcDir = options.srcDir ?? 'src'

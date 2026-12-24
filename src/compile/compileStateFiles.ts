@@ -12,7 +12,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { extractKeys } from './extractKeys.ts'
 import { validateFileBase } from './validateFileBase.ts'
-import type { CompiledStateFile } from './types.ts'
+import type { CompiledStateFile } from '../types.ts'
 
 export async function compileStateFiles(filePaths: string[]): Promise<CompiledStateFile[]> {
   if (filePaths.length === 0) return []

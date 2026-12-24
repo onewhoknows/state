@@ -5,7 +5,7 @@
 // Type-constrained to `Signal<string>` — string inputs only. For numeric
 // fields, use `onInput` with an action that parses (e.g. `Number(e.target.value)`).
 
-import type { Signal, EachField } from '../fe/types.ts'
+import type { Signal, EachField } from '../types.ts'
 import { getId } from './ids.ts'
 
 export function model(

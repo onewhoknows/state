@@ -17,7 +17,7 @@ function getId(x, bindingName) {
 function onEvent(eventName, action, config) {
   const payload = {
     id: getId(action, "onEvent"),
-    args: config?.args ?? []
+    args: config?.args ?? {}
   };
   const opts = config?.options;
   if (opts !== void 0) {
@@ -39,18 +39,20 @@ function onEvent(eventName, action, config) {
 function onMount(action, config) {
   const payload = {
     id: getId(action, "onMount"),
-    args: config?.args ?? []
+    args: config?.args ?? {}
   };
-  return {
-    "data-state-on-mount": JSON.stringify(payload)
-  };
+  if (config?.row !== void 0) payload.row = true;
+  return { "data-state-on-mount": JSON.stringify(payload) };
 }
 
 // src/be/onChange.ts
-function onChange(listener) {
-  return {
-    "data-state-on-change": getId(listener, "onChange")
+function onChange(listener, config) {
+  const payload = {
+    id: getId(listener, "onChange")
   };
+  if (config?.row !== void 0) payload.row = true;
+  if (config?.args && Object.keys(config.args).length > 0) payload.args = config.args;
+  return { "data-state-on-change": JSON.stringify(payload) };
 }
 
 // src/be/setSignal.ts

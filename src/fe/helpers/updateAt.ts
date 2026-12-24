@@ -4,7 +4,7 @@
 // Out-of-bounds, negative indexes, and no-op computes (Object.is equal) return
 // the same array reference — no notification.
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export function updateAt<T>(
   list: Signal<T[]>,

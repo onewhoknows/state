@@ -12,7 +12,7 @@ import { makeRow, makeTemplateRow } from '../makeRow.ts'
 import { validateKeys } from './validateKeys.ts'
 import { renderRow } from './renderRow.ts'
 import { buildWrapper } from './buildWrapper.tsx'
-import type { EachConfig } from './eachTypes.ts'
+import type { EachConfig } from '../../types.ts'
 
 export function each<T>(config: EachConfig<T>): Child {
   const { list, key, render, wrapper } = config

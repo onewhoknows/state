@@ -11,7 +11,7 @@ import { compileStateFile } from './compileStateFile.ts'
 import { writeCompiledState } from './writeCompiledState.ts'
 import { writeIndex } from './writeIndex.ts'
 import { DEFAULT_EXCLUDE, walkForStateFiles } from './walkForStateFiles.ts'
-import type { CompileAllOptions, CompiledStateFile } from './types.ts'
+import type { CompileAllOptions, CompiledStateFile } from '../types.ts'
 
 export async function compileIncremental(
   filePath: string,

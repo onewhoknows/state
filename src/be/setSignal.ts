@@ -12,7 +12,7 @@
 //   app.get('/', c => c.render(<Example name="Alice" />))
 // On wire, home.name is set to 'Alice' before other bindings subscribe.
 
-import type { Signal } from '../fe/types.ts'
+import type { Signal } from '../types.ts'
 import { getId } from './ids.ts'
 
 export function setSignal<T>(

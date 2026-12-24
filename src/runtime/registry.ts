@@ -7,7 +7,7 @@
 // Lookup is O(1) — used by hydrate, wireElement, and (in Phase E) the server-side
 // serializer. No parsing, no reflection, no proxy walking.
 
-import type { Signal, Computed, Action } from '../fe/types.ts'
+import type { Signal, Computed, Action } from '../types.ts'
 
 export type StateValue = Signal<any> | Computed<any> | Action<any>
 

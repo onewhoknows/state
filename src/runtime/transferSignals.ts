@@ -1,7 +1,7 @@
 // src/runtime/transferSignals.ts
 
 import { getSubscribers } from '../fe/subscribers.ts'
-import type { Signal, Computed } from '../fe/types.ts'
+import type { Signal, Computed } from '../types.ts'
 
 type Value = { __kind?: string }
 

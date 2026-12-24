@@ -23,7 +23,7 @@
 //   - to: N where N === current index
 //   - to: N where N is out of bounds (after negative adjustment)
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export type MoveTarget =
   | { direction: 'up' | 'down' }

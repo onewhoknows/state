@@ -1,6 +1,6 @@
 // src/fe/persist/registerPersistKey.ts
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 import { signalsByKey } from './signalsByKey.ts'
 
 export function registerPersistKey(

@@ -1,4 +1,4 @@
-import type { Signal } from '../types.ts';
+import type { Signal } from '../../types.ts';
 export type MoveTarget = {
     direction: 'up' | 'down';
 } | {

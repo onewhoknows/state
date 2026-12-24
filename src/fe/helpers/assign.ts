@@ -3,7 +3,7 @@
 // Shallow-merge a partial into an object signal. If no property in `partial`
 // actually differs from the current value, the signal is not notified.
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export function assign<T extends object>(
   sig: Signal<T>,

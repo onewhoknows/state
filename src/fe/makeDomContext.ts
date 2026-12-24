@@ -6,7 +6,7 @@
 //
 // SSR-safe: returns `null`-fielded context when `document` doesn't exist.
 
-import type { DomContext } from './types.ts'
+import type { DomContext } from '../types.ts'
 
 export function makeDomContext(el?: Element): DomContext {
   if (typeof document === 'undefined') {

@@ -17,7 +17,7 @@
 
 import { getSubscribers } from './subscribers.ts'
 import { flushScheduler } from './scheduler.ts'
-import type { Signal } from './types.ts'
+import type { Signal } from '../types.ts'
 
 let batchDepth = 0
 let flushing = false

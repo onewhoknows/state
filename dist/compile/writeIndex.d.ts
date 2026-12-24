@@ -1,4 +1,4 @@
-import type { CompiledStateFile } from './types.ts';
+import type { CompiledStateFile } from '../types.ts';
 export type WriteIndexOptions = {
     outDir: string;
     srcDir: string;

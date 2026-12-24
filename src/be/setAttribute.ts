@@ -1,6 +1,6 @@
 // state/src/be/setAttribute.ts
 
-import type { Signal, Computed, EachField } from '../fe/types.ts'
+import type { Signal, Computed, EachField } from '../types.ts'
 import { getId } from './ids.ts'
 
 export function setAttribute(

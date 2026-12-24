@@ -3,7 +3,7 @@
 // Remove every item where the predicate returns true.
 // If nothing matches, the signal is not notified (same array reference returned).
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export function removeWhere<T>(
   list: Signal<T[]>,

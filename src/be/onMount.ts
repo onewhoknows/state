@@ -1,32 +1,33 @@
-// src/be/onMount.ts
-//
-// Bind a mount listener (FE: `mountListener`) to an element. The runtime
-// runs the action immediately when `wireElement` processes this element —
-// passing `{ doc, win, html, body, el }` as the first arg (el = this element).
-//
-// Usage:
-//   <div {...onMount(calculator.install)}>...</div>
-//
-// The action never runs on an event — it's a page-load side effect. Useful
-// for document-level click delegation, window resize listeners, etc.
+// state/src/be/onMount.ts
 
-import type { Action, MountContext } from '../fe/types.ts'
 import { getId } from './ids.ts'
+import type { Action, MountContext, RowAccessor } from '../types.ts'
 
-export type OnMountOptions<A extends any[] = []> = {
-  /** Args passed to the action after the MountContext. Must be JSON-serializable. */
-  args?: A
-}
+export function onMount<
+  E extends Element,
+  A extends Record<string, unknown> = Record<string, unknown>,
+>(
+  action: Action<[MountContext<E, unknown, A>], void>,
+  config?: { args?: A; row?: never },
+): { 'data-state-on-mount': string }
 
-export function onMount<A extends any[] = []>(
-  action: Action<[MountContext, ...A]>,
-  config?: OnMountOptions<A>,
+export function onMount<
+  E extends Element,
+  T,
+  A extends Record<string, unknown> = Record<string, unknown>,
+>(
+  action: Action<[MountContext<E, T, A>], void>,
+  config: { row: RowAccessor<T>; args?: A },
+): { 'data-state-on-mount': string }
+
+export function onMount(
+  action: Action<[MountContext<any, any, any>], void>,
+  config?: { args?: Record<string, unknown>; row?: RowAccessor<unknown> },
 ): { 'data-state-on-mount': string } {
   const payload: Record<string, unknown> = {
     id: getId(action, 'onMount'),
-    args: config?.args ?? [],
+    args: config?.args ?? {},
   }
-  return {
-    'data-state-on-mount': JSON.stringify(payload),
-  }
+  if (config?.row !== undefined) payload.row = true
+  return { 'data-state-on-mount': JSON.stringify(payload) }
 }

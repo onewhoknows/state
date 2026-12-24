@@ -9,7 +9,7 @@
 
 import type { Child } from 'hono/jsx'
 import { walkTopLevelElements } from '../walkVnode.ts'
-import type { RowAccessor } from '../../fe/types.ts'
+import type { RowAccessor } from '../../types.ts'
 
 export function renderRow<T>(
   render: (row: RowAccessor<T>) => Child,

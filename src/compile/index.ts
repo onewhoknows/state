@@ -1,11 +1,11 @@
 // src/compile/index.ts
 
 export { compileAll } from './compileAll.ts'
-export { writeIndex } from './writeIndex.ts'
+export { compileIncremental } from './compileIncremental.ts'
 export { compileStateFile } from './compileStateFile.ts'
 export { compileStateFiles } from './compileStateFiles.ts'
 export { writeCompiledState } from './writeCompiledState.ts'
-export { compileIncremental } from './compileIncremental.ts'
+export { writeIndex } from './writeIndex.ts'
 
 export type {
   StateKind,
@@ -13,4 +13,4 @@ export type {
   CompiledStateFile,
   CompileAllOptions,
   CompileAllResult,
-} from './types.ts'
+} from '../types.ts'

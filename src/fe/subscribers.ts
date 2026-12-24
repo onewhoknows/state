@@ -7,7 +7,7 @@
 // `attachSubscribers` is called by signal() and computed() at construction.
 // `getSubscribers` is called by transferSignals during HMR.
 
-import type { Signal, Computed } from './types.ts'
+import type { Signal, Computed } from '../types.ts'
 
 type Sub = (v: any) => void
 type Source = Signal<any> | Computed<any>

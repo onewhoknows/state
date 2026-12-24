@@ -4,7 +4,7 @@ import { lookup } from '../../registry.ts'
 import { wireTree } from '../wireTree.ts'
 import { setEachState, type EachState } from '../../eachState.ts'
 import { diff } from './diff.ts'
-import type { Signal } from '../../../fe/types.ts'
+import type { Signal } from '../../../types.ts'
 
 const EACH_ATTR = 'data-state-each'
 const KEY_ATTR = 'data-state-key'

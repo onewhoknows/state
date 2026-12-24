@@ -1,6 +1,6 @@
 // src/fe/persist/writePersist.ts
 
-import type { PersistInfo } from './types.ts'
+import type { PersistInfo } from '../../types.ts'
 
 export function writePersist(info: PersistInfo, value: unknown): void {
   try {

@@ -1,6 +1,6 @@
 // src/fe/persist/readPersist.ts
 
-import type { PersistInfo } from './types.ts'
+import type { PersistInfo } from '../../types.ts'
 
 export function readPersist(info: PersistInfo): unknown {
   try {

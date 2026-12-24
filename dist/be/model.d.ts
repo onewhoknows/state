@@ -1,4 +1,4 @@
-import type { Signal, EachField } from '../fe/types.ts';
+import type { Signal, EachField } from '../types.ts';
 export declare function model(signal: Signal<string> | EachField<string>): {
     'data-state-model': string;
 };

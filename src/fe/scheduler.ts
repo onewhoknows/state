@@ -20,7 +20,7 @@
 // depth 0. Every computed has depth ≥ 1.
 
 import { getSubscribers } from './subscribers.ts'
-import type { Source } from './types.ts'
+import type { Source } from '../types.ts'
 
 export type ComputedInternal = {
   __kind: 'computed'

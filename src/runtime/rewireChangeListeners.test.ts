@@ -7,7 +7,7 @@ import { wireOnChange } from './wire/wireOnChange.ts'
 import { register, clearRegistry } from './registry.ts'
 import { signal } from '../fe/signal.ts'
 import { changeListener } from '../fe/changeListener.ts'
-import type { ChangeContext } from '../fe/types.ts'
+import type { ChangeContext } from '../types.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -39,7 +39,7 @@ describe('rewireChangeListeners', () => {
     register({ title: listener1 })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', 'calc.title')
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title' }))
     document.body.appendChild(el)
     wireOnChange(el)
 
@@ -70,7 +70,7 @@ describe('rewireChangeListeners', () => {
     register({ title: listener1 })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', 'calc.title')
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title' }))
     document.body.appendChild(el)
     wireOnChange(el)
     first.mockClear()
@@ -95,9 +95,9 @@ describe('rewireChangeListeners', () => {
     register({ title: listener1 })
 
     const el1 = document.createElement('div')
-    el1.setAttribute('data-state-on-change', 'calc.title')
+    el1.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title' }))
     const el2 = document.createElement('div')
-    el2.setAttribute('data-state-on-change', 'calc.title')
+    el2.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title' }))
     document.body.appendChild(el1)
     document.body.appendChild(el2)
     wireOnChange(el1)
@@ -118,7 +118,7 @@ describe('rewireChangeListeners', () => {
 
   it('handles rewire when unsubs were never stored (missing __changeListenerUnsubs)', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', 'calc.title')
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title' }))
     document.body.appendChild(el)
 
     expect(() => rewireChangeListeners()).not.toThrow()
@@ -126,7 +126,7 @@ describe('rewireChangeListeners', () => {
 
   it('skips rewire when the element has no matching registered listener', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', 'nonexistent.listener')
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'nonexistent.listener' }))
     document.body.appendChild(el)
 
     expect(() => rewireChangeListeners()).not.toThrow()

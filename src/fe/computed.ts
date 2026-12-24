@@ -4,7 +4,7 @@ import { track, withTracking } from './tracking.ts'
 import { attachSubscribers } from './subscribers.ts'
 import { scheduleRecompute, type ComputedInternal } from './scheduler.ts'
 import { makeDomContext } from './makeDomContext.ts'
-import type { Computed, Source, DomContext } from './types.ts'
+import type { Computed, Source, DomContext } from '../types.ts'
 
 export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
   let value!: T

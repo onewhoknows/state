@@ -1,4 +1,4 @@
-export type { PersistInfo, PersistConfig, PersistEntry } from './types.ts';
+export type { PersistInfo, PersistConfig, PersistEntry } from '../../types.ts';
 export { signalsByKey } from './signalsByKey.ts';
 export { createPersist } from './createPersist.ts';
 export { readPersist } from './readPersist.ts';

@@ -2,7 +2,7 @@
 //
 // Prepend an item to a list signal. Same compute-form caveat as push.
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export function unshift<T>(list: Signal<T[]>, item: T): void
 export function unshift<T>(list: Signal<T[]>, compute: () => T): void

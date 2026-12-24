@@ -18,7 +18,7 @@
 // Note on __id parsing: key values should not contain `:` — the runtime
 // parses by the last `:` (field names are valid JS identifiers, never `:`-free).
 
-import type { EachField, RowAccessor } from '../fe/types.ts'
+import type { EachField, RowAccessor } from '../types.ts'
 
 /**
  * Build a `RowAccessor<T>` for a real list item.

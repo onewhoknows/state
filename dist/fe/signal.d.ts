@@ -1,4 +1,4 @@
-import type { Signal, SignalOptions } from './types.ts';
+import type { Signal, SignalOptions } from '../types.ts';
 /**
  * Create a reactive signal.
  *

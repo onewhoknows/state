@@ -8,7 +8,7 @@
 // compute form is ambiguous — the runtime would call the function instead of
 // pushing it. Use `list.update(({ value }) => [...value, fn])` directly.
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export function push<T>(list: Signal<T[]>, item: T): void
 export function push<T>(list: Signal<T[]>, compute: () => T): void

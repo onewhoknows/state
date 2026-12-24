@@ -1,0 +1,288 @@
+// src/types.ts
+//
+// Single source of truth for @onewhoknows/state public types.
+// Bucket index files (fe/index.ts, be/index.ts, compile/index.ts, …) re-export
+// the subset each subpath exposes.
+//
+// Naming conventions:
+//   Options — config object passed as the last argument to a call
+//   Spec    — generic type-parameter shape for listener typing
+//   Context — props passed to a listener callback
+//   Args    — action payload field inside options/context (never a type name)
+//   Target  — discriminated-union movement target
+
+import type { Child } from 'hono/jsx'
+
+// ─── Signals ─────────────────────────────────────────────────────────
+
+export type Signal<T> = {
+  readonly __kind: 'signal'
+  get(): T
+  /** Set the value directly. For updates derived from the current value, use `.update(fn)`. */
+  set(v: T): void
+  /** Compute the new value from the current value + DOM context. */
+  update(fn: (ctx: UpdateContext<T>) => T): void
+  subscribe(fn: (v: T) => void): () => void
+  /** Read the value without registering as a computed dependency. */
+  untrack(): T
+}
+
+export type Computed<T> = {
+  readonly __kind: 'computed'
+  get(): T
+  subscribe(fn: (v: T) => void): () => void
+  /** Read the value without registering as a computed dependency. */
+  untrack(): T
+}
+
+/** What `computed` tracks: a signal OR another computed. */
+export type Source = Signal<any> | Computed<any>
+
+export type SignalOptions =
+  | { localStorage: string }
+  | { sessionStorage: string }
+
+// ─── Actions ─────────────────────────────────────────────────────────
+
+export type Action<A extends any[] = any[], R = void> = {
+  readonly __kind: 'action'
+  (...args: A): R
+}
+
+// ─── Events ──────────────────────────────────────────────────────────
+
+export type EventWith<E extends Element> = Event & {
+  target: E
+  currentTarget: E
+}
+
+export type KnownEventName = keyof GlobalEventHandlersEventMap
+
+export type EventFor<E extends Element, N extends string> =
+  N extends KnownEventName
+  ? GlobalEventHandlersEventMap[N] & { target: E; currentTarget: E }
+  : Event & { target: E; currentTarget: E }
+
+// ─── Contexts ────────────────────────────────────────────────────────
+
+export type DomContext = {
+  doc: Document
+  win: Window
+  html: HTMLElement
+  body: HTMLElement
+  el: Element
+}
+
+export type UpdateContext<T> = DomContext & {
+  readonly __isUpdateContext: true
+  value: T
+}
+
+export type EventContext<
+  E extends Element = Element,
+  R = unknown,
+  A extends Record<string, unknown> = Record<string, unknown>,
+> = Omit<DomContext, 'el'> & {
+  readonly __isEventContext: true
+  event: EventWith<E>
+  row: R
+  args: A
+  el: E
+}
+
+export type MountContext<
+  E extends Element = Element,
+  R = unknown,
+  A extends Record<string, unknown> = Record<string, unknown>,
+> = Omit<DomContext, 'el'> & {
+  readonly __isMountContext: true
+  row: R
+  args: A
+  el: E
+}
+
+export type ChangeContext<
+  E extends Element = Element,
+  R = unknown,
+  A extends Record<string, unknown> = Record<string, unknown>,
+> = Omit<DomContext, 'el'> & {
+  readonly __isChangeContext: true
+  row: R
+  args: A
+  el: E
+}
+
+// ─── Listener specs ──────────────────────────────────────────────────
+
+export type EventListenerSpec = {
+  row?: unknown
+  el?: Element
+  args?: Record<string, unknown>
+}
+
+export type MountListenerSpec = {
+  row?: unknown
+  el?: Element
+  args?: Record<string, unknown>
+}
+
+export type ChangeListenerSpec = {
+  row?: unknown
+  el?: Element
+  args?: Record<string, unknown>
+}
+
+export type ResolveSpecEl<S extends { el?: Element }> =
+  S extends { el: infer E extends Element } ? E : Element
+
+export type ResolveSpecRow<S extends { row?: unknown }> =
+  S extends { row: infer R } ? R : unknown
+
+export type ResolveSpecArgs<S extends { args?: Record<string, unknown> }> =
+  NonNullable<
+    S extends { args: infer A } ? A : Record<string, unknown>
+  >
+
+// ─── Each ────────────────────────────────────────────────────────────
+
+export type EachField<V> = {
+  readonly __kind: 'eachField'
+  readonly __id: string
+  readonly __rowKey: string | number
+  readonly __field: string
+  get(): V
+  subscribe(fn: (v: V) => void): () => void
+}
+
+export type RowAccessor<T> = {
+  (): T
+  <K extends keyof T>(key: K): EachField<T[K]>
+  readonly __kind: 'row'
+  readonly __rowKey: string | number
+}
+
+export type EachOptions<T> = {
+  /** The list signal or computed. Rendered in array order. */
+  list: Signal<T[]> | Computed<T[]>
+  /** Field name used to extract unique keys for reconciliation. */
+  key: keyof T
+  /**
+   * Render one row. Returns an element or fragment (multiple top-level elements).
+   * All top-level elements get `data-each-row="<keyValue>"`.
+   */
+  render: (row: RowAccessor<T>) => Child
+  /**
+   * Wrapper element. Cloned with `data-state-each` + `data-state-key` + children.
+   * Must be an element — fragments/text throw at runtime.
+   */
+  wrapper?: Child
+}
+
+// ─── BE binding options ──────────────────────────────────────────────
+
+export type ListenerOptions = Omit<AddEventListenerOptions, 'signal'>
+
+export type OnEventOptions<A extends Record<string, unknown> = Record<string, unknown>> = {
+  args?: A
+  options?: ListenerOptions | boolean
+  row?: RowAccessor<any>
+}
+
+export type OnMountOptions<A extends Record<string, unknown> = Record<string, unknown>> = {
+  args?: A
+  row?: RowAccessor<any>
+}
+
+export type OnChangeOptions<A extends Record<string, unknown> = Record<string, unknown>> = {
+  args?: A
+  row?: RowAccessor<any>
+}
+
+export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+
+// ─── Helpers ─────────────────────────────────────────────────────────
+
+export type MoveTarget =
+  | { direction: 'up' | 'down' }
+  | { to: number }
+
+// ─── CreateSignals ───────────────────────────────────────────────────
+
+export type CreateSignalsOptions = {
+  /** Namespace prefix for auto-assigned `__id` values. */
+  id?: string
+}
+
+// ─── Compile ─────────────────────────────────────────────────────────
+
+export type StateKind = 'signal' | 'computed' | 'action'
+
+export type StateKey = {
+  key: string
+  kind: StateKind
+}
+
+export type CompiledStateFile = {
+  filePath: string
+  fileBase: string
+  keys: StateKey[]
+}
+
+export type CompileAllOptions = {
+  srcDir: string
+  outDir: string
+  exclude?: string[]
+}
+
+export type CompileAllResult = {
+  files: CompiledStateFile[]
+  indexPath: string
+}
+
+// ─── Vite plugin ─────────────────────────────────────────────────────
+
+export type StatePluginOptions = {
+  srcDir?: string
+  outDir?: string
+  exclude?: string[]
+}
+
+
+// ─── Persist ─────────────────────────────────────────────────────
+
+
+export type PersistInfo = {
+  type: 'localStorage' | 'sessionStorage'
+  key: string
+}
+
+export type PersistConfig =
+  | { localStorage: string }
+  | { sessionStorage: string }
+
+export type PersistEntry = {
+  signal: Signal<unknown>
+  initial: unknown
+}
+
+
+// ─── Each ─────────────────────────────────────────────────────
+
+
+export type EachConfig<T> = {
+  /** The list signal or computed. Rendered in array order. */
+  list: Signal<T[]> | Computed<T[]>
+  /** Field name used to extract unique keys for reconciliation. */
+  key: keyof T
+  /**
+   * Render one row. Returns an element or fragment (multiple top-level
+   * elements). All top-level elements get `data-each-row="<keyValue>"`.
+   */
+  render: (row: RowAccessor<T>) => Child
+  /**
+   * Wrapper element. Cloned with `data-state-each` + `data-state-key` +
+   * children (rows + template). If omitted, defaults to `<div />`.
+   * Must be an element — fragments/text throw at runtime.
+   */
+  wrapper?: Child
+}

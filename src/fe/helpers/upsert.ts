@@ -6,7 +6,7 @@
 //
 // Same-reference items are a no-op (no notification).
 
-import type { Signal } from '../types.ts'
+import type { Signal } from '../../types.ts'
 
 export function upsert<T, K>(
   list: Signal<T[]>,

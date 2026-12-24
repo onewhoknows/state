@@ -1,4 +1,4 @@
-import type { Signal, Computed, Action } from '../fe/types.ts';
+import type { Signal, Computed, Action } from '../types.ts';
 export type StateValue = Signal<any> | Computed<any> | Action<any>;
 /**
  * Register every state value from a compiled proxy.

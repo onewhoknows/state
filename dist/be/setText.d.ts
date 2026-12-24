@@ -1,4 +1,4 @@
-import type { Signal, Computed, EachField } from '../fe/types.ts';
+import type { Signal, Computed, EachField } from '../types.ts';
 export declare function setText<T>(source: Signal<T> | Computed<T> | EachField<T>): {
     'data-state-text': string;
 };
