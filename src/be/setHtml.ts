@@ -6,11 +6,11 @@
 // the new descendants) — so Hono-rendered HTML injected via setHtml keeps
 // working: nested setText, setAttribute, onEvent, setSignal, etc.
 
-import type { Signal, Computed } from '../fe/types.ts'
+import type { Signal, Computed, EachField } from '../fe/types.ts'
 import { getId } from './ids.ts'
 
 export function setHtml(
-  source: Signal<string> | Computed<string>,
+  source: Signal<string> | Computed<string> | EachField<string>,
 ): { 'data-state-html': string } {
   return { 'data-state-html': getId(source, 'setHtml') }
 }

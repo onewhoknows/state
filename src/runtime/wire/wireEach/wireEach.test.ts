@@ -1,0 +1,601 @@
+// @vitest-environment jsdom
+// src/runtime/wire/wireEach/wireEach.test.ts
+
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { wireEach } from './wireEach.ts'
+import { register, clearRegistry } from '../../registry.ts'
+import { getEachState } from '../../eachState.ts'
+import { signal } from '../../../fe/signal.ts'
+import { computed } from '../../../fe/computed.ts'
+
+beforeEach(() => {
+  clearRegistry()
+  document.body.innerHTML = ''
+})
+
+// ─── helpers ─────────────────────────────────────────────────────────
+
+function setupList(items: unknown[]): any {
+  const list = signal(items)
+  Object.assign(list, { __id: 'test.list' })
+  register({ list })
+  return list
+}
+
+function setupWrapper(keys: string[]): Element {
+  const wrapper = document.createElement('div')
+  wrapper.setAttribute('data-state-each', 'test.list')
+  wrapper.setAttribute('data-state-key', 'id')
+
+  for (const key of keys) {
+    const row = document.createElement('div')
+    row.setAttribute('data-each-row', key)
+    wrapper.appendChild(row)
+  }
+
+  const template = document.createElement('template')
+  template.setAttribute('data-each-template', '')
+  template.innerHTML = `<div data-each-row="__KEY__"><span data-state-text="__row__:__KEY__:name"></span></div>`
+  wrapper.appendChild(template)
+
+  document.body.appendChild(wrapper)
+  return wrapper
+}
+
+// ─── setup ───────────────────────────────────────────────────────────
+
+describe('wireEach — setup', () => {
+  it('reads data-state-each and data-state-key into the EachState', () => {
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.listId).toBe('test.list')
+    expect(state.keyField).toBe('id')
+  })
+
+  it('registers the EachState in the WeakMap', () => {
+    setupList([{ id: 'a' }])
+    const wrapper = setupWrapper(['a'])
+    expect(getEachState(wrapper)).toBeUndefined()
+    wireEach(wrapper)
+    expect(getEachState(wrapper)).toBeDefined()
+  })
+
+  it('discovers the template element', () => {
+    setupList([{ id: 'a' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.template).not.toBeNull()
+    expect(state.template?.tagName).toBe('TEMPLATE')
+  })
+
+  it('discovers existing rows and groups by key', () => {
+    setupList([{ id: 'a' }, { id: 'b' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.rows.has('a')).toBe(true)
+    expect(state.rows.has('b')).toBe(true)
+    expect(state.rows.get('a')).toHaveLength(1)
+  })
+
+  it('groups multiple elements with the same key (fragment rows)', () => {
+    setupList([{ id: 'a', name: 'Alice', count: 1 }])
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const dt = document.createElement('dt')
+    dt.setAttribute('data-each-row', 'a')
+    const dd = document.createElement('dd')
+    dd.setAttribute('data-each-row', 'a')
+    wrapper.appendChild(dt)
+    wrapper.appendChild(dd)
+
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.rows.get('a')).toHaveLength(2)
+    expect(state.rows.get('a')![0]).toBe(dt)
+    expect(state.rows.get('a')![1]).toBe(dd)
+  })
+
+  it('skips direct children with data-each-row="__KEY__"', () => {
+    setupList([{ id: 'a' }])
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const fakeTemplateRow = document.createElement('div')
+    fakeTemplateRow.setAttribute('data-each-row', '__KEY__')
+    wrapper.appendChild(fakeTemplateRow)
+
+    const rowA = document.createElement('div')
+    rowA.setAttribute('data-each-row', 'a')
+    wrapper.appendChild(rowA)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.rows.has('__KEY__')).toBe(false)
+    expect(state.rows.has('a')).toBe(true)
+  })
+
+  it('skips children without a data-each-row attribute', () => {
+    setupList([{ id: 'a' }])
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const header = document.createElement('div')
+    header.textContent = 'Header'
+    wrapper.appendChild(header)
+
+    const rowA = document.createElement('div')
+    rowA.setAttribute('data-each-row', 'a')
+    wrapper.appendChild(rowA)
+
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.rows.size).toBe(1)
+    expect(state.rows.has('a')).toBe(true)
+  })
+})
+
+// ─── early returns ───────────────────────────────────────────────────
+
+describe('wireEach — early returns', () => {
+  it('is a no-op when data-state-each is missing', () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-key', 'id')
+    document.body.appendChild(wrapper)
+
+    expect(() => wireEach(wrapper)).not.toThrow()
+    expect(getEachState(wrapper)).toBeUndefined()
+  })
+
+  it('is a no-op when data-state-key is missing', () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    document.body.appendChild(wrapper)
+
+    expect(() => wireEach(wrapper)).not.toThrow()
+    expect(getEachState(wrapper)).toBeUndefined()
+  })
+
+  it('is a no-op when the list signal is not in the registry', () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'nonexistent')
+    wrapper.setAttribute('data-state-key', 'id')
+    document.body.appendChild(wrapper)
+
+    expect(() => wireEach(wrapper)).not.toThrow()
+    expect(getEachState(wrapper)).toBeUndefined()
+  })
+
+  it('is a no-op when the source is an action (wrong kind)', () => {
+    const fn = Object.assign(() => { }, { __kind: 'action' as const, __id: 'test.fn' })
+    register({ fn: fn as any })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.fn')
+    wrapper.setAttribute('data-state-key', 'id')
+    document.body.appendChild(wrapper)
+
+    expect(() => wireEach(wrapper)).not.toThrow()
+    expect(getEachState(wrapper)).toBeUndefined()
+  })
+
+  it('is a no-op when the source is a computed (wrong kind)', () => {
+    const c = Object.assign(computed(() => []), { __id: 'test.list' })
+    register({ list: c as any })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+    document.body.appendChild(wrapper)
+
+    expect(() => wireEach(wrapper)).not.toThrow()
+    expect(getEachState(wrapper)).toBeUndefined()
+  })
+})
+
+// ─── wiring existing rows + subscription ─────────────────────────────
+
+describe('wireEach — wiring existing rows', () => {
+  it('wires bindings inside existing rows', () => {
+    const list = signal([{ id: 'a', name: 'Alice' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const rowA = document.createElement('div')
+    rowA.setAttribute('data-each-row', 'a')
+
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', '__row__:a:name')
+    span.textContent = 'Alice'
+    rowA.appendChild(span)
+    wrapper.appendChild(rowA)
+
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.bindings.get('a')).toHaveLength(1)
+    expect(state.bindings.get('a')![0]!.field).toBe('name')
+  })
+
+  it('stores a cleanup function from the signal subscription', () => {
+    setupList([{ id: 'a' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(typeof state.cleanup).toBe('function')
+  })
+
+  it('subscribes to the list signal — diff runs on initial subscribe', () => {
+    // List doesn't have row 'b' — initial subscribe should remove it
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    expect(wrapper.querySelector('[data-each-row="b"]')).toBeNull()
+    expect(wrapper.querySelector('[data-each-row="a"]')).not.toBeNull()
+  })
+})
+
+// ─── integration — proves modules compose ───────────────────────────
+
+describe('wireEach — integration', () => {
+  it('adds new rows when items are added', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    expect(wrapper.querySelector('[data-each-row="b"]')).not.toBeNull()
+  })
+
+  it('removes rows when items are removed', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }])
+
+    expect(wrapper.querySelector('[data-each-row="a"]')).not.toBeNull()
+    expect(wrapper.querySelector('[data-each-row="b"]')).toBeNull()
+  })
+
+  it('substitutes __KEY__ when cloning template rows', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const rowB = wrapper.querySelector('[data-each-row="b"]')!
+    const span = rowB.querySelector('[data-state-text]')!
+    expect(span.getAttribute('data-state-text')).toBe('__row__:b:name')
+  })
+
+  it('updates bindings when items change', () => {
+    const list = signal([{ id: 'a', name: 'Alice' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const rowA = document.createElement('div')
+    rowA.setAttribute('data-each-row', 'a')
+    const textA = document.createElement('span')
+    textA.setAttribute('data-state-text', '__row__:a:name')
+    textA.textContent = 'Alice'
+    rowA.appendChild(textA)
+    wrapper.appendChild(rowA)
+
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = `<div data-each-row="__KEY__"><span data-state-text="__row__:__KEY__:name"></span></div>`
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alicia' }])
+
+    expect(textA.textContent).toBe('Alicia')
+  })
+
+  it('reorders rows to match list order', () => {
+    const list = setupList([{ id: 'b', name: 'Bob' }, { id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['b', 'a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const rows = Array.from(wrapper.querySelectorAll('[data-each-row]'))
+    expect(rows[0]!.getAttribute('data-each-row')).toBe('a')
+    expect(rows[1]!.getAttribute('data-each-row')).toBe('b')
+  })
+
+  it('wires new rows via template clone and applies bindings', () => {
+    const list = signal([{ id: 'a', name: 'Alice' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const rowA = document.createElement('div')
+    rowA.setAttribute('data-each-row', 'a')
+    const spanA = document.createElement('span')
+    spanA.setAttribute('data-state-text', '__row__:a:name')
+    spanA.textContent = 'Alice'
+    rowA.appendChild(spanA)
+    wrapper.appendChild(rowA)
+
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = `<div data-each-row="__KEY__"><span data-state-text="__row__:__KEY__:name"></span></div>`
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const rowB = wrapper.querySelector('[data-each-row="b"]')!
+    const spanB = rowB.querySelector('[data-state-text]') as HTMLElement
+    expect(spanB.textContent).toBe('Bob')
+  })
+
+  it('does not create a new row when no template is present', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const rowA = document.createElement('div')
+    rowA.setAttribute('data-each-row', 'a')
+    wrapper.appendChild(rowA)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    expect(wrapper.querySelector('[data-each-row="b"]')).toBeNull()
+  })
+})
+
+// ─── nested each ─────────────────────────────────────────────────────
+
+describe('wireEach — nested each', () => {
+  function setupNested() {
+    const folders = signal([{ id: 'f1', name: 'Folder 1' }])
+    Object.assign(folders, { __id: 'test.folders' })
+    register({ folders })
+
+    const files = signal([{ id: 'x', name: 'File X' }])
+    Object.assign(files, { __id: 'test.files' })
+    register({ files })
+
+    const outerWrapper = document.createElement('div')
+    outerWrapper.setAttribute('data-state-each', 'test.folders')
+    outerWrapper.setAttribute('data-state-key', 'id')
+
+    const folderRow = document.createElement('div')
+    folderRow.setAttribute('data-each-row', 'f1')
+
+    const innerWrapper = document.createElement('div')
+    innerWrapper.setAttribute('data-state-each', 'test.files')
+    innerWrapper.setAttribute('data-state-key', 'id')
+
+    const fileRow = document.createElement('div')
+    fileRow.setAttribute('data-each-row', 'x')
+    innerWrapper.appendChild(fileRow)
+
+    const innerTemplate = document.createElement('template')
+    innerTemplate.setAttribute('data-each-template', '')
+    innerTemplate.innerHTML = `<div data-each-row="__KEY__"></div>`
+    innerWrapper.appendChild(innerTemplate)
+
+    folderRow.appendChild(innerWrapper)
+    outerWrapper.appendChild(folderRow)
+
+    const outerTemplate = document.createElement('template')
+    outerTemplate.setAttribute('data-each-template', '')
+    outerTemplate.innerHTML = `<div data-each-row="__KEY__"><div data-state-each="test.files" data-state-key="id"><template data-each-template><div data-each-row="__KEY__"></div></template></div></div>`
+    outerWrapper.appendChild(outerTemplate)
+
+    document.body.appendChild(outerWrapper)
+
+    return { folders, files, outerWrapper, innerWrapper }
+  }
+
+  it('wires both outer and inner each wrappers', () => {
+    const { outerWrapper, innerWrapper } = setupNested()
+    wireEach(outerWrapper)
+
+    expect(getEachState(outerWrapper)?.listId).toBe('test.folders')
+    expect(getEachState(innerWrapper)?.listId).toBe('test.files')
+  })
+
+  it('adds inner row when inner list gains an item', () => {
+    const { files, outerWrapper, innerWrapper } = setupNested()
+    wireEach(outerWrapper)
+
+    files.set([{ id: 'x', name: 'File X' }, { id: 'y', name: 'File Y' }])
+
+    expect(innerWrapper.querySelector('[data-each-row="y"]')).not.toBeNull()
+  })
+
+  it('adds inner wrapper when outer row is added from template', () => {
+    const { folders, outerWrapper } = setupNested()
+    wireEach(outerWrapper)
+
+    folders.set([{ id: 'f1', name: 'Folder 1' }, { id: 'f2', name: 'Folder 2' }])
+
+    const newFolderRow = outerWrapper.querySelector('[data-each-row="f2"]')!
+    expect(newFolderRow).not.toBeNull()
+    const newInnerWrapper = newFolderRow.querySelector('[data-state-each="test.files"]')!
+    expect(getEachState(newInnerWrapper)?.listId).toBe('test.files')
+  })
+
+  it('cleans up nested each subscriptions when an outer row is removed', () => {
+    const { folders, outerWrapper, innerWrapper } = setupNested()
+    wireEach(outerWrapper)
+
+    const innerState = getEachState(innerWrapper)!
+    const cleanupSpy = vi.fn()
+    const original = innerState.cleanup!
+    innerState.cleanup = () => { cleanupSpy(); original() }
+
+    folders.set([])
+
+    expect(cleanupSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('handles nested wrapper without EachState gracefully', () => {
+    const folders = signal([{ id: 'f1', name: 'Folder 1' }])
+    Object.assign(folders, { __id: 'test.folders' })
+    register({ folders })
+
+    const outerWrapper = document.createElement('div')
+    outerWrapper.setAttribute('data-state-each', 'test.folders')
+    outerWrapper.setAttribute('data-state-key', 'id')
+
+    const folderRow = document.createElement('div')
+    folderRow.setAttribute('data-each-row', 'f1')
+
+    // Nested wrapper that has no EachState (e.g. inner list signal missing)
+    const fakeInnerWrapper = document.createElement('div')
+    fakeInnerWrapper.setAttribute('data-state-each', 'missing.list')
+    fakeInnerWrapper.setAttribute('data-state-key', 'id')
+    folderRow.appendChild(fakeInnerWrapper)
+
+    outerWrapper.appendChild(folderRow)
+    const outerTemplate = document.createElement('template')
+    outerTemplate.setAttribute('data-each-template', '')
+    outerTemplate.innerHTML = `<div data-each-row="__KEY__"></div>`
+    outerWrapper.appendChild(outerTemplate)
+
+    document.body.appendChild(outerWrapper)
+    wireEach(outerWrapper)
+
+    expect(() => folders.set([])).not.toThrow()
+  })
+
+  it('populates itemsByKey from the initial list for O(1) row resolution', () => {
+    setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey).toBeDefined()
+    expect(state.itemsByKey!.size).toBe(2)
+    expect(state.itemsByKey!.get('a')).toEqual({ id: 'a', name: 'Alice' })
+    expect(state.itemsByKey!.get('b')).toEqual({ id: 'b', name: 'Bob' })
+  })
+
+  it('rebuilds itemsByKey on diff after list change', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey!.size).toBe(2)
+    expect(state.itemsByKey!.get('b')).toEqual({ id: 'b', name: 'Bob' })
+  })
+
+  it('removes deleted keys from itemsByKey on diff', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey!.size).toBe(1)
+    expect(state.itemsByKey!.has('b')).toBe(false)
+  })
+
+  it('populates itemsByKey during initial subscribe via updateRows', () => {
+    setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey).toBeDefined()
+    expect(state.itemsByKey!.size).toBe(2)
+    expect(state.itemsByKey!.get('a')).toEqual({ id: 'a', name: 'Alice' })
+    expect(state.itemsByKey!.get('b')).toEqual({ id: 'b', name: 'Bob' })
+  })
+
+  it('adds to itemsByKey incrementally on list add', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey!.size).toBe(2)
+    expect(state.itemsByKey!.get('b')).toEqual({ id: 'b', name: 'Bob' })
+  })
+
+  it('deletes from itemsByKey on list remove', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey!.size).toBe(1)
+    expect(state.itemsByKey!.has('b')).toBe(false)
+  })
+
+  it('updates itemsByKey when an item changes', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alicia' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.itemsByKey!.get('a')).toEqual({ id: 'a', name: 'Alicia' })
+  })
+})

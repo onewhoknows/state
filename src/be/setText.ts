@@ -6,11 +6,11 @@
 // Accepts Signal<T> | Computed<T> for any T — the runtime stringifies. This
 // is the simplest binding for displaying a value.
 
-import type { Signal, Computed } from '../fe/types.ts'
+import type { Signal, Computed, EachField } from '../fe/types.ts'
 import { getId } from './ids.ts'
 
 export function setText<T>(
-  source: Signal<T> | Computed<T>,
+  source: Signal<T> | Computed<T> | EachField<T>,
 ): { 'data-state-text': string } {
   return { 'data-state-text': getId(source, 'setText') }
 }

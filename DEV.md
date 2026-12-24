@@ -7,3 +7,13 @@
 ```bash
 cat -n file.txt
 ```
+
+### Fix: This JSX tag requires the module path 'react/jsx-runtime' to exist
+```ts
+/** @jsxImportSource hono/jsx */
+```
+
+## Fix: `ReferenceError: document is not defined`
+```ts
+// @vitest-environment jsdom
+```

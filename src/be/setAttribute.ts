@@ -1,31 +1,24 @@
-// src/be/setAttribute.ts
-//
-// Boolean-conditional attribute binding. Two value forms:
-//   - static string: setAttribute(cond, 'class', 'positive')
-//   - dynamic signal/computed: setAttribute(cond, 'title', computed(() => 'hi ' + name.get()))
-//
-// Static payload:  { condition: 'id', name: 'class', value: 'positive' }
-// Dynamic payload: { condition: 'id', name: 'title', valueSignal: 'signalId' }
+// state/src/be/setAttribute.ts
 
-import type { Signal, Computed } from '../fe/types.ts'
+import type { Signal, Computed, EachField } from '../fe/types.ts'
 import { getId } from './ids.ts'
 
 export function setAttribute(
-  condition: Signal<boolean> | Computed<boolean>,
+  condition: Signal<boolean> | Computed<boolean> | EachField<boolean>,
   name: string,
   value: string,
 ): { 'data-state-attribute': string }
 
 export function setAttribute(
-  condition: Signal<boolean> | Computed<boolean>,
+  condition: Signal<boolean> | Computed<boolean> | EachField<boolean>,
   name: string,
-  value: Signal<string> | Computed<string>,
+  value: Signal<string> | Computed<string> | EachField<string>,
 ): { 'data-state-attribute': string }
 
 export function setAttribute(
-  condition: Signal<boolean> | Computed<boolean>,
+  condition: Signal<boolean> | Computed<boolean> | EachField<boolean>,
   name: string,
-  value: string | Signal<string> | Computed<string>,
+  value: string | Signal<string> | Computed<string> | EachField<string>,
 ): { 'data-state-attribute': string } {
   const condId = getId(condition, 'setAttribute')
   if (typeof value === 'string') {

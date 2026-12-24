@@ -27,6 +27,9 @@ function onEvent(eventName, action, config) {
       payload.options = opts;
     }
   }
+  if (config?.row !== void 0) {
+    payload.row = true;
+  }
   return {
     [`data-state-on-${eventName}`]: JSON.stringify(payload)
   };
@@ -89,11 +92,177 @@ function setHtml(source) {
 function model(signal) {
   return { "data-state-model": getId(signal, "model") };
 }
+
+// src/be/makeRow.ts
+function makeRow(keyValue, item) {
+  const row = (key) => {
+    if (key === void 0) return item;
+    const field = {
+      __kind: "eachField",
+      __id: `__row__:${keyValue}:${String(key)}`,
+      __rowKey: keyValue,
+      __field: String(key),
+      get: () => item[key],
+      subscribe: () => () => {
+      }
+    };
+    return field;
+  };
+  Object.assign(row, {
+    __kind: "row",
+    __rowKey: keyValue
+  });
+  return row;
+}
+function makeTemplateRow() {
+  const row = (key) => {
+    if (key === void 0) return void 0;
+    const field = {
+      __kind: "eachField",
+      __id: `__row__:__KEY__:${String(key)}`,
+      __rowKey: "__KEY__",
+      __field: String(key),
+      get: () => void 0,
+      subscribe: () => () => {
+      }
+    };
+    return field;
+  };
+  Object.assign(row, {
+    __kind: "row",
+    __rowKey: "__KEY__"
+  });
+  return row;
+}
+
+// src/be/each/validateKeys.ts
+function validateKeys(items, keyField) {
+  const seenKeys = /* @__PURE__ */ new Set();
+  for (const item of items) {
+    const keyVal = item[keyField];
+    if (keyVal === void 0 || keyVal === null || keyVal === "") {
+      throw new Error(
+        `each: item is missing a value for key field "${keyField}". Every item must have a non-empty, non-null key value.`
+      );
+    }
+    const keyStr = String(keyVal);
+    if (seenKeys.has(keyStr)) {
+      throw new Error(
+        `each: duplicate key "${keyStr}" for field "${keyField}". Every item must have a unique key value.`
+      );
+    }
+    seenKeys.add(keyStr);
+  }
+}
+
+// src/be/walkVnode.ts
+import { Fragment } from "hono/jsx";
+function isFragment(vnode) {
+  if (vnode === null || vnode === void 0 || typeof vnode !== "object") return false;
+  return vnode.tag === Fragment;
+}
+function isElement(vnode) {
+  if (vnode === null || vnode === void 0 || typeof vnode !== "object") return false;
+  return typeof vnode.tag === "string";
+}
+function walkTopLevelElements(vnode, fn) {
+  if (Array.isArray(vnode)) {
+    for (const child of vnode) walkTopLevelElements(child, fn);
+    return;
+  }
+  if (isFragment(vnode)) {
+    const children = vnode.children;
+    if (Array.isArray(children)) {
+      for (const child of children) walkTopLevelElements(child, fn);
+    }
+    return;
+  }
+  if (isElement(vnode)) {
+    fn(vnode);
+    return;
+  }
+}
+
+// src/be/each/renderRow.ts
+function renderRow(render, rowAccessor, rowKeyValue) {
+  const vnode = render(rowAccessor);
+  let hasElement = false;
+  walkTopLevelElements(vnode, (el) => {
+    hasElement = true;
+    el.props["data-each-row"] = rowKeyValue;
+  });
+  if (!hasElement) {
+    throw new Error(
+      `each: render must return an element or fragment (got ${typeof vnode}). Bare text, component references, and null are not supported.`
+    );
+  }
+  return vnode;
+}
+
+// src/be/each/buildWrapper.tsx
+import { jsx } from "hono/jsx/jsx-runtime";
+function buildWrapper(wrapper, listId, keyField, rows, template) {
+  let w;
+  if (wrapper === void 0) {
+    w = /* @__PURE__ */ jsx("div", {});
+  } else {
+    if (!isElement(wrapper)) {
+      throw new Error(
+        `each: wrapper must be an element (not a fragment or text). Got ${typeof wrapper}.`
+      );
+    }
+    w = wrapper;
+  }
+  const existingChildren = Array.isArray(w.children) ? w.children : [];
+  const allChildren = [...existingChildren, ...rows, template];
+  w.props["data-state-each"] = listId;
+  w.props["data-state-key"] = keyField;
+  w.props["children"] = allChildren;
+  w.children = allChildren;
+  return w;
+}
+
+// src/be/each/each.tsx
+import { jsx as jsx2 } from "hono/jsx/jsx-runtime";
+function each(config) {
+  const { list, key, render, wrapper } = config;
+  const listId = getId(list, "each");
+  const keyField = String(key);
+  const items = list.get();
+  validateKeys(items, keyField);
+  const rows = items.map((item) => {
+    const keyValue = item[keyField];
+    return renderRow(render, makeRow(keyValue, item), String(keyValue));
+  });
+  const templateContent = renderRow(render, makeTemplateRow(), "__KEY__");
+  const template = /* @__PURE__ */ jsx2("template", { "data-each-template": "", children: templateContent });
+  return buildWrapper(wrapper, listId, keyField, rows, template);
+}
+
+// src/be/parseRowFieldId.ts
+var ROW_FIELD_PREFIX = "__row__:";
+function parseRowFieldId(id) {
+  if (!id.startsWith(ROW_FIELD_PREFIX)) return null;
+  const rest = id.slice(ROW_FIELD_PREFIX.length);
+  const lastColon = rest.lastIndexOf(":");
+  if (lastColon === -1) return null;
+  const keyValue = rest.slice(0, lastColon);
+  const field = rest.slice(lastColon + 1);
+  if (!keyValue || !field) return null;
+  return { keyValue, field };
+}
+function isRowFieldId(id) {
+  return id.startsWith(ROW_FIELD_PREFIX);
+}
 export {
+  ROW_FIELD_PREFIX,
+  each,
+  isRowFieldId,
   model,
   onChange,
   onEvent,
   onMount,
+  parseRowFieldId,
   setAttribute,
   setHtml,
   setSignal,

@@ -10,7 +10,7 @@ export default defineConfig({
       reporter: ['text', 'json-summary'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
-        'src/**/*.test.ts',
+        'src/**/*.test.{ts,tsx}',
         'src/fe/index.ts',
         'src/be/index.ts',
         'src/be/types.ts',

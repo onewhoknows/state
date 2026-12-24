@@ -1,3 +1,5 @@
+/** @jsxImportSource hono/jsx */
+
 // src/ssr/StateScript.test.tsx
 
 import { describe, it, expect, beforeEach } from 'vitest'

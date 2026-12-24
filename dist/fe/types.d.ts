@@ -119,4 +119,35 @@ export type MountContext = DomContext & {
 export type UpdateContext<T> = DomContext & {
     value: T;
 };
+/**
+ * A reactive field accessor returned by `row('field')` inside `each()`.
+ * Signal-like — accepted wherever `Signal<T>` or `Computed<T>` is accepted.
+ *
+ * `__id` carries the row key + field name: `__row__:<keyValue>:<field>`.
+ * The runtime's `wireEach` parses this to subscribe the field's value to the
+ * enclosing `each` wrapper's list — updates to the list refresh the field's
+ * bindings.
+ *
+ * Key values should not contain `:` — the runtime parses by the last `:`
+ * (field name is always a valid JS identifier, so `:`-free).
+ */
+export type EachField<V> = {
+    readonly __kind: 'eachField';
+    readonly __id: string;
+    readonly __rowKey: string | number;
+    readonly __field: string;
+    get(): V;
+    subscribe(fn: (v: V) => void): () => void;
+};
+/**
+ * The `row` accessor passed to `each()`'s `render` callback.
+ * - `row()` → returns the current item snapshot (for static JSX content)
+ * - `row('field')` → returns an `EachField` for reactive binding of that field
+ */
+export type RowAccessor<T> = {
+    (): T;
+    <K extends keyof T>(key: K): EachField<T[K]>;
+    readonly __kind: 'row';
+    readonly __rowKey: string | number;
+};
 //# sourceMappingURL=types.d.ts.map

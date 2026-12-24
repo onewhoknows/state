@@ -8,6 +8,7 @@ import { register, clearRegistry } from '../registry.ts'
 import { signal } from '../../fe/signal.ts'
 import { computed } from '../../fe/computed.ts'
 import { eventListener } from '../../fe/eventListener.ts'
+import { getEachState, setEachState } from '../eachState.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -114,6 +115,90 @@ describe('wireSetAttribute — dynamic value', () => {
     el.setAttribute('data-state-attribute', JSON.stringify({ condition: 'home.isPos', name: 'title', valueSignal: 'home.fn' }))
     expect(() => wireSetAttribute(el)).not.toThrow()
   })
+
+  it('registers with the each wrapper for row-field conditions (static value)', () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+    const row = document.createElement('div')
+    row.setAttribute('data-each-row', 'a')
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', JSON.stringify({
+      condition: '__row__:a:isPositive',
+      name: 'class',
+      value: 'positive',
+    }))
+    row.appendChild(el)
+    wrapper.appendChild(row)
+    document.body.appendChild(wrapper)
+
+    setEachState(wrapper, {
+      listId: 'test.list', keyField: 'id', template: null,
+      rows: new Map([['a', [row]]]),
+      bindings: new Map(), lastItems: new Map(),
+    })
+
+    wireSetAttribute(el)
+
+    const state = getEachState(wrapper)!
+    expect(state.bindings.get('a')).toHaveLength(1)
+    expect(state.bindings.get('a')![0]!.field).toBe('isPositive')
+  })
+
+  it('skips row-field condition when there is no enclosing wrapper', () => {
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', JSON.stringify({
+      condition: '__row__:a:isPositive',
+      name: 'class',
+      value: 'positive',
+    }))
+    document.body.appendChild(el)
+
+    wireSetAttribute(el)  // no wrapper — no-op
+  })
+
+  it('skips row-field condition when no each state exists', () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    const row = document.createElement('div')
+    row.setAttribute('data-each-row', 'a')
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', JSON.stringify({
+      condition: '__row__:a:isPositive',
+      name: 'class',
+      value: 'positive',
+    }))
+    row.appendChild(el)
+    wrapper.appendChild(row)
+    document.body.appendChild(wrapper)
+
+    wireSetAttribute(el)  // no setEachState
+  })
+
+  it('skips when condition signal is not found in dynamic value path', () => {
+    const title = Object.assign(signal('initial'), { __id: 'home.title' } as const)
+    register({ title })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', JSON.stringify({
+      condition: 'nonexistent',
+      name: 'title',
+      valueSignal: 'home.title',
+    }))
+    expect(() => wireSetAttribute(el)).not.toThrow()
+  })
+
+  it('skips when condition is an action in dynamic value path', () => {
+    const title = Object.assign(signal('initial'), { __id: 'home.title' } as const)
+    const act = Object.assign(eventListener(() => { }), { __id: 'home.act' } as const)
+    register({ title, act })
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', JSON.stringify({
+      condition: 'home.act',
+      name: 'title',
+      valueSignal: 'home.title',
+    }))
+    expect(() => wireSetAttribute(el)).not.toThrow()
+  })
 })
 
 describe('wireSetAttribute — invalid payloads', () => {
@@ -161,5 +246,43 @@ describe('wireSetAttribute — invalid payloads', () => {
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({ condition: 'home.f', name: 'class', value: 123 }))
     expect(() => wireSetAttribute(el)).not.toThrow()
+  })
+
+  it('applies the row-field condition binding for both true and false', () => {
+    const list = signal([{ id: 'a', isPositive: true }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+    const row = document.createElement('div')
+    row.setAttribute('data-each-row', 'a')
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', JSON.stringify({
+      condition: '__row__:a:isPositive',
+      name: 'class',
+      value: 'positive',
+    }))
+    row.appendChild(el)
+    wrapper.appendChild(row)
+    document.body.appendChild(wrapper)
+
+    setEachState(wrapper, {
+      listId: 'test.list', keyField: 'id', template: null,
+      rows: new Map([['a', [row]]]),
+      bindings: new Map(), lastItems: new Map(),
+    })
+
+    wireSetAttribute(el)
+
+    const state = getEachState(wrapper)!
+    const binding = state.bindings.get('a')![0]!
+
+    binding.apply(true)
+    expect(el.getAttribute('class')).toBe('positive')
+
+    binding.apply(false)
+    expect(el.getAttribute('class')).toBeNull()
   })
 })

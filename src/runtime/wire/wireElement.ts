@@ -18,16 +18,18 @@ import { wireSet } from './wireSet.ts'
 import { wireText } from './wireText.ts'
 import { wireSetAttribute } from './wireSetAttribute.ts'
 import { wireModel } from './wireModel.ts'
-import { wireOnEvent } from './wireOnEvent.ts'
+import { wireOnEvent } from './wireOnEvent/index.ts'
 import { wireHtml } from './wireHtml.ts'
 import { wireOnMount } from './wireOnMount.ts'
 import { wireOnChange } from './wireOnChange.ts'
+import { wireEach } from './wireEach/index.ts'
 
 const WIRED_MARKER = 'data-state-wired'
 
 export function wireElement(el: Element): void {
   if (el.hasAttribute(WIRED_MARKER)) return
 
+  wireEach(el)
   wireSet(el)
   wireText(el)
   wireSetAttribute(el)

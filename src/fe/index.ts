@@ -8,4 +8,8 @@ export { changeListener } from './changeListener.ts'
 export { batch } from './batch.ts'
 export { createSignals, type CreateSignalsOptions } from './createSignals.ts'
 export { register, transferSignals, rewireChangeListeners, runOnPageLoad, runOnDemand } from '../runtime/index.ts'
-export type { Signal, Computed, Action, Source, EventWith, SignalOptions, DomContext, ChangeContext, MountContext, UpdateContext } from './types.ts'
+export type {
+  Signal, Computed, Action, Source, EventWith, SignalOptions,
+  DomContext, ChangeContext, MountContext, UpdateContext,
+  EachField, RowAccessor,
+} from './types.ts'

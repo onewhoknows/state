@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { setText } from './setText.ts'
 import { signal } from '../fe/signal.ts'
-import type { Signal, Computed } from '../fe/types.ts'
+import type { Signal, Computed, EachField } from '../fe/types.ts'
 
 function mockSignal<T>(id: string): Signal<T> {
   return { __kind: 'signal', __id: id } as unknown as Signal<T>
@@ -33,5 +33,17 @@ describe('setText', () => {
     expect(setText(mockSignal<boolean>('a'))).toEqual({ 'data-state-text': 'a' })
     expect(setText(mockSignal<{ x: number }>('b'))).toEqual({ 'data-state-text': 'b' })
     expect(setText(mockSignal<number | null>('c'))).toEqual({ 'data-state-text': 'c' })
+  })
+
+  it('accepts EachField sources', () => {
+    const field: EachField<string> = {
+      __kind: 'eachField',
+      __id: '__row__:abc:name',
+      __rowKey: 'abc',
+      __field: 'name',
+      get: () => 'Alice',
+      subscribe: () => () => { },
+    }
+    expect(setText(field)).toEqual({ 'data-state-text': '__row__:abc:name' })
   })
 })

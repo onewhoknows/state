@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { setHtml } from './setHtml.ts'
 import { signal } from '../fe/signal.ts'
-import type { Signal, Computed } from '../fe/types.ts'
+import type { Signal, Computed, EachField } from '../fe/types.ts'
 
 function mockSignal<T>(id: string): Signal<T> {
   return { __kind: 'signal', __id: id } as unknown as Signal<T>
@@ -32,5 +32,17 @@ describe('setHtml', () => {
   it('throws when given a raw signal (no __id)', () => {
     const raw = signal('')
     expect(() => setHtml(raw)).toThrow(/setHtml.*@onewhoknows\/state\/compiled/)
+  })
+
+  it('accepts EachField sources', () => {
+    const field: EachField<string> = {
+      __kind: 'eachField',
+      __id: '__row__:abc:html',
+      __rowKey: 'abc',
+      __field: 'html',
+      get: () => '<b>hi</b>',
+      subscribe: () => () => { },
+    }
+    expect(setHtml(field)).toEqual({ 'data-state-html': '__row__:abc:html' })
   })
 })

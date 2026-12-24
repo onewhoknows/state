@@ -4,6 +4,8 @@
 // computed and sets `el.textContent = String(value)` on every change.
 
 import { lookup } from '../registry.ts'
+import { getEachState, registerEachBinding } from '../eachState.ts'
+import { parseRowFieldId } from '../../be/parseRowFieldId.ts'
 
 const TEXT_ATTR = 'data-state-text'
 
@@ -11,10 +13,23 @@ export function wireText(el: Element): void {
   const id = el.getAttribute(TEXT_ATTR)
   if (!id) return
 
+  const parsed = parseRowFieldId(id)
+  if (parsed) {
+    const wrapper = el.closest('[data-state-each]')
+    if (!wrapper) return
+    const state = getEachState(wrapper)
+    if (!state) return
+
+    registerEachBinding(state, parsed.keyValue, parsed.field, (value) => {
+      el.textContent = String(value)
+    })
+    return
+  }
+
   const source = lookup(id)
   if (!source || (source.__kind !== 'signal' && source.__kind !== 'computed')) return
 
-  source.subscribe((value: unknown) => {
+  source.subscribe((value) => {
     el.textContent = String(value)
   })
 }
