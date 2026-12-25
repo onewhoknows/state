@@ -1,3 +1,5 @@
+// src/fe/helpers/push.test.ts
+
 import { describe, it, expect, vi } from 'vitest'
 import { push } from './push.ts'
 import { signal } from '../signal.ts'
@@ -6,12 +8,6 @@ describe('push', () => {
   it('appends an item to the list', () => {
     const list = signal([1, 2, 3])
     push(list, 4)
-    expect(list.get()).toEqual([1, 2, 3, 4])
-  })
-
-  it('appends a computed item when given a function', () => {
-    const list = signal([1, 2, 3])
-    push(list, () => 4)
     expect(list.get()).toEqual([1, 2, 3, 4])
   })
 
@@ -31,11 +27,18 @@ describe('push', () => {
     expect(list.get()).toEqual([1])
   })
 
-  it('evaluates the compute function at push time', () => {
-    const list = signal<string[]>([])
-    let n = 0
-    push(list, () => `item-${++n}`)
-    push(list, () => `item-${++n}`)
-    expect(list.get()).toEqual(['item-1', 'item-2'])
+  it('preserves function-valued items (no compute-form footgun)', () => {
+    const fn = () => 42
+    const list = signal<(() => number)[]>([])
+    push(list, fn)
+    expect(list.get()[0]).toBe(fn)
+  })
+
+  it('does not mutate the original array', () => {
+    const original = [1, 2]
+    const list = signal(original)
+    push(list, 3)
+    expect(original).toEqual([1, 2])
+    expect(list.get()).toEqual([1, 2, 3])
   })
 })

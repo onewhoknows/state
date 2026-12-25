@@ -316,8 +316,7 @@ function move(list, predicate, target) {
 }
 
 // src/fe/helpers/push.ts
-function push(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+function push(list, item) {
   list.update(({ value }) => [...value, item]);
 }
 
@@ -1104,8 +1103,7 @@ function transferSignals(oldProxy, newProxy) {
 }
 
 // src/fe/helpers/unshift.ts
-function unshift(list, itemOrCompute) {
-  const item = typeof itemOrCompute === "function" ? itemOrCompute() : itemOrCompute;
+function unshift(list, item) {
   list.update(({ value }) => [item, ...value]);
 }
 
