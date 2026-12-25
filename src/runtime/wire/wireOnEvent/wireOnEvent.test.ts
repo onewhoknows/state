@@ -19,17 +19,17 @@ function setupRow(button: HTMLButtonElement, keyValue: string): Element {
   wrapper.setAttribute('data-state-each', 'test.list')
   wrapper.setAttribute('data-state-key', 'id')
 
-  const row = document.createElement('div')
-  row.setAttribute('data-each-row', keyValue)
-  row.appendChild(button)
-  wrapper.appendChild(row)
+  const feEachItem = document.createElement('div')
+  feEachItem.setAttribute('data-each-item', keyValue)
+  feEachItem.appendChild(button)
+  wrapper.appendChild(feEachItem)
   document.body.appendChild(wrapper)
 
   setEachState(wrapper, {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    rows: new Map([[keyValue, [row]]]),
+    feEachItems: new Map([[keyValue, [feEachItem]]]),
     bindings: new Map(),
     lastItems: new Map(),
   })
@@ -44,7 +44,7 @@ describe('wireOnEvent — basic dispatch', () => {
     register({ click: act })
 
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', args: {} }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: {} }))
     wireOnEvent(el)
 
     el.dispatchEvent(new Event('click'))
@@ -57,8 +57,8 @@ describe('wireOnEvent — basic dispatch', () => {
     expect(ctx.win).toBe(window)
     expect(ctx.html).toBe(document.documentElement)
     expect(ctx.body).toBe(document.body)
-    expect(ctx.args).toEqual({})
-    expect(ctx.row).toBeUndefined()
+    expect(ctx.beArgs).toEqual({})
+    expect(ctx.feEachItem).toBeUndefined()
   })
 
   it('handles any event name', () => {
@@ -67,7 +67,7 @@ describe('wireOnEvent — basic dispatch', () => {
     register({ key: act })
 
     const el = document.createElement('input')
-    el.setAttribute('data-state-on-keydown', JSON.stringify({ id: 'home.key', args: {} }))
+    el.setAttribute('data-state-on-keydown', JSON.stringify({ id: 'home.key', beArgs: {} }))
     wireOnEvent(el)
 
     el.dispatchEvent(new Event('keydown'))
@@ -82,8 +82,8 @@ describe('wireOnEvent — basic dispatch', () => {
     register({ click: clickAct, focus: focusAct })
 
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', args: {} }))
-    el.setAttribute('data-state-on-focus', JSON.stringify({ id: 'home.focus', args: {} }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: {} }))
+    el.setAttribute('data-state-on-focus', JSON.stringify({ id: 'home.focus', beArgs: {} }))
     wireOnEvent(el)
 
     el.dispatchEvent(new Event('click'))
@@ -93,7 +93,7 @@ describe('wireOnEvent — basic dispatch', () => {
     expect(focusHandler).toHaveBeenCalledTimes(1)
   })
 
-  it('passes extra args in ctx.args', () => {
+  it('passes extra beArgs in ctx.beArgs', () => {
     const handler = vi.fn()
     const act = Object.assign(eventListener(handler), { __id: 'home.log' } as const)
     register({ log: act })
@@ -101,7 +101,7 @@ describe('wireOnEvent — basic dispatch', () => {
     const el = document.createElement('button')
     el.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'home.log', args: { greeting: 'hello', count: 42 } }),
+      JSON.stringify({ id: 'home.log', beArgs: { greeting: 'hello', count: 42 } }),
     )
     wireOnEvent(el)
 
@@ -109,10 +109,10 @@ describe('wireOnEvent — basic dispatch', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.args).toEqual({ greeting: 'hello', count: 42 })
+    expect(ctx.beArgs).toEqual({ greeting: 'hello', count: 42 })
   })
 
-  it('defaults args to {} when missing', () => {
+  it('defaults beArgs to {} when missing', () => {
     const handler = vi.fn()
     const act = Object.assign(eventListener(handler), { __id: 'home.click' } as const)
     register({ click: act })
@@ -125,7 +125,7 @@ describe('wireOnEvent — basic dispatch', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.args).toEqual({})
+    expect(ctx.beArgs).toEqual({})
   })
 })
 
@@ -138,7 +138,7 @@ describe('wireOnEvent — listener options', () => {
     const el = document.createElement('button')
     el.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'home.click', args: {}, options: { passive: true } }),
+      JSON.stringify({ id: 'home.click', beArgs: {}, options: { passive: true } }),
     )
     wireOnEvent(el)
 
@@ -154,7 +154,7 @@ describe('wireOnEvent — listener options', () => {
     const el = document.createElement('button')
     el.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'home.click', args: {}, options: {} }),
+      JSON.stringify({ id: 'home.click', beArgs: {}, options: {} }),
     )
     wireOnEvent(el)
 
@@ -170,7 +170,7 @@ describe('wireOnEvent — attribute scanning', () => {
     register({ mount: act })
 
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.mount', args: {} }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.mount', beArgs: {} }))
     wireOnEvent(el)
 
     expect(addSpy).not.toHaveBeenCalled()
@@ -182,7 +182,7 @@ describe('wireOnEvent — attribute scanning', () => {
     register({ f: act })
 
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-', JSON.stringify({ id: 'home.f', args: {} }))
+    el.setAttribute('data-state-on-', JSON.stringify({ id: 'home.f', beArgs: {} }))
     expect(() => wireOnEvent(el)).not.toThrow()
   })
 
@@ -206,7 +206,7 @@ describe('wireOnEvent — attribute scanning', () => {
 
   it('skips when id is not a string', () => {
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 123, args: {} }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 123, beArgs: {} }))
     expect(() => wireOnEvent(el)).not.toThrow()
   })
 
@@ -225,7 +225,7 @@ describe('wireOnEvent — attribute scanning', () => {
 describe('wireOnEvent — runtime guards', () => {
   it('skips when action is not found (still safe to click)', () => {
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'nonexistent', args: {} }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'nonexistent', beArgs: {} }))
     wireOnEvent(el)
 
     expect(() => el.dispatchEvent(new Event('click'))).not.toThrow()
@@ -236,7 +236,7 @@ describe('wireOnEvent — runtime guards', () => {
     register({ num: s })
 
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.num', args: {} }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.num', beArgs: {} }))
     wireOnEvent(el)
 
     expect(() => el.dispatchEvent(new Event('click'))).not.toThrow()
@@ -250,7 +250,7 @@ describe('wireOnEvent — runtime guards', () => {
     register({ click: action1 })
 
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', args: {} }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: {} }))
     wireOnEvent(el)
 
     register({ click: action2 })
@@ -261,8 +261,8 @@ describe('wireOnEvent — runtime guards', () => {
   })
 })
 
-describe('wireOnEvent — row support', () => {
-  it('passes the current item via ctx.row', () => {
+describe('wireOnEvent — feEachItem support', () => {
+  it('passes the current item via ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -274,7 +274,7 @@ describe('wireOnEvent — row support', () => {
     const button = document.createElement('button')
     button.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'test.delete', args: {}, row: true }),
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
     setupRow(button, 'a')
 
@@ -283,10 +283,10 @@ describe('wireOnEvent — row support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
   })
 
-  it('passes args in ctx.args alongside ctx.row', () => {
+  it('passes beArgs in ctx.beArgs alongside ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -298,7 +298,7 @@ describe('wireOnEvent — row support', () => {
     const button = document.createElement('button')
     button.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'test.delete', args: { extra: 'x' }, row: true }),
+      JSON.stringify({ id: 'test.delete', beArgs: { extra: 'x' }, feEachItem: true }),
     )
     setupRow(button, 'a')
 
@@ -307,8 +307,8 @@ describe('wireOnEvent — row support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
-    expect(ctx.args).toEqual({ extra: 'x' })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    expect(ctx.beArgs).toEqual({ extra: 'x' })
   })
 
   it('resolves the item fresh at click time', () => {
@@ -323,7 +323,7 @@ describe('wireOnEvent — row support', () => {
     const button = document.createElement('button')
     button.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'test.delete', args: {}, row: true }),
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
     setupRow(button, 'a')
 
@@ -333,7 +333,7 @@ describe('wireOnEvent — row support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alicia' })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alicia' })
   })
 
   it('skips firing when item resolution fails (item removed)', () => {
@@ -348,7 +348,7 @@ describe('wireOnEvent — row support', () => {
     const button = document.createElement('button')
     button.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'test.delete', args: {}, row: true }),
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
     setupRow(button, 'a')
 
@@ -359,7 +359,7 @@ describe('wireOnEvent — row support', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('skips firing when there is no enclosing row', () => {
+  it('skips firing when there is no enclosing feEachItem', () => {
     const handler = vi.fn()
     const act = Object.assign(eventListener(handler), { __id: 'test.delete' } as const)
     register({ delete: act })
@@ -367,7 +367,7 @@ describe('wireOnEvent — row support', () => {
     const button = document.createElement('button')
     button.setAttribute(
       'data-state-on-click',
-      JSON.stringify({ id: 'test.delete', args: {}, row: true }),
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
     document.body.appendChild(button)
 

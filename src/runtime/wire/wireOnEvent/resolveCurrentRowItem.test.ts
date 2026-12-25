@@ -26,15 +26,15 @@ describe('resolveCurrentRowItem — early returns', () => {
     expect(resolveCurrentRowItem(e)).toBeUndefined()
   })
 
-  it('returns undefined when there is no enclosing data-each-row ancestor', () => {
+  it('returns undefined when there is no enclosing data-each-item ancestor', () => {
     const button = document.createElement('button')
     document.body.appendChild(button)
     expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
   })
 
-  it('returns undefined when data-each-row attribute is empty', () => {
+  it('returns undefined when data-each-item attribute is empty', () => {
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', '')
+    row.setAttribute('data-each-item', '')
     const button = document.createElement('button')
     row.appendChild(button)
     document.body.appendChild(row)
@@ -44,7 +44,7 @@ describe('resolveCurrentRowItem — early returns', () => {
 
   it('returns undefined when there is no enclosing data-state-each wrapper', () => {
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     document.body.appendChild(row)
@@ -61,7 +61,7 @@ describe('resolveCurrentRowItem — early returns', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)
@@ -80,7 +80,7 @@ describe('resolveCurrentRowItem — early returns', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)
@@ -105,7 +105,7 @@ describe('resolveCurrentRowItem — early returns', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)
@@ -129,7 +129,7 @@ describe('resolveCurrentRowItem — early returns', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'zzz')  // not in list
+    row.setAttribute('data-each-item', 'zzz')  // not in list
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)
@@ -156,7 +156,7 @@ describe('resolveCurrentRowItem — happy path', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)
@@ -189,14 +189,14 @@ describe('resolveCurrentRowItem — happy path', () => {
     outerWrapper.setAttribute('data-state-key', 'id')
 
     const folderRow = document.createElement('div')
-    folderRow.setAttribute('data-each-row', 'f1')
+    folderRow.setAttribute('data-each-item', 'f1')
 
     const innerWrapper = document.createElement('div')
     innerWrapper.setAttribute('data-state-each', 'test.files')
     innerWrapper.setAttribute('data-state-key', 'id')
 
     const fileRow = document.createElement('div')
-    fileRow.setAttribute('data-each-row', 'x')
+    fileRow.setAttribute('data-each-item', 'x')
     const button = document.createElement('button')
     fileRow.appendChild(button)
     innerWrapper.appendChild(fileRow)
@@ -215,7 +215,7 @@ describe('resolveCurrentRowItem — happy path', () => {
       bindings: new Map(), lastItems: new Map(),
     })
 
-    // closest('[data-each-row]') from button → fileRow (innermost)
+    // closest('[data-each-item]') from button → fileRow (innermost)
     // closest('[data-state-each]') from button → innerWrapper (innermost)
     const result = resolveCurrentRowItem(makeEvent(button, button))
     expect(result).toEqual({ id: 'x', name: 'File X' })
@@ -230,7 +230,7 @@ describe('resolveCurrentRowItem — happy path', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)
@@ -258,7 +258,7 @@ describe('resolveCurrentRowItem — happy path', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
     row.appendChild(button)
     wrapper.appendChild(row)

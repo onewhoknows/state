@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { onChange } from './onChange.ts'
 import { changeListener } from '../fe/changeListener.ts'
-import type { Action, ChangeContext, RowAccessor } from '../types.ts'
+import type { Action, ChangeContext, EachItemAccessor } from '../types.ts'
 
 // ─── mocks ───────────────────────────────────────────────────────────
 
@@ -25,19 +25,19 @@ function mockRowListener<T>(
   >
 }
 
-function mockRow<T>(key: string): RowAccessor<T> {
+function mockRow<T>(key: string): EachItemAccessor<T> {
   const row = ((field?: keyof T): unknown => {
     if (field === undefined) return undefined
     return {
       __kind: 'eachField',
-      __id: `__row__:${key}:${String(field)}`,
-      __rowKey: key,
+      __id: `__each-item__:${key}:${String(field)}`,
+      __eachItemKey: key,
       __field: String(field),
       get: () => undefined,
       subscribe: () => () => { },
     }
-  }) as unknown as RowAccessor<T>
-  Object.assign(row, { __kind: 'row', __rowKey: key })
+  }) as unknown as EachItemAccessor<T>
+  Object.assign(row, { __kind: 'row', __eachItemKey: key })
   return row
 }
 

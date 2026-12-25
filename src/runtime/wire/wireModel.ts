@@ -6,7 +6,7 @@
 
 import { lookup } from '../registry.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
-import { parseRowFieldId } from '../../be/parseRowFieldId.ts'
+import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 import type { Signal } from '../../types.ts'
 
 const MODEL_ATTR = 'data-state-model'
@@ -18,7 +18,7 @@ export function wireModel(el: Element): void {
   if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement)) return
   const input = el
 
-  const parsed = parseRowFieldId(id)
+  const parsed = parseEachFieldId(id)
   if (parsed) {
     const wrapper = el.closest('[data-state-each]')
     if (!wrapper) return

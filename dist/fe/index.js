@@ -158,8 +158,8 @@ function changeListener(fn) {
         const domCtx = makeDomContext(ctx.el);
         fn({
           ...domCtx,
-          row: ctx.row,
-          args: ctx.args,
+          feEachItem: ctx.feEachItem,
+          beArgs: ctx.beArgs,
           el: ctx.el,
           __isChangeContext: true
         });
@@ -357,9 +357,9 @@ function registerEachBinding(state, keyValue, field, apply) {
 
 // src/runtime/wire/resolveRowFromElement.ts
 function resolveRowFromElement(el) {
-  const rowEl = el.closest("[data-each-row]");
+  const rowEl = el.closest("[data-each-item]");
   if (!rowEl) return void 0;
-  const rowKey = rowEl.getAttribute("data-each-row");
+  const rowKey = rowEl.getAttribute("data-each-item");
   if (!rowKey) return void 0;
   const wrapper = el.closest("[data-state-each]");
   if (!wrapper) return void 0;
@@ -406,8 +406,8 @@ function wireOnChange(el) {
     html: domCtx.html,
     body: domCtx.body,
     el,
-    row,
-    args: actionArgs,
+    feEachItem: row,
+    beArgs: actionArgs,
     __isChangeContext: true
   };
   const result = action(ctx);
@@ -452,11 +452,11 @@ function wireSet(el) {
   }
 }
 
-// src/be/parseRowFieldId.ts
-var ROW_FIELD_PREFIX = "__row__:";
-function parseRowFieldId(id) {
-  if (!id.startsWith(ROW_FIELD_PREFIX)) return null;
-  const rest = id.slice(ROW_FIELD_PREFIX.length);
+// src/be/parseEachFieldId.ts
+var EACH_FIELD_PREFIX = "__each-item__:";
+function parseEachFieldId(id) {
+  if (!id.startsWith(EACH_FIELD_PREFIX)) return null;
+  const rest = id.slice(EACH_FIELD_PREFIX.length);
   const lastColon = rest.lastIndexOf(":");
   if (lastColon === -1) return null;
   const keyValue = rest.slice(0, lastColon);
@@ -470,7 +470,7 @@ var TEXT_ATTR = "data-state-text";
 function wireText(el) {
   const id = el.getAttribute(TEXT_ATTR);
   if (!id) return;
-  const parsed = parseRowFieldId(id);
+  const parsed = parseEachFieldId(id);
   if (parsed) {
     const wrapper = el.closest("[data-state-each]");
     if (!wrapper) return;
@@ -506,7 +506,7 @@ function wireSetAttribute(el) {
   if (typeof condId !== "string" || typeof name !== "string") return;
   if (typeof obj.value === "string") {
     const staticValue = obj.value;
-    const condParsed = parseRowFieldId(condId);
+    const condParsed = parseEachFieldId(condId);
     if (condParsed) {
       const wrapper = el.closest("[data-state-each]");
       if (!wrapper) return;
@@ -550,7 +550,7 @@ function wireModel(el) {
   if (!id) return;
   if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement)) return;
   const input = el;
-  const parsed = parseRowFieldId(id);
+  const parsed = parseEachFieldId(id);
   if (parsed) {
     const wrapper = el.closest("[data-state-each]");
     if (!wrapper) return;
@@ -614,29 +614,28 @@ function wireOnEvent(el) {
     const payload = parsed;
     if (typeof payload.id !== "string") continue;
     const actionId = payload.id;
-    const rawArgs = payload.args;
-    const actionArgs = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs : {};
+    const beArgs = payload.beArgs && typeof payload.beArgs === "object" && !Array.isArray(payload.beArgs) ? payload.beArgs : {};
     const options = payload.options;
-    const hasRow = payload.row === true;
+    const hasFeEachItem = payload.feEachItem === true;
     const listener = (e) => {
       const action = lookup(actionId);
       if (!action || action.__kind !== "action") return;
-      let row = void 0;
-      if (hasRow) {
-        row = resolveCurrentRowItem(e);
-        if (row === void 0) return;
+      let feEachItem = void 0;
+      if (hasFeEachItem) {
+        feEachItem = resolveCurrentRowItem(e);
+        if (feEachItem === void 0) return;
       }
       const domCtx = makeDomContext(el);
       const ctx = {
+        el,
+        beArgs,
+        feEachItem,
         doc: domCtx.doc,
         win: domCtx.win,
         html: domCtx.html,
         body: domCtx.body,
-        el,
-        event: e,
-        row,
-        args: actionArgs,
-        __isEventContext: true
+        __isEventContext: true,
+        event: e
       };
       action(ctx);
     };
@@ -689,32 +688,31 @@ function wireOnMount(el) {
   if (typeof payload.id !== "string") return;
   const action = lookup(payload.id);
   if (!action || action.__kind !== "action") return;
-  const rawArgs = payload.args;
-  const actionArgs = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs : {};
-  const hasRow = payload.row === true;
-  let row = void 0;
+  const actionArgs = payload.beArgs && typeof payload.beArgs === "object" && !Array.isArray(payload.beArgs) ? payload.beArgs : {};
+  const hasRow = payload.feEachItem === true;
+  let feEachItem = void 0;
   if (hasRow) {
-    row = resolveRowFromElement(el);
-    if (row === void 0) return;
+    feEachItem = resolveRowFromElement(el);
+    if (feEachItem === void 0) return;
   }
   const domCtx = makeDomContext(el);
   const ctx = {
+    el,
+    feEachItem,
     doc: domCtx.doc,
     win: domCtx.win,
     html: domCtx.html,
     body: domCtx.body,
-    el,
-    row,
-    args: actionArgs,
+    beArgs: actionArgs,
     __isMountContext: true
   };
   action(ctx);
 }
 
-// src/runtime/wire/wireEach/removeRows.ts
-function removeRows(state, newList) {
+// src/runtime/wire/wireEach/removeEachItems.ts
+function removeEachItems(state, newList) {
   const newKeys = new Set(newList.map((item) => String(item[state.keyField])));
-  for (const [keyValue, elements] of Array.from(state.rows.entries())) {
+  for (const [keyValue, elements] of Array.from(state.feEachItems.entries())) {
     if (!newKeys.has(keyValue)) {
       for (const el of elements) {
         for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
@@ -723,7 +721,7 @@ function removeRows(state, newList) {
         }
         el.remove();
       }
-      state.rows.delete(keyValue);
+      state.feEachItems.delete(keyValue);
       state.bindings.delete(keyValue);
       state.lastItems.delete(keyValue);
       state.itemsByKey?.delete(keyValue);
@@ -740,8 +738,8 @@ function substituteKey(el, keyValue) {
   }
 }
 
-// src/runtime/wire/wireEach/cloneTemplateRow.ts
-function cloneTemplateRow(template, keyValue) {
+// src/runtime/wire/wireEach/cloneTemplateEachItem.ts
+function cloneTemplateEachItem(template, keyValue) {
   const fragment = template.content.cloneNode(true);
   const elements = Array.from(fragment.children);
   for (const el of elements) {
@@ -753,25 +751,25 @@ function cloneTemplateRow(template, keyValue) {
   return elements;
 }
 
-// src/runtime/wire/wireEach/addRows.ts
-function addRows(wrapper, state, newList) {
+// src/runtime/wire/wireEach/addEachItems.ts
+function addEachItems(wrapper, state, newList) {
   for (const item of newList) {
     const keyValue = String(item[state.keyField]);
-    if (state.rows.has(keyValue)) continue;
+    if (state.feEachItems.has(keyValue)) continue;
     if (!state.template) continue;
     const template = state.template;
-    const elements = cloneTemplateRow(template, keyValue);
+    const elements = cloneTemplateEachItem(template, keyValue);
     if (elements.length === 0) continue;
     for (const el of elements) {
       wrapper.insertBefore(el, template);
     }
-    state.rows.set(keyValue, elements);
+    state.feEachItems.set(keyValue, elements);
     for (const el of elements) wireTree(el);
   }
 }
 
-// src/runtime/wire/wireEach/updateRows.ts
-function updateRows(state, newList) {
+// src/runtime/wire/wireEach/updateEachItems.ts
+function updateEachItems(state, newList) {
   for (const item of newList) {
     const keyValue = String(item[state.keyField]);
     const oldItem = state.lastItems.get(keyValue);
@@ -787,12 +785,12 @@ function updateRows(state, newList) {
   }
 }
 
-// src/runtime/wire/wireEach/reorderRows.ts
-function reorderRows(wrapper, state, newList) {
+// src/runtime/wire/wireEach/reorderEachItems.ts
+function reorderEachItems(wrapper, state, newList) {
   if (!state.template) return;
   for (const item of newList) {
     const keyValue = String(item[state.keyField]);
-    const elements = state.rows.get(keyValue);
+    const elements = state.feEachItems.get(keyValue);
     if (!elements) continue;
     for (const el of elements) {
       wrapper.insertBefore(el, state.template);
@@ -805,16 +803,16 @@ function diff(wrapper, state) {
   const currentList = lookup(state.listId);
   if (!currentList || currentList.__kind !== "signal") return;
   const newList = currentList.get();
-  removeRows(state, newList);
-  addRows(wrapper, state, newList);
-  updateRows(state, newList);
-  reorderRows(wrapper, state, newList);
+  removeEachItems(state, newList);
+  addEachItems(wrapper, state, newList);
+  updateEachItems(state, newList);
+  reorderEachItems(wrapper, state, newList);
 }
 
 // src/runtime/wire/wireEach/wireEach.ts
 var EACH_ATTR = "data-state-each";
 var KEY_ATTR = "data-state-key";
-var ROW_ATTR = "data-each-row";
+var ROW_ATTR = "data-each-item";
 var TEMPLATE_ATTR = "data-each-template";
 function wireEach(wrapper) {
   const listId = wrapper.getAttribute(EACH_ATTR);
@@ -845,7 +843,7 @@ function wireEach(wrapper) {
     listId,
     keyField,
     template,
-    rows,
+    feEachItems: rows,
     bindings: /* @__PURE__ */ new Map(),
     lastItems: /* @__PURE__ */ new Map(),
     itemsByKey: /* @__PURE__ */ new Map()

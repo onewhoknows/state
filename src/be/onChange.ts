@@ -1,6 +1,6 @@
 // src/be/onChange.ts
 
-import type { Action, ChangeContext, RowAccessor } from '../types.ts'
+import type { Action, ChangeContext, EachItemAccessor } from '../types.ts'
 import { getId } from './ids.ts'
 
 // ─── Overload 1: no row ─────────────────────────────────────────────
@@ -21,14 +21,14 @@ export function onChange<
   A extends Record<string, unknown> = Record<string, unknown>,
 >(
   listener: Action<[ChangeContext<E, T, A>], void>,
-  config: { row: RowAccessor<T>; args?: A },
+  config: { row: EachItemAccessor<T>; args?: A },
 ): { 'data-state-on-change': string }
 
 // ─── Implementation ─────────────────────────────────────────────────
 
 export function onChange(
   listener: Action<[ChangeContext<any, any, any>], void>,
-  config?: { row?: RowAccessor<unknown>; args?: Record<string, unknown> },
+  config?: { row?: EachItemAccessor<unknown>; args?: Record<string, unknown> },
 ): { 'data-state-on-change': string } {
   const payload: Record<string, unknown> = {
     id: getId(listener, 'onChange'),

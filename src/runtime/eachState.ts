@@ -3,7 +3,7 @@
 // Internal state for each() wrappers — stored in a WeakMap keyed by the
 // wrapper element. Not part of the public API. Used by wireEach (the diff
 // engine) and by wireText / wireSetAttribute / wireModel (to register field
-// bindings when they see a `__row__:` prefixed id).
+// bindings when they see a `__each-item__:` prefixed id).
 
 export type EachBinding = {
   field: string
@@ -18,7 +18,7 @@ export type EachState = {
   /** Template element for cloning new rows */
   template: HTMLTemplateElement | null
   /** keyValue → top-level row elements */
-  rows: Map<string, Element[]>
+  feEachItems: Map<string, Element[]>
   /** keyValue → bindings registered by bindings inside the row */
   bindings: Map<string, EachBinding[]>
   /** keyValue → last-seen item reference (for change detection) */

@@ -121,10 +121,10 @@ describe('wireSetAttribute — dynamic value', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
-      condition: '__row__:a:isPositive',
+      condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))
@@ -148,7 +148,7 @@ describe('wireSetAttribute — dynamic value', () => {
   it('skips row-field condition when there is no enclosing wrapper', () => {
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
-      condition: '__row__:a:isPositive',
+      condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))
@@ -161,10 +161,10 @@ describe('wireSetAttribute — dynamic value', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
-      condition: '__row__:a:isPositive',
+      condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))
@@ -257,10 +257,10 @@ describe('wireSetAttribute — invalid payloads', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
-      condition: '__row__:a:isPositive',
+      condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))

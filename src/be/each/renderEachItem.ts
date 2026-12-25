@@ -1,6 +1,6 @@
-// src/be/each/renderRow.ts
+// src/be/each/renderEachItem.ts
 //
-// Render one row via the user's render callback + apply `data-each-row` to
+// Render one row via the user's render callback + apply `data-each-item` to
 // top-level elements. Reusable for both real rows (with an actual key value)
 // and the template (with `__KEY__` as placeholder).
 //
@@ -9,11 +9,11 @@
 
 import type { Child } from 'hono/jsx'
 import { walkTopLevelElements } from '../walkVnode.ts'
-import type { RowAccessor } from '../../types.ts'
+import type { EachItemAccessor } from '../../types.ts'
 
-export function renderRow<T>(
-  render: (row: RowAccessor<T>) => Child,
-  rowAccessor: RowAccessor<T>,
+export function renderEachItem<T>(
+  render: (row: EachItemAccessor<T>) => Child,
+  rowAccessor: EachItemAccessor<T>,
   rowKeyValue: string,
 ): Child {
   const vnode = render(rowAccessor)
@@ -21,7 +21,7 @@ export function renderRow<T>(
 
   walkTopLevelElements(vnode, (el) => {
     hasElement = true
-    el.props['data-each-row'] = rowKeyValue
+    el.props['data-each-item'] = rowKeyValue
   })
 
   if (!hasElement) {

@@ -1,4 +1,4 @@
-// src/runtime/wire/wireEach/cloneTemplateRow.ts
+// src/runtime/wire/wireEach/cloneTemplateEachItem.ts
 //
 // Clone the template's content and substitute `__KEY__` in every element
 // (top-level + descendants). Returns the top-level elements — the caller
@@ -6,7 +6,7 @@
 
 import { substituteKey } from './substituteKey.ts'
 
-export function cloneTemplateRow(template: HTMLTemplateElement, keyValue: string): Element[] {
+export function cloneTemplateEachItem(template: HTMLTemplateElement, keyValue: string): Element[] {
   const fragment = template.content.cloneNode(true) as DocumentFragment
   const elements = Array.from(fragment.children)
 

@@ -12,18 +12,15 @@
 
 import type {
   Action,
-  MountContext,
+  EventContext,
   MountListenerSpec,
-  ResolveSpecEl,
-  ResolveSpecRow,
-  ResolveSpecArgs,
+  ResolveSpecBeArgs,
+  ResolveSpecEachItem,
+  ResolveSpecEl,  
 } from '../types.ts'
 
 export function mountListener<S extends MountListenerSpec = {}>(
-  fn: (ctx: MountContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>) => void,
-): Action<[MountContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>], void> {
-  return Object.assign(fn, { __kind: 'action' as const }) as Action<
-    [MountContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>],
-    void
-  >
+  fn: (ctx: EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>) => void,
+): Action<[EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void> {
+  return Object.assign(fn, { __kind: 'action' as const }) as Action<[EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void>
 }

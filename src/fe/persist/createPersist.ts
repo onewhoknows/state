@@ -1,8 +1,8 @@
 // src/fe/persist/createPersist.ts
 
-import type { PersistConfig, PersistInfo } from '../../types.ts'
+import type { PersistOptions, PersistInfo } from '../../types.ts'
 
-export function createPersist(config: PersistConfig): PersistInfo {
+export function createPersist(config: PersistOptions): PersistInfo {
   if ('localStorage' in config) {
     return { type: 'localStorage', key: config.localStorage }
   }

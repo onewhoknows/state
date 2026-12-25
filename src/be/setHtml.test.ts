@@ -37,12 +37,12 @@ describe('setHtml', () => {
   it('accepts EachField sources', () => {
     const field: EachField<string> = {
       __kind: 'eachField',
-      __id: '__row__:abc:html',
-      __rowKey: 'abc',
+      __id: '__each-item__:abc:html',
+      __eachItemKey: 'abc',
       __field: 'html',
       get: () => '<b>hi</b>',
       subscribe: () => () => { },
     }
-    expect(setHtml(field)).toEqual({ 'data-state-html': '__row__:abc:html' })
+    expect(setHtml(field)).toEqual({ 'data-state-html': '__each-item__:abc:html' })
   })
 })

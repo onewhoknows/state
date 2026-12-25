@@ -3,15 +3,15 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('./removeRows.ts', () => ({ removeRows: vi.fn() }))
-vi.mock('./addRows.ts', () => ({ addRows: vi.fn() }))
-vi.mock('./updateRows.ts', () => ({ updateRows: vi.fn() }))
-vi.mock('./reorderRows.ts', () => ({ reorderRows: vi.fn() }))
+vi.mock('./removeEachItems.ts', () => ({ removeEachItems: vi.fn() }))
+vi.mock('./addEachItems.ts', () => ({ addEachItems: vi.fn() }))
+vi.mock('./updateEachItems.ts', () => ({ updateEachItems: vi.fn() }))
+vi.mock('./reorderEachItems.ts', () => ({ reorderEachItems: vi.fn() }))
 
-import { removeRows } from './removeRows.ts'
-import { addRows } from './addRows.ts'
-import { updateRows } from './updateRows.ts'
-import { reorderRows } from './reorderRows.ts'
+import { removeEachItems } from './removeEachItems.ts'
+import { addEachItems } from './addEachItems.ts'
+import { updateEachItems } from './updateEachItems.ts'
+import { reorderEachItems } from './reorderEachItems.ts'
 import { diff } from './diff.ts'
 import { register, clearRegistry } from '../../registry.ts'
 import { signal } from '../../../fe/signal.ts'
@@ -29,7 +29,7 @@ function freshState(): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    rows: new Map(),
+    feEachItems: new Map(),
     bindings: new Map(),
     lastItems: new Map(),
   }
@@ -41,10 +41,10 @@ describe('diff — early returns', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeRows).not.toHaveBeenCalled()
-    expect(addRows).not.toHaveBeenCalled()
-    expect(updateRows).not.toHaveBeenCalled()
-    expect(reorderRows).not.toHaveBeenCalled()
+    expect(removeEachItems).not.toHaveBeenCalled()
+    expect(addEachItems).not.toHaveBeenCalled()
+    expect(updateEachItems).not.toHaveBeenCalled()
+    expect(reorderEachItems).not.toHaveBeenCalled()
   })
 
   it('returns early when list signal is an action (wrong kind)', () => {
@@ -55,7 +55,7 @@ describe('diff — early returns', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeRows).not.toHaveBeenCalled()
+    expect(removeEachItems).not.toHaveBeenCalled()
   })
 
   it('returns early when list signal is a computed (wrong kind)', () => {
@@ -66,12 +66,12 @@ describe('diff — early returns', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeRows).not.toHaveBeenCalled()
+    expect(removeEachItems).not.toHaveBeenCalled()
   })
 })
 
 describe('diff — orchestration', () => {
-  it('calls removeRows, addRows, updateRows, reorderRows in order', () => {
+  it('calls removeEachItems, addEachItems, updateEachItems, reorderEachItems in order', () => {
     const list = signal([{ id: 'a' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -80,15 +80,15 @@ describe('diff — orchestration', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeRows).toHaveBeenCalledTimes(1)
-    expect(addRows).toHaveBeenCalledTimes(1)
-    expect(updateRows).toHaveBeenCalledTimes(1)
-    expect(reorderRows).toHaveBeenCalledTimes(1)
+    expect(removeEachItems).toHaveBeenCalledTimes(1)
+    expect(addEachItems).toHaveBeenCalledTimes(1)
+    expect(updateEachItems).toHaveBeenCalledTimes(1)
+    expect(reorderEachItems).toHaveBeenCalledTimes(1)
 
-    const removeOrder = vi.mocked(removeRows).mock.invocationCallOrder[0]!
-    const addOrder = vi.mocked(addRows).mock.invocationCallOrder[0]!
-    const updateOrder = vi.mocked(updateRows).mock.invocationCallOrder[0]!
-    const reorderOrder = vi.mocked(reorderRows).mock.invocationCallOrder[0]!
+    const removeOrder = vi.mocked(removeEachItems).mock.invocationCallOrder[0]!
+    const addOrder = vi.mocked(addEachItems).mock.invocationCallOrder[0]!
+    const updateOrder = vi.mocked(updateEachItems).mock.invocationCallOrder[0]!
+    const reorderOrder = vi.mocked(reorderEachItems).mock.invocationCallOrder[0]!
     expect(removeOrder).toBeLessThan(addOrder)
     expect(addOrder).toBeLessThan(updateOrder)
     expect(updateOrder).toBeLessThan(reorderOrder)
@@ -104,9 +104,9 @@ describe('diff — orchestration', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeRows).toHaveBeenCalledWith(state, items)
-    expect(addRows).toHaveBeenCalledWith(wrapper, state, items)
-    expect(updateRows).toHaveBeenCalledWith(state, items)
-    expect(reorderRows).toHaveBeenCalledWith(wrapper, state, items)
+    expect(removeEachItems).toHaveBeenCalledWith(state, items)
+    expect(addEachItems).toHaveBeenCalledWith(wrapper, state, items)
+    expect(updateEachItems).toHaveBeenCalledWith(state, items)
+    expect(reorderEachItems).toHaveBeenCalledWith(wrapper, state, items)
   })
 })

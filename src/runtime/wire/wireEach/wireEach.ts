@@ -8,7 +8,7 @@ import type { Signal } from '../../../types.ts'
 
 const EACH_ATTR = 'data-state-each'
 const KEY_ATTR = 'data-state-key'
-const ROW_ATTR = 'data-each-row'
+const ROW_ATTR = 'data-each-item'
 const TEMPLATE_ATTR = 'data-each-template'
 
 export function wireEach(wrapper: Element): void {
@@ -44,7 +44,7 @@ export function wireEach(wrapper: Element): void {
     listId,
     keyField,
     template,
-    rows,
+    feEachItems: rows,
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -53,7 +53,7 @@ export function wireEach(wrapper: Element): void {
 
   // Wire existing rows — bindings register with each state.
   // Must run BEFORE subscribe: subscribe fires the initial diff synchronously
-  // and updateRows applies bindings. If bindings weren't registered first,
+  // and updateEachItems applies bindings. If bindings weren't registered first,
   // they'd never apply — and lastItems would be populated, so subsequent
   // identical-value diffs would skip them too.
   for (const elements of rows.values()) {
@@ -62,7 +62,7 @@ export function wireEach(wrapper: Element): void {
 
   // Subscribe — diff on change. signal.subscribe fires immediately (initial
   // diff against current list state — catches hydration mismatches and
-  // populates lastItems + itemsByKey via updateRows).
+  // populates lastItems + itemsByKey via updateEachItems).
   state.cleanup = (listSignal as Signal<unknown[]>).subscribe(() => {
     diff(wrapper, state)
   })

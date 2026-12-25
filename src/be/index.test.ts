@@ -6,7 +6,7 @@ import type { // This `import type` fails to compile if any requdtype is missing
   OnEventOptions,
   OnMountOptions,
   OnChangeOptions,
-  ParsedRowField,
+  ParsedEachField,
   ListenerOptions,
   EachOptions,
   FormControl,
@@ -17,14 +17,14 @@ describe('be/index — public API surface', () => {
   it('exports the documented runtime functions', () => {
     expect(Object.keys(BE).sort()).toEqual(
       [
-        'ROW_FIELD_PREFIX',
+        'EACH_FIELD_PREFIX',
         'each',
         'isRowFieldId',
         'model',
         'onChange',
         'onEvent',
         'onMount',
-        'parseRowFieldId',
+        'parseEachFieldId',
         'setAttribute',
         'setHtml',
         'setSignal',
@@ -35,7 +35,7 @@ describe('be/index — public API surface', () => {
 
   it('all runtime exports are functions or string constants', () => {
     for (const [name, val] of Object.entries(BE)) {
-      if (name === 'ROW_FIELD_PREFIX') {
+      if (name === 'EACH_FIELD_PREFIX') {
         expect(typeof val).toBe('string')
       } else {
         expect(typeof val, `${name} should be a function`).toBe('function')

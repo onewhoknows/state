@@ -29,13 +29,13 @@ function setupWrapper(keys: string[]): Element {
 
   for (const key of keys) {
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', key)
+    row.setAttribute('data-each-item', key)
     wrapper.appendChild(row)
   }
 
   const template = document.createElement('template')
   template.setAttribute('data-each-template', '')
-  template.innerHTML = `<div data-each-row="__KEY__"><span data-state-text="__row__:__KEY__:name"></span></div>`
+  template.innerHTML = `<div data-each-item="__KEY__"><span data-state-text="__each-item__:__KEY__:name"></span></div>`
   wrapper.appendChild(template)
 
   document.body.appendChild(wrapper)
@@ -79,9 +79,9 @@ describe('wireEach — setup', () => {
     wireEach(wrapper)
 
     const state = getEachState(wrapper)!
-    expect(state.rows.has('a')).toBe(true)
-    expect(state.rows.has('b')).toBe(true)
-    expect(state.rows.get('a')).toHaveLength(1)
+    expect(state.feEachItems.has('a')).toBe(true)
+    expect(state.feEachItems.has('b')).toBe(true)
+    expect(state.feEachItems.get('a')).toHaveLength(1)
   })
 
   it('groups multiple elements with the same key (fragment rows)', () => {
@@ -91,9 +91,9 @@ describe('wireEach — setup', () => {
     wrapper.setAttribute('data-state-key', 'id')
 
     const dt = document.createElement('dt')
-    dt.setAttribute('data-each-row', 'a')
+    dt.setAttribute('data-each-item', 'a')
     const dd = document.createElement('dd')
-    dd.setAttribute('data-each-row', 'a')
+    dd.setAttribute('data-each-item', 'a')
     wrapper.appendChild(dt)
     wrapper.appendChild(dd)
 
@@ -105,34 +105,34 @@ describe('wireEach — setup', () => {
     wireEach(wrapper)
 
     const state = getEachState(wrapper)!
-    expect(state.rows.get('a')).toHaveLength(2)
-    expect(state.rows.get('a')![0]).toBe(dt)
-    expect(state.rows.get('a')![1]).toBe(dd)
+    expect(state.feEachItems.get('a')).toHaveLength(2)
+    expect(state.feEachItems.get('a')![0]).toBe(dt)
+    expect(state.feEachItems.get('a')![1]).toBe(dd)
   })
 
-  it('skips direct children with data-each-row="__KEY__"', () => {
+  it('skips direct children with data-each-item="__KEY__"', () => {
     setupList([{ id: 'a' }])
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
 
     const fakeTemplateRow = document.createElement('div')
-    fakeTemplateRow.setAttribute('data-each-row', '__KEY__')
+    fakeTemplateRow.setAttribute('data-each-item', '__KEY__')
     wrapper.appendChild(fakeTemplateRow)
 
     const rowA = document.createElement('div')
-    rowA.setAttribute('data-each-row', 'a')
+    rowA.setAttribute('data-each-item', 'a')
     wrapper.appendChild(rowA)
     document.body.appendChild(wrapper)
 
     wireEach(wrapper)
 
     const state = getEachState(wrapper)!
-    expect(state.rows.has('__KEY__')).toBe(false)
-    expect(state.rows.has('a')).toBe(true)
+    expect(state.feEachItems.has('__KEY__')).toBe(false)
+    expect(state.feEachItems.has('a')).toBe(true)
   })
 
-  it('skips children without a data-each-row attribute', () => {
+  it('skips children without a data-each-item attribute', () => {
     setupList([{ id: 'a' }])
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
@@ -143,7 +143,7 @@ describe('wireEach — setup', () => {
     wrapper.appendChild(header)
 
     const rowA = document.createElement('div')
-    rowA.setAttribute('data-each-row', 'a')
+    rowA.setAttribute('data-each-item', 'a')
     wrapper.appendChild(rowA)
 
     const template = document.createElement('template')
@@ -154,8 +154,8 @@ describe('wireEach — setup', () => {
     wireEach(wrapper)
 
     const state = getEachState(wrapper)!
-    expect(state.rows.size).toBe(1)
-    expect(state.rows.has('a')).toBe(true)
+    expect(state.feEachItems.size).toBe(1)
+    expect(state.feEachItems.has('a')).toBe(true)
   })
 })
 
@@ -230,10 +230,10 @@ describe('wireEach — wiring existing rows', () => {
     wrapper.setAttribute('data-state-key', 'id')
 
     const rowA = document.createElement('div')
-    rowA.setAttribute('data-each-row', 'a')
+    rowA.setAttribute('data-each-item', 'a')
 
     const span = document.createElement('span')
-    span.setAttribute('data-state-text', '__row__:a:name')
+    span.setAttribute('data-state-text', '__each-item__:a:name')
     span.textContent = 'Alice'
     rowA.appendChild(span)
     wrapper.appendChild(rowA)
@@ -265,8 +265,8 @@ describe('wireEach — wiring existing rows', () => {
     const wrapper = setupWrapper(['a', 'b'])
     wireEach(wrapper)
 
-    expect(wrapper.querySelector('[data-each-row="b"]')).toBeNull()
-    expect(wrapper.querySelector('[data-each-row="a"]')).not.toBeNull()
+    expect(wrapper.querySelector('[data-each-item="b"]')).toBeNull()
+    expect(wrapper.querySelector('[data-each-item="a"]')).not.toBeNull()
   })
 })
 
@@ -280,7 +280,7 @@ describe('wireEach — integration', () => {
 
     list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
 
-    expect(wrapper.querySelector('[data-each-row="b"]')).not.toBeNull()
+    expect(wrapper.querySelector('[data-each-item="b"]')).not.toBeNull()
   })
 
   it('removes rows when items are removed', () => {
@@ -290,8 +290,8 @@ describe('wireEach — integration', () => {
 
     list.set([{ id: 'a', name: 'Alice' }])
 
-    expect(wrapper.querySelector('[data-each-row="a"]')).not.toBeNull()
-    expect(wrapper.querySelector('[data-each-row="b"]')).toBeNull()
+    expect(wrapper.querySelector('[data-each-item="a"]')).not.toBeNull()
+    expect(wrapper.querySelector('[data-each-item="b"]')).toBeNull()
   })
 
   it('substitutes __KEY__ when cloning template rows', () => {
@@ -301,9 +301,9 @@ describe('wireEach — integration', () => {
 
     list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
 
-    const rowB = wrapper.querySelector('[data-each-row="b"]')!
+    const rowB = wrapper.querySelector('[data-each-item="b"]')!
     const span = rowB.querySelector('[data-state-text]')!
-    expect(span.getAttribute('data-state-text')).toBe('__row__:b:name')
+    expect(span.getAttribute('data-state-text')).toBe('__each-item__:b:name')
   })
 
   it('updates bindings when items change', () => {
@@ -316,16 +316,16 @@ describe('wireEach — integration', () => {
     wrapper.setAttribute('data-state-key', 'id')
 
     const rowA = document.createElement('div')
-    rowA.setAttribute('data-each-row', 'a')
+    rowA.setAttribute('data-each-item', 'a')
     const textA = document.createElement('span')
-    textA.setAttribute('data-state-text', '__row__:a:name')
+    textA.setAttribute('data-state-text', '__each-item__:a:name')
     textA.textContent = 'Alice'
     rowA.appendChild(textA)
     wrapper.appendChild(rowA)
 
     const template = document.createElement('template')
     template.setAttribute('data-each-template', '')
-    template.innerHTML = `<div data-each-row="__KEY__"><span data-state-text="__row__:__KEY__:name"></span></div>`
+    template.innerHTML = `<div data-each-item="__KEY__"><span data-state-text="__each-item__:__KEY__:name"></span></div>`
     wrapper.appendChild(template)
     document.body.appendChild(wrapper)
 
@@ -343,9 +343,9 @@ describe('wireEach — integration', () => {
 
     list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
 
-    const rows = Array.from(wrapper.querySelectorAll('[data-each-row]'))
-    expect(rows[0]!.getAttribute('data-each-row')).toBe('a')
-    expect(rows[1]!.getAttribute('data-each-row')).toBe('b')
+    const rows = Array.from(wrapper.querySelectorAll('[data-each-item]'))
+    expect(rows[0]!.getAttribute('data-each-item')).toBe('a')
+    expect(rows[1]!.getAttribute('data-each-item')).toBe('b')
   })
 
   it('wires new rows via template clone and applies bindings', () => {
@@ -358,16 +358,16 @@ describe('wireEach — integration', () => {
     wrapper.setAttribute('data-state-key', 'id')
 
     const rowA = document.createElement('div')
-    rowA.setAttribute('data-each-row', 'a')
+    rowA.setAttribute('data-each-item', 'a')
     const spanA = document.createElement('span')
-    spanA.setAttribute('data-state-text', '__row__:a:name')
+    spanA.setAttribute('data-state-text', '__each-item__:a:name')
     spanA.textContent = 'Alice'
     rowA.appendChild(spanA)
     wrapper.appendChild(rowA)
 
     const template = document.createElement('template')
     template.setAttribute('data-each-template', '')
-    template.innerHTML = `<div data-each-row="__KEY__"><span data-state-text="__row__:__KEY__:name"></span></div>`
+    template.innerHTML = `<div data-each-item="__KEY__"><span data-state-text="__each-item__:__KEY__:name"></span></div>`
     wrapper.appendChild(template)
     document.body.appendChild(wrapper)
 
@@ -375,7 +375,7 @@ describe('wireEach — integration', () => {
 
     list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
 
-    const rowB = wrapper.querySelector('[data-each-row="b"]')!
+    const rowB = wrapper.querySelector('[data-each-item="b"]')!
     const spanB = rowB.querySelector('[data-state-text]') as HTMLElement
     expect(spanB.textContent).toBe('Bob')
   })
@@ -387,14 +387,14 @@ describe('wireEach — integration', () => {
     wrapper.setAttribute('data-state-key', 'id')
 
     const rowA = document.createElement('div')
-    rowA.setAttribute('data-each-row', 'a')
+    rowA.setAttribute('data-each-item', 'a')
     wrapper.appendChild(rowA)
     document.body.appendChild(wrapper)
 
     wireEach(wrapper)
     list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
 
-    expect(wrapper.querySelector('[data-each-row="b"]')).toBeNull()
+    expect(wrapper.querySelector('[data-each-item="b"]')).toBeNull()
   })
 })
 
@@ -415,19 +415,19 @@ describe('wireEach — nested each', () => {
     outerWrapper.setAttribute('data-state-key', 'id')
 
     const folderRow = document.createElement('div')
-    folderRow.setAttribute('data-each-row', 'f1')
+    folderRow.setAttribute('data-each-item', 'f1')
 
     const innerWrapper = document.createElement('div')
     innerWrapper.setAttribute('data-state-each', 'test.files')
     innerWrapper.setAttribute('data-state-key', 'id')
 
     const fileRow = document.createElement('div')
-    fileRow.setAttribute('data-each-row', 'x')
+    fileRow.setAttribute('data-each-item', 'x')
     innerWrapper.appendChild(fileRow)
 
     const innerTemplate = document.createElement('template')
     innerTemplate.setAttribute('data-each-template', '')
-    innerTemplate.innerHTML = `<div data-each-row="__KEY__"></div>`
+    innerTemplate.innerHTML = `<div data-each-item="__KEY__"></div>`
     innerWrapper.appendChild(innerTemplate)
 
     folderRow.appendChild(innerWrapper)
@@ -435,7 +435,7 @@ describe('wireEach — nested each', () => {
 
     const outerTemplate = document.createElement('template')
     outerTemplate.setAttribute('data-each-template', '')
-    outerTemplate.innerHTML = `<div data-each-row="__KEY__"><div data-state-each="test.files" data-state-key="id"><template data-each-template><div data-each-row="__KEY__"></div></template></div></div>`
+    outerTemplate.innerHTML = `<div data-each-item="__KEY__"><div data-state-each="test.files" data-state-key="id"><template data-each-template><div data-each-item="__KEY__"></div></template></div></div>`
     outerWrapper.appendChild(outerTemplate)
 
     document.body.appendChild(outerWrapper)
@@ -457,7 +457,7 @@ describe('wireEach — nested each', () => {
 
     files.set([{ id: 'x', name: 'File X' }, { id: 'y', name: 'File Y' }])
 
-    expect(innerWrapper.querySelector('[data-each-row="y"]')).not.toBeNull()
+    expect(innerWrapper.querySelector('[data-each-item="y"]')).not.toBeNull()
   })
 
   it('adds inner wrapper when outer row is added from template', () => {
@@ -466,7 +466,7 @@ describe('wireEach — nested each', () => {
 
     folders.set([{ id: 'f1', name: 'Folder 1' }, { id: 'f2', name: 'Folder 2' }])
 
-    const newFolderRow = outerWrapper.querySelector('[data-each-row="f2"]')!
+    const newFolderRow = outerWrapper.querySelector('[data-each-item="f2"]')!
     expect(newFolderRow).not.toBeNull()
     const newInnerWrapper = newFolderRow.querySelector('[data-state-each="test.files"]')!
     expect(getEachState(newInnerWrapper)?.listId).toBe('test.files')
@@ -496,7 +496,7 @@ describe('wireEach — nested each', () => {
     outerWrapper.setAttribute('data-state-key', 'id')
 
     const folderRow = document.createElement('div')
-    folderRow.setAttribute('data-each-row', 'f1')
+    folderRow.setAttribute('data-each-item', 'f1')
 
     // Nested wrapper that has no EachState (e.g. inner list signal missing)
     const fakeInnerWrapper = document.createElement('div')
@@ -507,7 +507,7 @@ describe('wireEach — nested each', () => {
     outerWrapper.appendChild(folderRow)
     const outerTemplate = document.createElement('template')
     outerTemplate.setAttribute('data-each-template', '')
-    outerTemplate.innerHTML = `<div data-each-row="__KEY__"></div>`
+    outerTemplate.innerHTML = `<div data-each-item="__KEY__"></div>`
     outerWrapper.appendChild(outerTemplate)
 
     document.body.appendChild(outerWrapper)
@@ -552,7 +552,7 @@ describe('wireEach — nested each', () => {
     expect(state.itemsByKey!.has('b')).toBe(false)
   })
 
-  it('populates itemsByKey during initial subscribe via updateRows', () => {
+  it('populates itemsByKey during initial subscribe via updateEachItems', () => {
     setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
     const wrapper = setupWrapper(['a', 'b'])
     wireEach(wrapper)

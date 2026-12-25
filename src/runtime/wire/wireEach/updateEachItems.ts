@@ -1,8 +1,8 @@
-// src/runtime/wire/wireEach/updateRows.ts
+// src/runtime/wire/wireEach/updateEachItems.ts
 
 import type { EachState } from '../../eachState.ts'
 
-export function updateRows(
+export function updateEachItems(
   state: EachState,
   newList: Array<Record<string, unknown>>,
 ): void {

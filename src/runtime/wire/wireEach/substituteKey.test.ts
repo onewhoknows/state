@@ -11,16 +11,16 @@ beforeEach(() => {
 describe('substituteKey', () => {
   it('replaces __KEY__ in attribute values', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-each-row', '__KEY__')
+    el.setAttribute('data-each-item', '__KEY__')
     substituteKey(el, 'abc')
-    expect(el.getAttribute('data-each-row')).toBe('abc')
+    expect(el.getAttribute('data-each-item')).toBe('abc')
   })
 
   it('replaces __KEY__ within longer attribute values', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-state-text', '__row__:__KEY__:name')
+    el.setAttribute('data-state-text', '__each-item__:__KEY__:name')
     substituteKey(el, 'abc')
-    expect(el.getAttribute('data-state-text')).toBe('__row__:abc:name')
+    expect(el.getAttribute('data-state-text')).toBe('__each-item__:abc:name')
   })
 
   it('replaces multiple __KEY__ occurrences in the same attribute', () => {
@@ -32,11 +32,11 @@ describe('substituteKey', () => {
 
   it('replaces __KEY__ across multiple attributes', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-each-row', '__KEY__')
-    el.setAttribute('data-state-text', '__row__:__KEY__:name')
+    el.setAttribute('data-each-item', '__KEY__')
+    el.setAttribute('data-state-text', '__each-item__:__KEY__:name')
     substituteKey(el, 'abc')
-    expect(el.getAttribute('data-each-row')).toBe('abc')
-    expect(el.getAttribute('data-state-text')).toBe('__row__:abc:name')
+    expect(el.getAttribute('data-each-item')).toBe('abc')
+    expect(el.getAttribute('data-state-text')).toBe('__each-item__:abc:name')
   })
 
   it('skips attributes without __KEY__', () => {

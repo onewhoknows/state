@@ -1,26 +1,26 @@
 // @vitest-environment jsdom
-// src/runtime/wire/wireEach/removeRows.test.ts
+// src/runtime/wire/wireEach/removeEachItems.test.ts
 
+import { removeEachItems } from './removeEachItems.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { removeRows } from './removeRows.ts'
 import { setEachState, type EachState } from '../../eachState.ts'
 
 beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-function freshState(rows: Map<string, Element[]> = new Map()): EachState {
+function freshState(eachItems: Map<string, Element[]> = new Map()): EachState {
   return {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    rows,
+    feEachItems: eachItems,
     bindings: new Map(),
     lastItems: new Map(),
   }
 }
 
-describe('removeRows — basic', () => {
+describe('removeEachItems — basic', () => {
   it('removes elements for keys not present in newList', () => {
     const rowA = document.createElement('div')
     const rowB = document.createElement('div')
@@ -29,7 +29,7 @@ describe('removeRows — basic', () => {
 
     const state = freshState(new Map([['a', [rowA]], ['b', [rowB]]]))
 
-    removeRows(state, [{ id: 'a' }])
+    removeEachItems(state, [{ id: 'a' }])
 
     expect(rowA.parentNode).not.toBeNull()
     expect(rowB.parentNode).toBeNull()
@@ -43,9 +43,9 @@ describe('removeRows — basic', () => {
     state.bindings.set('b', [{ field: 'name', apply: vi.fn() }])
     state.lastItems.set('b', { id: 'b', name: 'Bob' })
 
-    removeRows(state, [{ id: 'a' }])
+    removeEachItems(state, [{ id: 'a' }])
 
-    expect(state.rows.has('b')).toBe(false)
+    expect(state.feEachItems.has('b')).toBe(false)
     expect(state.bindings.has('b')).toBe(false)
     expect(state.lastItems.has('b')).toBe(false)
   })
@@ -58,17 +58,17 @@ describe('removeRows — basic', () => {
     state.bindings.set('a', [{ field: 'name', apply: vi.fn() }])
     state.lastItems.set('a', { id: 'a', name: 'Alice' })
 
-    removeRows(state, [{ id: 'a' }])
+    removeEachItems(state, [{ id: 'a' }])
 
     expect(rowA.parentNode).not.toBeNull()
-    expect(state.rows.has('a')).toBe(true)
+    expect(state.feEachItems.has('a')).toBe(true)
     expect(state.bindings.has('a')).toBe(true)
     expect(state.lastItems.has('a')).toBe(true)
   })
 
-  it('handles empty state.rows (no-op)', () => {
+  it('handles empty state.eachItems (no-op)', () => {
     const state = freshState()
-    expect(() => removeRows(state, [{ id: 'a' }])).not.toThrow()
+    expect(() => removeEachItems(state, [{ id: 'a' }])).not.toThrow()
   })
 
   it('handles empty newList (removes everything)', () => {
@@ -79,11 +79,11 @@ describe('removeRows — basic', () => {
 
     const state = freshState(new Map([['a', [rowA]], ['b', [rowB]]]))
 
-    removeRows(state, [])
+    removeEachItems(state, [])
 
     expect(rowA.parentNode).toBeNull()
     expect(rowB.parentNode).toBeNull()
-    expect(state.rows.size).toBe(0)
+    expect(state.feEachItems.size).toBe(0)
   })
 
   it('removes multiple elements per key (fragment rows)', () => {
@@ -94,14 +94,14 @@ describe('removeRows — basic', () => {
 
     const state = freshState(new Map([['a', [dt, dd]]]))
 
-    removeRows(state, [])
+    removeEachItems(state, [])
 
     expect(dt.parentNode).toBeNull()
     expect(dd.parentNode).toBeNull()
   })
 })
 
-describe('removeRows — nested each cleanup', () => {
+describe('removeEachItems — nested each cleanup', () => {
   it('calls cleanup on nested each wrappers before removal', () => {
     const cleanupSpy = vi.fn()
     const innerWrapper = document.createElement('div')
@@ -111,7 +111,7 @@ describe('removeRows — nested each cleanup', () => {
       listId: 'inner.list',
       keyField: 'id',
       template: null,
-      rows: new Map(),
+      feEachItems: new Map(),
       bindings: new Map(),
       lastItems: new Map(),
       cleanup: cleanupSpy,
@@ -123,7 +123,7 @@ describe('removeRows — nested each cleanup', () => {
 
     const state = freshState(new Map([['a', [row]]]))
 
-    removeRows(state, [])
+    removeEachItems(state, [])
 
     expect(cleanupSpy).toHaveBeenCalledTimes(1)
   })
@@ -138,7 +138,7 @@ describe('removeRows — nested each cleanup', () => {
 
     const state = freshState(new Map([['a', [row]]]))
 
-    expect(() => removeRows(state, [])).not.toThrow()
+    expect(() => removeEachItems(state, [])).not.toThrow()
   })
 
   it('skips cleanup when EachState has no cleanup function', () => {
@@ -149,7 +149,7 @@ describe('removeRows — nested each cleanup', () => {
       listId: 'inner.list',
       keyField: 'id',
       template: null,
-      rows: new Map(),
+      feEachItems: new Map(),
       bindings: new Map(),
       lastItems: new Map(),
     })
@@ -160,7 +160,7 @@ describe('removeRows — nested each cleanup', () => {
 
     const state = freshState(new Map([['a', [row]]]))
 
-    expect(() => removeRows(state, [])).not.toThrow()
+    expect(() => removeEachItems(state, [])).not.toThrow()
   })
 
   it('cleans up multiple nested each wrappers in one row', () => {
@@ -171,7 +171,7 @@ describe('removeRows — nested each cleanup', () => {
     inner1.setAttribute('data-state-each', 'list1')
     setEachState(inner1, {
       listId: 'list1', keyField: 'id', template: null,
-      rows: new Map(), bindings: new Map(), lastItems: new Map(),
+      feEachItems: new Map(), bindings: new Map(), lastItems: new Map(),
       cleanup: cleanup1,
     })
 
@@ -179,7 +179,7 @@ describe('removeRows — nested each cleanup', () => {
     inner2.setAttribute('data-state-each', 'list2')
     setEachState(inner2, {
       listId: 'list2', keyField: 'id', template: null,
-      rows: new Map(), bindings: new Map(), lastItems: new Map(),
+      feEachItems: new Map(), bindings: new Map(), lastItems: new Map(),
       cleanup: cleanup2,
     })
 
@@ -190,7 +190,7 @@ describe('removeRows — nested each cleanup', () => {
 
     const state = freshState(new Map([['a', [row]]]))
 
-    removeRows(state, [])
+    removeEachItems(state, [])
 
     expect(cleanup1).toHaveBeenCalledTimes(1)
     expect(cleanup2).toHaveBeenCalledTimes(1)

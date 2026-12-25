@@ -38,12 +38,12 @@ describe('setText', () => {
   it('accepts EachField sources', () => {
     const field: EachField<string> = {
       __kind: 'eachField',
-      __id: '__row__:abc:name',
-      __rowKey: 'abc',
+      __id: '__each-item__:abc:name',
+      __eachItemKey: 'abc',
       __field: 'name',
       get: () => 'Alice',
       subscribe: () => () => { },
     }
-    expect(setText(field)).toEqual({ 'data-state-text': '__row__:abc:name' })
+    expect(setText(field)).toEqual({ 'data-state-text': '__each-item__:abc:name' })
   })
 })

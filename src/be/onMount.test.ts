@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { onMount } from './onMount.ts'
 import { mountListener } from '../fe/mountListener.ts'
-import type { MountContext, Action, RowAccessor } from '../types.ts'
+import type { MountContext, Action, EachItemAccessor } from '../types.ts'
 
 function mockMountAction<A extends Record<string, unknown> = Record<string, unknown>>(
   id: string,
@@ -23,19 +23,19 @@ function mockRowMountAction<T, A extends Record<string, unknown> = Record<string
   >
 }
 
-function mockRow<T>(key: string): RowAccessor<T> {
+function mockRow<T>(key: string): EachItemAccessor<T> {
   const row = ((field?: keyof T): unknown => {
     if (field === undefined) return undefined
     return {
       __kind: 'eachField',
-      __id: `__row__:${key}:${String(field)}`,
-      __rowKey: key,
+      __id: `__each-item__:${key}:${String(field)}`,
+      __eachItemKey: key,
       __field: String(field),
       get: () => undefined,
       subscribe: () => () => { },
     }
-  }) as unknown as RowAccessor<T>
-  Object.assign(row, { __kind: 'row', __rowKey: key })
+  }) as unknown as EachItemAccessor<T>
+  Object.assign(row, { __kind: 'row', __eachItemKey: key })
   return row
 }
 

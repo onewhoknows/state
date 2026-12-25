@@ -10,7 +10,7 @@
 
 import { lookup } from '../registry.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
-import { parseRowFieldId } from '../../be/parseRowFieldId.ts'
+import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 import type { Signal } from '../../types.ts'
 
 const ATTR_ATTR = 'data-state-attribute'
@@ -37,7 +37,7 @@ export function wireSetAttribute(el: Element): void {
   if (typeof obj.value === 'string') {
     const staticValue = obj.value
 
-    const condParsed = parseRowFieldId(condId)
+    const condParsed = parseEachFieldId(condId)
     if (condParsed) {
       const wrapper = el.closest('[data-state-each]')
       if (!wrapper) return

@@ -28,12 +28,12 @@ describe('model', () => {
   it('accepts EachField sources', () => {
     const field: EachField<string> = {
       __kind: 'eachField',
-      __id: '__row__:abc:text',
-      __rowKey: 'abc',
+      __id: '__each-item__:abc:text',
+      __eachItemKey: 'abc',
       __field: 'text',
       get: () => 'initial',
       subscribe: () => () => { },
     }
-    expect(model(field)).toEqual({ 'data-state-model': '__row__:abc:text' })
+    expect(model(field)).toEqual({ 'data-state-model': '__each-item__:abc:text' })
   })
 })

@@ -1,10 +1,9 @@
 // src/be/onEvent.ts
 
-import type { Action, EventContext, KnownEventName, RowAccessor, ListenerOptions } from '../types.ts'
 import { getId } from './ids.ts'
+import type { Action, EventContext, KnownEventName, EachItemAccessor, ListenerOptions } from '../types.ts'
 
-// ─── Overload 1: no row ─────────────────────────────────────────────
-
+// Overload 1: no feEachItem
 export function onEvent<
   E extends Element,
   N extends KnownEventName | (string & {}),
@@ -12,11 +11,10 @@ export function onEvent<
 >(
   eventName: N,
   action: Action<[EventContext<E, unknown, A>], void>,
-  config?: { args?: A; options?: ListenerOptions | boolean; row?: never },
+  config?: { beArgs?: A; options?: ListenerOptions | boolean; feEachItem?: never },
 ): { [K in `data-state-on-${N}`]: string }
 
-// ─── Overload 2: with row ───────────────────────────────────────────
-
+// Overload 2: with feEachItem
 export function onEvent<
   E extends Element,
   N extends KnownEventName | (string & {}),
@@ -25,23 +23,22 @@ export function onEvent<
 >(
   eventName: N,
   action: Action<[EventContext<E, T, A>], void>,
-  config: { row: RowAccessor<T>; args?: A; options?: ListenerOptions | boolean },
+  config: { feEachItem: EachItemAccessor<T>; beArgs?: A; options?: ListenerOptions | boolean },
 ): { [K in `data-state-on-${N}`]: string }
 
-// ─── Implementation ─────────────────────────────────────────────────
-
+// Implementation
 export function onEvent(
   eventName: string,
   action: Action<[EventContext<any, any, any>], void>,
   config?: {
-    args?: Record<string, unknown>
+    beArgs?: Record<string, unknown>
     options?: ListenerOptions | boolean
-    row?: RowAccessor<unknown>
+    feEachItem?: EachItemAccessor<unknown>
   },
 ): Record<string, string> {
   const payload: Record<string, unknown> = {
     id: getId(action, 'onEvent'),
-    args: config?.args ?? {},
+    beArgs: config?.beArgs ?? {},
   }
 
   const opts = config?.options
@@ -53,11 +50,8 @@ export function onEvent(
     }
   }
 
-  if (config?.row !== undefined) {
-    payload.row = true
+  if (config?.feEachItem !== undefined) {
+    payload.feEachItem = true
   }
-
-  return {
-    [`data-state-on-${eventName}`]: JSON.stringify(payload),
-  }
+  return { [`data-state-on-${eventName}`]: JSON.stringify(payload) }
 }

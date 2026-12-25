@@ -1,7 +1,7 @@
 // src/runtime/wire/wireEach/substituteKey.ts
 //
 // Replace `__KEY__` placeholders with the actual key value in an element's
-// attributes. Used by `cloneTemplateRow` when cloning a template for a new
+// attributes. Used by `cloneTemplateEachItem` when cloning a template for a new
 // list item.
 
 export function substituteKey(el: Element, keyValue: string): void {

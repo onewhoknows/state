@@ -1,8 +1,8 @@
-// src/runtime/wire/wireEach/reorderRows.ts
+// src/runtime/wire/wireEach/reorderEachItems.ts
 
 import type { EachState } from '../../eachState.ts'
 
-export function reorderRows(
+export function reorderEachItems(
   wrapper: Element,
   state: EachState,
   newList: Array<Record<string, unknown>>,
@@ -11,8 +11,10 @@ export function reorderRows(
 
   for (const item of newList) {
     const keyValue = String(item[state.keyField])
-    const elements = state.rows.get(keyValue)
+    const elements = state.feEachItems.get(keyValue)
+
     if (!elements) continue
+
     for (const el of elements) {
       wrapper.insertBefore(el, state.template)
     }

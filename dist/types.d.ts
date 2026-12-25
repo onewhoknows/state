@@ -54,65 +54,65 @@ export type UpdateContext<T> = DomContext & {
 export type EventContext<E extends Element = Element, R = unknown, A extends Record<string, unknown> = Record<string, unknown>> = Omit<DomContext, 'el'> & {
     readonly __isEventContext: true;
     event: EventWith<E>;
-    row: R;
-    args: A;
+    feEachItem: R;
+    beArgs: A;
     el: E;
 };
 export type MountContext<E extends Element = Element, R = unknown, A extends Record<string, unknown> = Record<string, unknown>> = Omit<DomContext, 'el'> & {
     readonly __isMountContext: true;
-    row: R;
-    args: A;
+    feEachItem: R;
+    beArgs: A;
     el: E;
 };
 export type ChangeContext<E extends Element = Element, R = unknown, A extends Record<string, unknown> = Record<string, unknown>> = Omit<DomContext, 'el'> & {
     readonly __isChangeContext: true;
-    row: R;
-    args: A;
+    feEachItem: R;
+    beArgs: A;
     el: E;
 };
 export type EventListenerSpec = {
-    row?: unknown;
+    feEachItem?: unknown;
     el?: Element;
-    args?: Record<string, unknown>;
+    beArgs?: Record<string, unknown>;
 };
 export type MountListenerSpec = {
-    row?: unknown;
+    feEachItem?: unknown;
     el?: Element;
-    args?: Record<string, unknown>;
+    beArgs?: Record<string, unknown>;
 };
 export type ChangeListenerSpec = {
-    row?: unknown;
+    feEachItem?: unknown;
     el?: Element;
-    args?: Record<string, unknown>;
+    beArgs?: Record<string, unknown>;
 };
 export type ResolveSpecEl<S extends {
     el?: Element;
 }> = S extends {
     el: infer E extends Element;
 } ? E : Element;
-export type ResolveSpecRow<S extends {
-    row?: unknown;
+export type ResolveSpecEachItem<S extends {
+    feEachItem?: unknown;
 }> = S extends {
-    row: infer R;
+    feEachItem: infer R;
 } ? R : unknown;
-export type ResolveSpecArgs<S extends {
-    args?: Record<string, unknown>;
+export type ResolveSpecBeArgs<S extends {
+    beArgs?: Record<string, unknown>;
 }> = NonNullable<S extends {
-    args: infer A;
+    beArgs: infer A;
 } ? A : Record<string, unknown>>;
 export type EachField<V> = {
     readonly __kind: 'eachField';
     readonly __id: string;
-    readonly __rowKey: string | number;
+    readonly __eachItemKey: string | number;
     readonly __field: string;
     get(): V;
     subscribe(fn: (v: V) => void): () => void;
 };
-export type RowAccessor<T> = {
+export type EachItemAccessor<T> = {
     (): T;
     <K extends keyof T>(key: K): EachField<T[K]>;
-    readonly __kind: 'row';
-    readonly __rowKey: string | number;
+    readonly __kind: 'eachItem';
+    readonly __eachItemKey: string | number;
 };
 export type EachOptions<T> = {
     /** The list signal or computed. Rendered in array order. */
@@ -120,10 +120,10 @@ export type EachOptions<T> = {
     /** Field name used to extract unique keys for reconciliation. */
     key: keyof T;
     /**
-     * Render one row. Returns an element or fragment (multiple top-level elements).
-     * All top-level elements get `data-each-row="<keyValue>"`.
+     * Render one feEachItem. Returns an element or fragment (multiple top-level elements).
+     * All top-level elements get `data-each-item="<keyValue>"`.
      */
-    render: (row: RowAccessor<T>) => Child;
+    render: (feEachItem: EachItemAccessor<T>) => Child;
     /**
      * Wrapper element. Cloned with `data-state-each` + `data-state-key` + children.
      * Must be an element — fragments/text throw at runtime.
@@ -132,20 +132,20 @@ export type EachOptions<T> = {
 };
 export type ListenerOptions = Omit<AddEventListenerOptions, 'signal'>;
 export type OnEventOptions<A extends Record<string, unknown> = Record<string, unknown>> = {
-    args?: A;
+    beArgs?: A;
     options?: ListenerOptions | boolean;
-    row?: RowAccessor<any>;
+    feEachItem?: EachItemAccessor<any>;
 };
 export type OnMountOptions<A extends Record<string, unknown> = Record<string, unknown>> = {
-    args?: A;
-    row?: RowAccessor<any>;
+    beArgs?: A;
+    feEachItem?: EachItemAccessor<any>;
 };
 export type OnChangeOptions<A extends Record<string, unknown> = Record<string, unknown>> = {
-    args?: A;
-    row?: RowAccessor<any>;
+    beArgs?: A;
+    feEachItem?: EachItemAccessor<any>;
 };
 export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-export type ParsedRowField = {
+export type ParsedEachField = {
     keyValue: string;
     field: string;
 };
@@ -186,7 +186,7 @@ export type PersistInfo = {
     type: 'localStorage' | 'sessionStorage';
     key: string;
 };
-export type PersistConfig = {
+export type PersistOptions = {
     localStorage: string;
 } | {
     sessionStorage: string;
@@ -202,9 +202,9 @@ export type EachConfig<T> = {
     key: keyof T;
     /**
      * Render one row. Returns an element or fragment (multiple top-level
-     * elements). All top-level elements get `data-each-row="<keyValue>"`.
+     * elements). All top-level elements get `data-each-item="<keyValue>"`.
      */
-    render: (row: RowAccessor<T>) => Child;
+    render: (row: EachItemAccessor<T>) => Child;
     /**
      * Wrapper element. Cloned with `data-state-each` + `data-state-key` +
      * children (rows + template). If omitted, defaults to `<div />`.

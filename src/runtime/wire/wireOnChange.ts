@@ -48,8 +48,8 @@ export function wireOnChange(el: Element): void {
     html: domCtx.html,
     body: domCtx.body,
     el,
-    row,
-    args: actionArgs,
+    feEachItem: row,
+    beArgs: actionArgs,
     __isChangeContext: true,
   }
 

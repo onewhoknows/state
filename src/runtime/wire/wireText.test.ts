@@ -62,14 +62,14 @@ describe('wireText', () => {
     expect(el.textContent).toBe('')
   })
 
-  it('registers with the enclosing each wrapper for __row__: prefixed ids', async () => {
+  it('registers with the enclosing each wrapper for __each-item__: prefixed ids', async () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const text = document.createElement('span')
-    text.setAttribute('data-state-text', '__row__:a:name')
+    text.setAttribute('data-state-text', '__each-item__:a:name')
     row.appendChild(text)
     wrapper.appendChild(row)
     document.body.appendChild(wrapper)
@@ -92,7 +92,7 @@ describe('wireText', () => {
 
   it('skips row-field registration when there is no enclosing wrapper', () => {
     const text = document.createElement('span')
-    text.setAttribute('data-state-text', '__row__:a:name')
+    text.setAttribute('data-state-text', '__each-item__:a:name')
     document.body.appendChild(text)
 
     wireText(text)  // no closest([data-state-each]) — no-op
@@ -103,9 +103,9 @@ describe('wireText', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     const row = document.createElement('div')
-    row.setAttribute('data-each-row', 'a')
+    row.setAttribute('data-each-item', 'a')
     const text = document.createElement('span')
-    text.setAttribute('data-state-text', '__row__:a:name')
+    text.setAttribute('data-state-text', '__each-item__:a:name')
     row.appendChild(text)
     wrapper.appendChild(row)
     document.body.appendChild(wrapper)

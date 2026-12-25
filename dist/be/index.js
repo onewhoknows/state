@@ -1,8 +1,8 @@
-// src/be/parseRowFieldId.ts
-var ROW_FIELD_PREFIX = "__row__:";
-function parseRowFieldId(id) {
-  if (!id.startsWith(ROW_FIELD_PREFIX)) return null;
-  const rest = id.slice(ROW_FIELD_PREFIX.length);
+// src/be/parseEachFieldId.ts
+var EACH_FIELD_PREFIX = "__each-item__:";
+function parseEachFieldId(id) {
+  if (!id.startsWith(EACH_FIELD_PREFIX)) return null;
+  const rest = id.slice(EACH_FIELD_PREFIX.length);
   const lastColon = rest.lastIndexOf(":");
   if (lastColon === -1) return null;
   const keyValue = rest.slice(0, lastColon);
@@ -11,7 +11,7 @@ function parseRowFieldId(id) {
   return { keyValue, field };
 }
 function isRowFieldId(id) {
-  return id.startsWith(ROW_FIELD_PREFIX);
+  return id.startsWith(EACH_FIELD_PREFIX);
 }
 
 // src/fe/isStateValue.ts
@@ -29,14 +29,14 @@ function getId(x, bindingName) {
   );
 }
 
-// src/be/makeRow.ts
-function makeRow(keyValue, item) {
+// src/be/makeEachItem.ts
+function makeEachItem(keyValue, item) {
   const row = (key) => {
     if (key === void 0) return item;
     const field = {
       __kind: "eachField",
-      __id: `__row__:${keyValue}:${String(key)}`,
-      __rowKey: keyValue,
+      __id: `__each-item__:${keyValue}:${String(key)}`,
+      __eachItemKey: keyValue,
       __field: String(key),
       get: () => item[key],
       subscribe: () => () => {
@@ -46,17 +46,17 @@ function makeRow(keyValue, item) {
   };
   Object.assign(row, {
     __kind: "row",
-    __rowKey: keyValue
+    __eachItemKey: keyValue
   });
   return row;
 }
-function makeTemplateRow() {
+function makeTemplateEachItem() {
   const row = (key) => {
     if (key === void 0) return void 0;
     const field = {
       __kind: "eachField",
-      __id: `__row__:__KEY__:${String(key)}`,
-      __rowKey: "__KEY__",
+      __id: `__each-item__:__KEY__:${String(key)}`,
+      __eachItemKey: "__KEY__",
       __field: String(key),
       get: () => void 0,
       subscribe: () => () => {
@@ -66,7 +66,7 @@ function makeTemplateRow() {
   };
   Object.assign(row, {
     __kind: "row",
-    __rowKey: "__KEY__"
+    __eachItemKey: "__KEY__"
   });
   return row;
 }
@@ -119,13 +119,13 @@ function walkTopLevelElements(vnode, fn) {
   }
 }
 
-// src/be/each/renderRow.ts
-function renderRow(render, rowAccessor, rowKeyValue) {
+// src/be/each/renderEachItem.ts
+function renderEachItem(render, rowAccessor, rowKeyValue) {
   const vnode = render(rowAccessor);
   let hasElement = false;
   walkTopLevelElements(vnode, (el) => {
     hasElement = true;
-    el.props["data-each-row"] = rowKeyValue;
+    el.props["data-each-item"] = rowKeyValue;
   });
   if (!hasElement) {
     throw new Error(
@@ -166,13 +166,13 @@ function each(config) {
   const keyField = String(key);
   const items = list.get();
   validateKeys(items, keyField);
-  const rows = items.map((item) => {
+  const eachItems = items.map((item) => {
     const keyValue = item[keyField];
-    return renderRow(render, makeRow(keyValue, item), String(keyValue));
+    return renderEachItem(render, makeEachItem(keyValue, item), String(keyValue));
   });
-  const templateContent = renderRow(render, makeTemplateRow(), "__KEY__");
+  const templateContent = renderEachItem(render, makeTemplateEachItem(), "__KEY__");
   const template = /* @__PURE__ */ jsx2("template", { "data-each-template": "", children: templateContent });
-  return buildWrapper(wrapper, listId, keyField, rows, template);
+  return buildWrapper(wrapper, listId, keyField, eachItems, template);
 }
 
 // src/be/model.ts
@@ -194,7 +194,7 @@ function onChange(listener, config) {
 function onEvent(eventName, action, config) {
   const payload = {
     id: getId(action, "onEvent"),
-    args: config?.args ?? {}
+    beArgs: config?.beArgs ?? {}
   };
   const opts = config?.options;
   if (opts !== void 0) {
@@ -204,12 +204,10 @@ function onEvent(eventName, action, config) {
       payload.options = opts;
     }
   }
-  if (config?.row !== void 0) {
-    payload.row = true;
+  if (config?.feEachItem !== void 0) {
+    payload.feEachItem = true;
   }
-  return {
-    [`data-state-on-${eventName}`]: JSON.stringify(payload)
-  };
+  return { [`data-state-on-${eventName}`]: JSON.stringify(payload) };
 }
 
 // src/be/onMount.ts
@@ -257,14 +255,14 @@ function setText(source) {
   return { "data-state-text": getId(source, "setText") };
 }
 export {
-  ROW_FIELD_PREFIX,
+  EACH_FIELD_PREFIX,
   each,
   isRowFieldId,
   model,
   onChange,
   onEvent,
   onMount,
-  parseRowFieldId,
+  parseEachFieldId,
   setAttribute,
   setHtml,
   setSignal,

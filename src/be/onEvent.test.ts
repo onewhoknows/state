@@ -6,7 +6,7 @@ import { eventListener } from '../fe/eventListener.ts'
 import type {
   Action,
   EventContext,
-  RowAccessor,
+  EachItemAccessor,
 } from '../types.ts'
 
 // ─── mocks ───────────────────────────────────────────────────────────
@@ -33,29 +33,29 @@ function mockRowAction<
   >
 }
 
-function mockRow<T>(key: string): RowAccessor<T> {
-  const row = ((field?: keyof T): unknown => {
+function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
+  const feEachItem = ((field?: keyof T): unknown => {
     if (field === undefined) return undefined
     return {
       __kind: 'eachField',
-      __id: `__row__:${key}:${String(field)}`,
-      __rowKey: key,
+      __id: `__each-item__:${key}:${String(field)}`,
+      __eachItemKey: key,
       __field: String(field),
       get: () => undefined,
       subscribe: () => () => { },
     }
-  }) as unknown as RowAccessor<T>
-  Object.assign(row, { __kind: 'row', __rowKey: key })
-  return row
+  }) as unknown as EachItemAccessor<T>
+  Object.assign(feEachItem, { __kind: 'onEvent', __eachItemKey: key })
+  return feEachItem
 }
 
 // ─── basic ───────────────────────────────────────────────────────────
 
 describe('onEvent — basic', () => {
-  it('emits data-state-on-<eventName> with JSON payload (id + empty args)', () => {
+  it('emits data-state-on-<eventName> with JSON payload (id + empty beArgs)', () => {
     expect(onEvent('click', mockAction<HTMLButtonElement>('home.click')))
       .toEqual({
-        'data-state-on-click': JSON.stringify({ id: 'home.click', args: {} }),
+        'data-state-on-click': JSON.stringify({ id: 'home.click', beArgs: {} }),
       })
   })
 
@@ -90,57 +90,57 @@ describe('onEvent — basic', () => {
 describe('onEvent — element constraint', () => {
   it('accepts HTMLButtonElement', () => {
     expect(onEvent('click', mockAction<HTMLButtonElement>('a')))
-      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'a', args: {} }) })
+      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'a', beArgs: {} }) })
   })
 
   it('accepts HTMLInputElement', () => {
     expect(onEvent('input', mockAction<HTMLInputElement>('b')))
-      .toEqual({ 'data-state-on-input': JSON.stringify({ id: 'b', args: {} }) })
+      .toEqual({ 'data-state-on-input': JSON.stringify({ id: 'b', beArgs: {} }) })
   })
 
   it('accepts SVGElement', () => {
     expect(onEvent('click', mockAction<SVGElement>('c')))
-      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'c', args: {} }) })
+      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'c', beArgs: {} }) })
   })
 
   it('accepts HTMLFormElement', () => {
     expect(onEvent('submit', mockAction<HTMLFormElement>('d')))
-      .toEqual({ 'data-state-on-submit': JSON.stringify({ id: 'd', args: {} }) })
+      .toEqual({ 'data-state-on-submit': JSON.stringify({ id: 'd', beArgs: {} }) })
   })
 
   it('accepts generic HTMLElement', () => {
     expect(onEvent('click', mockAction<HTMLElement>('e')))
-      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'e', args: {} }) })
+      .toEqual({ 'data-state-on-click': JSON.stringify({ id: 'e', beArgs: {} }) })
   })
 })
 
-// ─── args ────────────────────────────────────────────────────────────
+// ─── beArgs ────────────────────────────────────────────────────────────
 
-describe('onEvent — args', () => {
-  it('emits args object in the payload', () => {
+describe('onEvent — beArgs', () => {
+  it('emits beArgs object in the payload', () => {
     const result = onEvent(
       'click',
       mockAction<HTMLButtonElement, { id: number }>('home.deleteTodo'),
-      { args: { id: 42 } },
+      { beArgs: { id: 42 } },
     )
     expect(result).toEqual({
       'data-state-on-click': JSON.stringify({
         id: 'home.deleteTodo',
-        args: { id: 42 },
+        beArgs: { id: 42 },
       }),
     })
   })
 
-  it('emits multiple args in the object', () => {
+  it('emits multiple beArgs in the object', () => {
     const result = onEvent(
       'click',
       mockAction<HTMLButtonElement, { greeting: string; count: number }>('home.log'),
-      { args: { greeting: 'hello', count: 1 } },
+      { beArgs: { greeting: 'hello', count: 1 } },
     )
     expect(result).toEqual({
       'data-state-on-click': JSON.stringify({
         id: 'home.log',
-        args: { greeting: 'hello', count: 1 },
+        beArgs: { greeting: 'hello', count: 1 },
       }),
     })
   })
@@ -156,7 +156,7 @@ describe('onEvent — listener options', () => {
     expect(result).toEqual({
       'data-state-on-scroll': JSON.stringify({
         id: 'home.scroll',
-        args: {},
+        beArgs: {},
         options: { passive: true },
       }),
     })
@@ -169,7 +169,7 @@ describe('onEvent — listener options', () => {
     expect(result).toEqual({
       'data-state-on-click': JSON.stringify({
         id: 'home.click',
-        args: {},
+        beArgs: {},
         options: { capture: true },
       }),
     })
@@ -180,7 +180,7 @@ describe('onEvent — listener options', () => {
       options: false,
     })
     expect(result).toEqual({
-      'data-state-on-click': JSON.stringify({ id: 'home.click', args: {} }),
+      'data-state-on-click': JSON.stringify({ id: 'home.click', beArgs: {} }),
     })
   })
 
@@ -189,135 +189,135 @@ describe('onEvent — listener options', () => {
       options: {},
     })
     expect(result).toEqual({
-      'data-state-on-click': JSON.stringify({ id: 'home.click', args: {} }),
+      'data-state-on-click': JSON.stringify({ id: 'home.click', beArgs: {} }),
     })
   })
 
-  it('emits args and options together', () => {
+  it('emits beArgs and options together', () => {
     const result = onEvent(
       'click',
       mockAction<HTMLButtonElement, { id: number }>('home.delete'),
-      { args: { id: 1 }, options: { once: true } },
+      { beArgs: { id: 1 }, options: { once: true } },
     )
     expect(result).toEqual({
       'data-state-on-click': JSON.stringify({
         id: 'home.delete',
-        args: { id: 1 },
+        beArgs: { id: 1 },
         options: { once: true },
       }),
     })
   })
 })
 
-// ─── row support ─────────────────────────────────────────────────────
+// ─── feEachItem support ─────────────────────────────────────────────────────
 
-describe('onEvent — row support', () => {
-  it('emits row: true when row is provided', () => {
+describe('onEvent — feEachItem support', () => {
+  it('emits feEachItem: true when feEachItem is provided', () => {
     const act = mockRowAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
-    const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act, { row })
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    const result = onEvent('click', act, { feEachItem })
     const payload = JSON.parse(
       (result as { 'data-state-on-click': string })['data-state-on-click'],
     )
-    expect(payload.row).toBe(true)
+    expect(payload.feEachItem).toBe(true)
     expect(payload.id).toBe('home.deleteTodo')
-    expect(payload.args).toEqual({})
+    expect(payload.beArgs).toEqual({})
   })
 
-  it('emits row: true alongside args object', () => {
+  it('emits feEachItem: true alongside beArgs object', () => {
     const act = mockRowAction<HTMLButtonElement, { id: string }, { extra: string }>(
       'home.deleteTodo',
     )
-    const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act, { row, args: { extra: 'x' } })
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    const result = onEvent('click', act, { feEachItem, beArgs: { extra: 'x' } })
     const payload = JSON.parse(
       (result as { 'data-state-on-click': string })['data-state-on-click'],
     )
-    expect(payload.row).toBe(true)
-    expect(payload.args).toEqual({ extra: 'x' })
+    expect(payload.feEachItem).toBe(true)
+    expect(payload.beArgs).toEqual({ extra: 'x' })
   })
 
-  it('emits row: true alongside options', () => {
+  it('emits feEachItem: true alongside options', () => {
     const act = mockRowAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
-    const row = mockRow<{ id: string }>('abc')
-    const result = onEvent('click', act, { row, options: { once: true } })
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    const result = onEvent('click', act, { feEachItem, options: { once: true } })
     const payload = JSON.parse(
       (result as { 'data-state-on-click': string })['data-state-on-click'],
     )
-    expect(payload.row).toBe(true)
+    expect(payload.feEachItem).toBe(true)
     expect(payload.options).toEqual({ once: true })
   })
 
-  it('emits row: true alongside args and options together', () => {
+  it('emits feEachItem: true alongside beArgs and options together', () => {
     const act = mockRowAction<HTMLButtonElement, { id: string }, { extra: string }>(
       'home.deleteTodo',
     )
-    const row = mockRow<{ id: string }>('abc')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
     const result = onEvent('click', act, {
-      row,
-      args: { extra: 'x' },
+      feEachItem,
+      beArgs: { extra: 'x' },
       options: { once: true },
     })
     const payload = JSON.parse(
       (result as { 'data-state-on-click': string })['data-state-on-click'],
     )
-    expect(payload.row).toBe(true)
-    expect(payload.args).toEqual({ extra: 'x' })
+    expect(payload.feEachItem).toBe(true)
+    expect(payload.beArgs).toEqual({ extra: 'x' })
     expect(payload.options).toEqual({ once: true })
   })
 
-  it('rejects zero-arg action when row is provided (compile-time)', () => {
+  it('rejects zero-arg action when feEachItem is provided (compile-time)', () => {
     const act = mockAction<HTMLButtonElement>('home.noop')
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
-  it('rejects action with mismatched row type (compile-time)', () => {
+  it('rejects action with mismatched feEachItem type (compile-time)', () => {
     const act = mockRowAction<HTMLButtonElement, { wrong: number }>('home.wrong')
-    const row = mockRow<{ id: string }>('abc')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
     // @ts-expect-error — T = { id: string } but action expects { wrong: number }
-    expect(() => onEvent('click', act, { row })).not.toThrow()
+    expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
-  it('rejects eventListener without row spec when row is provided (compile-time)', () => {
+  it('rejects eventListener without feEachItem spec when feEachItem is provided (compile-time)', () => {
     const act = Object.assign(eventListener(() => { }), { __id: 'home.noop' } as const)
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts eventListener with matching row spec', () => {
+  it('accepts eventListener with matching feEachItem spec', () => {
     const act = Object.assign(
-      eventListener<{ row: { id: string } }>(({ row }) => {
-        void row.id
+      eventListener<{ feEachItem: { id: string } }>(({ feEachItem }) => {
+        void feEachItem.id
       }),
-      { __id: 'home.row' } as const,
+      { __id: 'home.feEachItem' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem <{ id: string }>('abc')
+    expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts eventListener with row + args spec', () => {
+  it('accepts eventListener with feEachItem + beArgs spec', () => {
     const act = Object.assign(
-      eventListener<{ row: { id: string }; args: { extra: string } }>(
-        ({ row, args }) => {
-          void row.id
-          void args.extra
+      eventListener<{ feEachItem: { id: string }; beArgs: { extra: string } }>(
+        ({ feEachItem, beArgs }) => {
+          void feEachItem.id
+          void beArgs.extra
         },
       ),
-      { __id: 'home.row' } as const,
+      { __id: 'home.feEachItem' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', act, { row, args: { extra: 'x' } })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onEvent('click', act, { feEachItem, beArgs: { extra: 'x' } })).not.toThrow()
   })
 
-  it('accepts eventListener with args spec only', () => {
+  it('accepts eventListener with beArgs spec only', () => {
     const act = Object.assign(
-      eventListener<{ args: { id: number } }>(({ args }) => {
-        void args.id
+      eventListener<{ beArgs: { id: number } }>(({ beArgs }) => {
+        void beArgs.id
       }),
       { __id: 'home.log' } as const,
     )
-    expect(() => onEvent('click', act, { args: { id: 42 } })).not.toThrow()
+    expect(() => onEvent('click', act, { beArgs: { id: 42 } })).not.toThrow()
   })
 })
 
@@ -336,10 +336,10 @@ describe('onEvent — runtime guard', () => {
       .toThrow(/@onewhoknows\/state\/compiled/)
   })
 
-  it('throws when a raw action is given with row', () => {
-    const raw = eventListener<{ row: { id: string } }>(() => { })
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onEvent('click', raw, { row }))
+  it('throws when a raw action is given with feEachItem', () => {
+    const raw = eventListener<{ feEachItem: { id: string } }>(() => { })
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onEvent('click', raw, { feEachItem }))
       .toThrow(/@onewhoknows\/state\/onEvent/)
   })
 })

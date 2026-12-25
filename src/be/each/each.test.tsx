@@ -25,7 +25,7 @@ function collectElements(vnode: any): any[] {
 // ─── basic end-to-end ────────────────────────────────────────────────
 
 describe('each — basic integration', () => {
-  it('renders one row per item with data-each-row attributes', () => {
+  it('renders one row per item with data-each-item attributes', () => {
     const list = setupList([
       { id: 'a', name: 'Alice', count: 1 },
       { id: 'b', name: 'Bob', count: 2 },
@@ -38,8 +38,8 @@ describe('each — basic integration', () => {
 
     const rows = vnode.children.slice(0, -1)
     expect(rows).toHaveLength(2)
-    expect(rows[0].props['data-each-row']).toBe('a')
-    expect(rows[1].props['data-each-row']).toBe('b')
+    expect(rows[0].props['data-each-item']).toBe('a')
+    expect(rows[1].props['data-each-item']).toBe('b')
   })
 
   it('sets data-state-each and data-state-key on the wrapper', () => {
@@ -68,7 +68,7 @@ describe('each — basic integration', () => {
 
     const templateElements = collectElements(template.children)
     expect(templateElements).toHaveLength(1)
-    expect(templateElements[0].props['data-each-row']).toBe('__KEY__')
+    expect(templateElements[0].props['data-each-item']).toBe('__KEY__')
   })
 
   it('renders only the template for an empty list', () => {
@@ -101,7 +101,7 @@ describe('each — basic integration', () => {
 // ─── fragment rows ───────────────────────────────────────────────────
 
 describe('each — fragment rows', () => {
-  it('applies data-each-row to all top-level elements of a fragment', () => {
+  it('applies data-each-item to all top-level elements of a fragment', () => {
     const list = setupList([{ id: 'a', name: 'Alice', count: 1 }])
     const vnode = each({
       list,
@@ -117,8 +117,8 @@ describe('each — fragment rows', () => {
     const rows = vnode.children.slice(0, -1)
     expect(rows).toHaveLength(1)
     expect(rows[0].tag).toBe(Fragment)
-    expect(rows[0].children[0].props['data-each-row']).toBe('a')
-    expect(rows[0].children[1].props['data-each-row']).toBe('a')
+    expect(rows[0].children[0].props['data-each-item']).toBe('a')
+    expect(rows[0].children[1].props['data-each-item']).toBe('a')
   })
 
   it('handles deeply nested fragments', () => {
@@ -139,8 +139,8 @@ describe('each — fragment rows', () => {
     const rows = vnode.children.slice(0, -1)
     const elements = collectElements(rows[0])
     expect(elements).toHaveLength(2)
-    expect(elements[0].props['data-each-row']).toBe('a')
-    expect(elements[1].props['data-each-row']).toBe('a')
+    expect(elements[0].props['data-each-item']).toBe('a')
+    expect(elements[1].props['data-each-item']).toBe('a')
   })
 })
 
@@ -173,7 +173,7 @@ describe('each — wrapper integration', () => {
 
     expect(vnode.children).toHaveLength(3)
     expect(vnode.children[0].props['class']).toBe('header')
-    expect(vnode.children[1].props['data-each-row']).toBe('a')
+    expect(vnode.children[1].props['data-each-item']).toBe('a')
   })
 
   it('uses a default <div> wrapper when none is provided', () => {
@@ -206,8 +206,8 @@ describe('each — numeric and boolean keys', () => {
     }) as any
 
     const rows = vnode.children.slice(0, -1)
-    expect(rows[0].props['data-each-row']).toBe('1')
-    expect(rows[1].props['data-each-row']).toBe('2')
+    expect(rows[0].props['data-each-item']).toBe('1')
+    expect(rows[1].props['data-each-item']).toBe('2')
   })
 
   it('works with boolean key values', () => {
@@ -224,8 +224,8 @@ describe('each — numeric and boolean keys', () => {
     }) as any
 
     const rows = vnode.children.slice(0, -1)
-    expect(rows[0].props['data-each-row']).toBe('false')
-    expect(rows[1].props['data-each-row']).toBe('true')
+    expect(rows[0].props['data-each-item']).toBe('false')
+    expect(rows[1].props['data-each-item']).toBe('true')
   })
 
   it('accepts numeric zero as a key', () => {
@@ -238,7 +238,7 @@ describe('each — numeric and boolean keys', () => {
       render: (row) => <div>{row('name').get()}</div>,
     }) as any
 
-    expect(vnode.children[0].props['data-each-row']).toBe('0')
+    expect(vnode.children[0].props['data-each-item']).toBe('0')
   })
 
   it('accepts distinct keys that map to distinct strings', () => {
@@ -256,7 +256,7 @@ describe('each — numeric and boolean keys', () => {
     }) as any
 
     const rows = vnode.children.slice(0, -1)
-    expect(rows.map((r: any) => r.props['data-each-row'])).toEqual(['a', '1', 'true'])
+    expect(rows.map((r: any) => r.props['data-each-item'])).toEqual(['a', '1', 'true'])
   })
 })
 
@@ -307,7 +307,7 @@ describe('each — validation ordering', () => {
 // ─── integration — error propagation from child modules ──────────────
 
 describe('each — error propagation', () => {
-  it('propagates renderRow errors for real rows', () => {
+  it('propagates renderEachItem errors for real rows', () => {
     const list = setupList([{ id: 'a', name: 'Alice', count: 1 }])
     expect(() => each({
       list,
@@ -316,12 +316,12 @@ describe('each — error propagation', () => {
     })).toThrow(/render must return an element or fragment/)
   })
 
-  it('propagates renderRow errors for the template row', () => {
+  it('propagates renderEachItem errors for the template row', () => {
     const list = setupList([{ id: 'a', name: 'Alice', count: 1 }])
     expect(() => each({
       list,
       key: 'id',
-      render: (row) => row.__rowKey === '__KEY__' ? null as any : <div />,
+      render: (row) => row.__eachItemKey === '__KEY__' ? null as any : <div />,
     })).toThrow(/render must return an element or fragment/)
   })
 

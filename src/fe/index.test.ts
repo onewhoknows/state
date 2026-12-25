@@ -23,7 +23,7 @@ import type { // This `import type` fails to compile if any requdtype is missing
   ResolveSpecRow,
   ResolveSpecArgs,
   EachField,
-  RowAccessor,
+  EachItemAccessor,
   CreateSignalsOptions,
   MoveTarget,
 } from './index.ts'

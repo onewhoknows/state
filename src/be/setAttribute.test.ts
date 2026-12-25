@@ -53,15 +53,15 @@ describe('setAttribute — static value', () => {
   it('accepts EachField conditions', () => {
     const field: EachField<boolean> = {
       __kind: 'eachField',
-      __id: '__row__:abc:isPositive',
-      __rowKey: 'abc',
+      __id: '__each-item__:abc:isPositive',
+      __eachItemKey: 'abc',
       __field: 'isPositive',
       get: () => true,
       subscribe: () => () => { },
     }
     expect(setAttribute(field, 'class', 'positive')).toEqual({
       'data-state-attribute': JSON.stringify({
-        condition: '__row__:abc:isPositive',
+        condition: '__each-item__:abc:isPositive',
         name: 'class',
         value: 'positive',
       }),
@@ -71,25 +71,25 @@ describe('setAttribute — static value', () => {
   it('accepts EachField dynamic values', () => {
     const cond: EachField<boolean> = {
       __kind: 'eachField',
-      __id: '__row__:abc:active',
-      __rowKey: 'abc',
+      __id: '__each-item__:abc:active',
+      __eachItemKey: 'abc',
       __field: 'active',
       get: () => true,
       subscribe: () => () => { },
     }
     const value: EachField<string> = {
       __kind: 'eachField',
-      __id: '__row__:abc:title',
-      __rowKey: 'abc',
+      __id: '__each-item__:abc:title',
+      __eachItemKey: 'abc',
       __field: 'title',
       get: () => 'hi',
       subscribe: () => () => { },
     }
     expect(setAttribute(cond, 'title', value)).toEqual({
       'data-state-attribute': JSON.stringify({
-        condition: '__row__:abc:active',
+        condition: '__each-item__:abc:active',
         name: 'title',
-        valueSignal: '__row__:abc:title',
+        valueSignal: '__each-item__:abc:title',
       }),
     })
   })

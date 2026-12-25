@@ -2,7 +2,7 @@
 //
 // Shared row resolver for wireOnEvent / wireOnMount / wireOnChange.
 // Given an element inside an `each` row, resolves the current row item via:
-//   1. closest('[data-each-row]') → rowKey
+//   1. closest('[data-each-item]') → rowKey
 //   2. closest('[data-state-each]') → EachState
 //   3. O(1) lookup via itemsByKey (fallback to O(n) list scan)
 //
@@ -12,9 +12,9 @@ import { lookup } from '../registry.ts'
 import { getEachState } from '../eachState.ts'
 
 export function resolveRowFromElement(el: Element): unknown {
-  const rowEl = el.closest('[data-each-row]')
+  const rowEl = el.closest('[data-each-item]')
   if (!rowEl) return undefined
-  const rowKey = rowEl.getAttribute('data-each-row')
+  const rowKey = rowEl.getAttribute('data-each-item')
   if (!rowKey) return undefined
   const wrapper = el.closest('[data-state-each]')
   if (!wrapper) return undefined

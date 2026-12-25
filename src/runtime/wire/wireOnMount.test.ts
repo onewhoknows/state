@@ -14,22 +14,22 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-function setupRow(el: Element, keyValue: string): Element {
+function setupEachItem(el: Element, keyValue: string): Element {
   const wrapper = document.createElement('div')
   wrapper.setAttribute('data-state-each', 'test.list')
   wrapper.setAttribute('data-state-key', 'id')
 
-  const row = document.createElement('div')
-  row.setAttribute('data-each-row', keyValue)
-  row.appendChild(el)
-  wrapper.appendChild(row)
+  const eachItem = document.createElement('div')
+  eachItem.setAttribute('data-each-item', keyValue)
+  eachItem.appendChild(el)
+  wrapper.appendChild(eachItem)
   document.body.appendChild(wrapper)
 
   setEachState(wrapper, {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    rows: new Map([[keyValue, [row]]]),
+    feEachItems: new Map([[keyValue, [eachItem]]]),
     bindings: new Map(),
     lastItems: new Map(),
   })
@@ -43,7 +43,7 @@ describe('wireOnMount — basic', () => {
     const a = Object.assign(mountListener(handler), { __id: 'home.install' } as const)
     register({ install: a })
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.install', args: {} }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.install', beArgs: {} }))
     wireOnMount(el)
 
     expect(handler).toHaveBeenCalledTimes(1)
@@ -53,27 +53,27 @@ describe('wireOnMount — basic', () => {
     expect(ctx.html).toBe(document.documentElement)
     expect(ctx.body).toBe(document.body)
     expect(ctx.el).toBe(el)
-    expect(ctx.args).toEqual({})
-    expect(ctx.row).toBeUndefined()
+    expect(ctx.beArgs).toEqual({})
+    expect(ctx.feEachItem).toBeUndefined()
   })
 
-  it('passes args object from the payload into ctx.args', () => {
+  it('passes beArgs object from the payload into ctx.beArgs', () => {
     const handler = vi.fn()
     const a = Object.assign(mountListener(handler), { __id: 'home.install' } as const)
     register({ install: a })
     const el = document.createElement('div')
     el.setAttribute(
       'data-state-on-mount',
-      JSON.stringify({ id: 'home.install', args: { greeting: 'hello', count: 42 } }),
+      JSON.stringify({ id: 'home.install', beArgs: { greeting: 'hello', count: 42 } }),
     )
     wireOnMount(el)
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.args).toEqual({ greeting: 'hello', count: 42 })
+    expect(ctx.beArgs).toEqual({ greeting: 'hello', count: 42 })
   })
 
-  it('defaults args to {} when missing from payload', () => {
+  it('defaults beArgs to {} when missing from payload', () => {
     const handler = vi.fn()
     const a = Object.assign(mountListener(handler), { __id: 'home.install' } as const)
     register({ install: a })
@@ -83,24 +83,24 @@ describe('wireOnMount — basic', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.args).toEqual({})
+    expect(ctx.beArgs).toEqual({})
   })
 
-  it('falls back to {} when args is an array (defensive — old serialization)', () => {
+  it('falls back to {} when beArgs is an array (defensive — old serialization)', () => {
     const handler = vi.fn()
     const a = Object.assign(mountListener(handler), { __id: 'home.install' } as const)
     register({ install: a })
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.install', args: ['old', 'array'] }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.install', beArgs: ['old', 'array'] }))
     wireOnMount(el)
 
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.args).toEqual({})
+    expect(ctx.beArgs).toEqual({})
   })
 })
 
-describe('wireOnMount — row support', () => {
-  it('resolves the current row item via ctx.row', () => {
+describe('wireOnMount — feEachItem support', () => {
+  it('resolves the current eachItem item via ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -110,17 +110,17 @@ describe('wireOnMount — row support', () => {
     register({ install: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'test.install', args: {}, row: true }))
-    setupRow(el, 'a')
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'test.install', beArgs: {}, feEachItem: true }))
+    setupEachItem(el, 'a')
 
     wireOnMount(el)
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
   })
 
-  it('passes args object alongside row', () => {
+  it('passes beArgs object alongside feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -132,24 +132,24 @@ describe('wireOnMount — row support', () => {
     const el = document.createElement('div')
     el.setAttribute(
       'data-state-on-mount',
-      JSON.stringify({ id: 'test.install', args: { key: 'value' }, row: true }),
+      JSON.stringify({ id: 'test.install', beArgs: { key: 'value' }, feEachItem: true }),
     )
-    setupRow(el, 'a')
+    setupEachItem(el, 'a')
 
     wireOnMount(el)
 
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
-    expect(ctx.args).toEqual({ key: 'value' })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    expect(ctx.beArgs).toEqual({ key: 'value' })
   })
 
-  it('skips firing when row resolution fails (no enclosing each)', () => {
+  it('skips firing when feEachItem resolution fails (no enclosing each)', () => {
     const handler = vi.fn()
     const a = Object.assign(mountListener(handler), { __id: 'test.install' } as const)
     register({ install: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'test.install', args: {}, row: true }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'test.install', beArgs: {}, feEachItem: true }))
     document.body.appendChild(el)
 
     wireOnMount(el)
@@ -157,7 +157,7 @@ describe('wireOnMount — row support', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('skips firing when the row was removed from the list', () => {
+  it('skips firing when the feEachItem was removed from the list', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -167,8 +167,8 @@ describe('wireOnMount — row support', () => {
     register({ install: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'test.install', args: {}, row: true }))
-    setupRow(el, 'a')
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'test.install', beArgs: {}, feEachItem: true }))
+    setupEachItem(el, 'a')
 
     list.set([])  // remove the item before wire
     wireOnMount(el)
@@ -192,13 +192,13 @@ describe('wireOnMount — invalid payloads', () => {
 
   it('skips when id is not a string', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 123, args: {} }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 123, beArgs: {} }))
     expect(() => wireOnMount(el)).not.toThrow()
   })
 
   it('skips when the action is not found', () => {
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'nonexistent', args: {} }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'nonexistent', beArgs: {} }))
     expect(() => wireOnMount(el)).not.toThrow()
   })
 
@@ -207,7 +207,7 @@ describe('wireOnMount — invalid payloads', () => {
     register({ num: s })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.num', args: {} }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.num', beArgs: {} }))
     expect(() => wireOnMount(el)).not.toThrow()
   })
 })

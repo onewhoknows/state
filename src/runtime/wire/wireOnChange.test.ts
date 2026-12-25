@@ -21,7 +21,7 @@ function setupRow(el: Element, keyValue: string): Element {
   wrapper.setAttribute('data-state-key', 'id')
 
   const row = document.createElement('div')
-  row.setAttribute('data-each-row', keyValue)
+  row.setAttribute('data-each-item', keyValue)
   row.appendChild(el)
   wrapper.appendChild(row)
   document.body.appendChild(wrapper)
@@ -30,7 +30,7 @@ function setupRow(el: Element, keyValue: string): Element {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    rows: new Map([[keyValue, [row]]]),
+    feEachItems: new Map([[keyValue, [row]]]),
     bindings: new Map(),
     lastItems: new Map(),
   })
@@ -53,8 +53,8 @@ describe('wireOnChange — basic', () => {
     expect(ctx.doc).toBe(document)
     expect(ctx.win).toBe(window)
     expect(ctx.el).toBe(el)
-    expect(ctx.args).toEqual({})
-    expect(ctx.row).toBeUndefined()
+    expect(ctx.beArgs).toEqual({})
+    expect(ctx.feEachItem).toBeUndefined()
   })
 
   it('fires again when a tracked signal changes', () => {
@@ -138,7 +138,7 @@ describe('wireOnChange — args', () => {
     wireOnChange(el)
 
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.args).toEqual({ prefix: 'Total:', suffix: '!' })
+    expect(ctx.beArgs).toEqual({ prefix: 'Total:', suffix: '!' })
   })
 
   it('falls back to {} when args is an array (defensive)', () => {
@@ -151,7 +151,7 @@ describe('wireOnChange — args', () => {
     wireOnChange(el)
 
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.args).toEqual({})
+    expect(ctx.beArgs).toEqual({})
   })
 })
 
@@ -173,7 +173,7 @@ describe('wireOnChange — row support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alice', sum: 5 })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice', sum: 5 })
   })
 
   it('passes args object alongside row', () => {
@@ -192,8 +192,8 @@ describe('wireOnChange — row support', () => {
     wireOnChange(el)
 
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.row).toEqual({ id: 'a', name: 'Alice' })
-    expect(ctx.args).toEqual({ prefix: 'Hi' })
+    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    expect(ctx.beArgs).toEqual({ prefix: 'Hi' })
   })
 
   it('sets row to undefined when no enclosing row exists', () => {
@@ -208,7 +208,7 @@ describe('wireOnChange — row support', () => {
     wireOnChange(el)
 
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.row).toBeUndefined()
+    expect(ctx.feEachItem).toBeUndefined()
   })
 })
 

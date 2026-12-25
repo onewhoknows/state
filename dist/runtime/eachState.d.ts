@@ -10,7 +10,7 @@ export type EachState = {
     /** Template element for cloning new rows */
     template: HTMLTemplateElement | null;
     /** keyValue → top-level row elements */
-    rows: Map<string, Element[]>;
+    feEachItems: Map<string, Element[]>;
     /** keyValue → bindings registered by bindings inside the row */
     bindings: Map<string, EachBinding[]>;
     /** keyValue → last-seen item reference (for change detection) */

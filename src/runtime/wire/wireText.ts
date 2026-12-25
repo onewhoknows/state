@@ -5,7 +5,7 @@
 
 import { lookup } from '../registry.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
-import { parseRowFieldId } from '../../be/parseRowFieldId.ts'
+import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 
 const TEXT_ATTR = 'data-state-text'
 
@@ -13,7 +13,7 @@ export function wireText(el: Element): void {
   const id = el.getAttribute(TEXT_ATTR)
   if (!id) return
 
-  const parsed = parseRowFieldId(id)
+  const parsed = parseEachFieldId(id)
   if (parsed) {
     const wrapper = el.closest('[data-state-each]')
     if (!wrapper) return

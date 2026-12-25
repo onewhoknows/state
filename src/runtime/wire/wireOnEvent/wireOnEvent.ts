@@ -31,37 +31,40 @@ export function wireOnEvent(el: Element): void {
     if (typeof payload.id !== 'string') continue
 
     const actionId = payload.id
-    const rawArgs = payload.args
-    const actionArgs: Record<string, unknown> =
-      rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
-        ? (rawArgs as Record<string, unknown>)
-        : {}
+
+    const beArgs: Record<string, unknown> = payload.beArgs && typeof payload.beArgs === 'object' && !Array.isArray(payload.beArgs)
+      ? (payload.beArgs as Record<string, unknown>)
+      : {}
+
     const options = payload.options as AddEventListenerOptions | undefined
-    const hasRow = payload.row === true
+    const hasFeEachItem = payload.feEachItem === true
 
     const listener = (e: Event) => {
       const action = lookup(actionId)
       if (!action || action.__kind !== 'action') return
 
-      let row: unknown = undefined
-      if (hasRow) {
-        row = resolveCurrentRowItem(e)
-        if (row === undefined) return
+      let feEachItem: unknown = undefined
+
+      if (hasFeEachItem) {
+        feEachItem = resolveCurrentRowItem(e)
+        if (feEachItem === undefined) return
       }
 
       const domCtx = makeDomContext(el)
+
       const ctx: EventContext<Element, unknown, Record<string, unknown>> = {
+        el,
+        beArgs,
+        feEachItem,
         doc: domCtx.doc,
         win: domCtx.win,
         html: domCtx.html,
         body: domCtx.body,
-        el,
-        event: e as EventWith<Element>,
-        row,
-        args: actionArgs,
         __isEventContext: true,
-      }
-        ; (action as (ctx: EventContext) => void)(ctx)
+        event: e as EventWith<Element>,
+      };
+
+      (action as (ctx: EventContext) => void)(ctx);
     }
 
     if (options && Object.keys(options).length > 0) {

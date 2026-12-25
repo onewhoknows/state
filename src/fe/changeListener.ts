@@ -1,18 +1,4 @@
 // src/fe/changeListener.ts
-//
-// Reactive side-effect listener. On first call (from wireOnChange) it runs
-// withTracking to collect signal dependencies, subscribes to each, and
-// returns unsubscribe handles (stored on the element by wireOnChange for
-// HMR rewire). Subsequent calls just fire fn.
-//
-// Public type is `Action<[ChangeContext], void>` — the unsubscribe return
-// value is a runtime detail consumed by wireOnChange via a cast. Consumers
-// don't see the (() => void)[] in the type.
-//
-// Spec-based generics:
-//   changeListener<{ row: Calculation }>(({ row, ... }) => ...)
-//   changeListener<{ el: HTMLDivElement }>(({ el }) => ...)
-//   changeListener((ctx) => ...)
 
 import { withTracking } from './tracking.ts'
 import { makeDomContext } from './makeDomContext.ts'
@@ -21,18 +7,18 @@ import type {
   ChangeContext,
   ChangeListenerSpec,
   ResolveSpecEl,
-  ResolveSpecRow,
-  ResolveSpecArgs,
   Source,
+  ResolveSpecBeArgs,
+  ResolveSpecEachItem,
 } from '../types.ts'
 
 export function changeListener<S extends ChangeListenerSpec = {}>(
-  fn: (ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>) => void,
-): Action<[ChangeContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>], void> {
+  fn: (ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>) => void,
+): Action<[ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void> {
   let isSetup = false
 
   const wrapped = (
-    ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>,
+    ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>,
   ): (() => void)[] => {
     if (isSetup) {
       fn(ctx)
@@ -51,11 +37,11 @@ export function changeListener<S extends ChangeListenerSpec = {}>(
         const domCtx = makeDomContext(ctx.el)
         fn({
           ...domCtx,
-          row: ctx.row,
-          args: ctx.args,
+          feEachItem: ctx.feEachItem,
+          beArgs: ctx.beArgs,
           el: ctx.el,
           __isChangeContext: true,
-        } as ChangeContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>)
+        } as ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>)
       })
       unsubs.push(unsub)
     }
@@ -63,7 +49,7 @@ export function changeListener<S extends ChangeListenerSpec = {}>(
   }
 
   return Object.assign(wrapped, { __kind: 'action' as const }) as Action<
-    [ChangeContext<ResolveSpecEl<S>, ResolveSpecRow<S>, ResolveSpecArgs<S>>],
+    [ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>],
     void
   >
 }

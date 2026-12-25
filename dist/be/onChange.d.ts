@@ -1,4 +1,4 @@
-import type { Action, ChangeContext, RowAccessor } from '../types.ts';
+import type { Action, ChangeContext, EachItemAccessor } from '../types.ts';
 export declare function onChange<E extends Element, A extends Record<string, unknown> = Record<string, unknown>>(listener: Action<[ChangeContext<E, unknown, A>], void>, config?: {
     args?: A;
     row?: never;
@@ -6,7 +6,7 @@ export declare function onChange<E extends Element, A extends Record<string, unk
     'data-state-on-change': string;
 };
 export declare function onChange<E extends Element, T, A extends Record<string, unknown> = Record<string, unknown>>(listener: Action<[ChangeContext<E, T, A>], void>, config: {
-    row: RowAccessor<T>;
+    row: EachItemAccessor<T>;
     args?: A;
 }): {
     'data-state-on-change': string;

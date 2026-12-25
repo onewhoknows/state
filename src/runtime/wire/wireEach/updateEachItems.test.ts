@@ -1,7 +1,7 @@
-// src/runtime/wire/wireEach/updateRows.test.ts
+// src/runtime/wire/wireEach/updateEachItems.test.ts
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { updateRows } from './updateRows.ts'
+import { updateEachItems } from './updateEachItems.ts'
 import type { EachState } from '../../eachState.ts'
 
 function freshState(): EachState {
@@ -15,7 +15,7 @@ function freshState(): EachState {
   }
 }
 
-describe('updateRows — bindings', () => {
+describe('updateEachItems — bindings', () => {
   it('applies bindings when item reference changed', () => {
     const apply1 = vi.fn()
     const apply2 = vi.fn()
@@ -28,7 +28,7 @@ describe('updateRows — bindings', () => {
     state.lastItems.set('a', { id: 'a', name: 'Alice', count: 1 })
 
     const newItem = { id: 'a', name: 'Alicia', count: 2 }
-    updateRows(state, [newItem])
+    updateEachItems(state, [newItem])
 
     expect(apply1).toHaveBeenCalledWith('Alicia')
     expect(apply2).toHaveBeenCalledWith(2)
@@ -42,7 +42,7 @@ describe('updateRows — bindings', () => {
     state.bindings.set('a', [{ field: 'name', apply }])
     state.lastItems.set('a', item)
 
-    updateRows(state, [item])
+    updateEachItems(state, [item])
 
     expect(apply).not.toHaveBeenCalled()
   })
@@ -52,7 +52,7 @@ describe('updateRows — bindings', () => {
     state.lastItems.set('a', { id: 'a', name: 'Alice' })
 
     const newItem = { id: 'a', name: 'Alicia' }
-    updateRows(state, [newItem])
+    updateEachItems(state, [newItem])
 
     expect(state.lastItems.get('a')).toBe(newItem)
   })
@@ -62,7 +62,7 @@ describe('updateRows — bindings', () => {
     const state = freshState()
     state.lastItems.set('a', item)
 
-    updateRows(state, [item])
+    updateEachItems(state, [item])
 
     // Same reference — still present
     expect(state.lastItems.get('a')).toBe(item)
@@ -73,7 +73,7 @@ describe('updateRows — bindings', () => {
     state.lastItems.set('a', { id: 'a', name: 'Alice' })
 
     const newItem = { id: 'a', name: 'Alicia' }
-    expect(() => updateRows(state, [newItem])).not.toThrow()
+    expect(() => updateEachItems(state, [newItem])).not.toThrow()
     expect(state.lastItems.get('a')).toBe(newItem)
   })
 
@@ -83,7 +83,7 @@ describe('updateRows — bindings', () => {
     state.lastItems.set('a', { id: 'a', name: 'Alice' })
 
     const newItem = { id: 'a', name: 'Alicia' }
-    expect(() => updateRows(state, [newItem])).not.toThrow()
+    expect(() => updateEachItems(state, [newItem])).not.toThrow()
     expect(state.lastItems.get('a')).toBe(newItem)
   })
 
@@ -92,7 +92,7 @@ describe('updateRows — bindings', () => {
     const state = freshState()
     state.bindings.set('a', [{ field: 'name', apply }])
 
-    updateRows(state, [{ id: 'a', name: 'Alice' }])
+    updateEachItems(state, [{ id: 'a', name: 'Alice' }])
 
     expect(apply).toHaveBeenCalledWith('Alice')
     expect(state.lastItems.get('a')).toEqual({ id: 'a', name: 'Alice' })

@@ -12,7 +12,7 @@
 // within the vnode (i.e. an element at the root, or an element that's a
 // direct child of a fragment). It does NOT recurse into elements — those are
 // children, not top-level. This is exactly what `each` needs: the "row
-// element(s)" returned by `render()` get `data-each-row`, but nested elements
+// element(s)" returned by `render()` get `data-each-item`, but nested elements
 // inside a row are untouched.
 
 import { Fragment } from 'hono/jsx'
