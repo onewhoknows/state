@@ -16,6 +16,8 @@ export function updateAt<T>(
     const current = value[index] as T
     const next = compute(current)
     if (Object.is(next, current)) return value
-    return [...value.slice(0, index), next, ...value.slice(index + 1)]
+    const copy = [...value]
+    copy[index] = next
+    return copy
   })
 }

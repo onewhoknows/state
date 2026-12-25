@@ -260,4 +260,35 @@ describe('reconcileEachItems — combined', () => {
     expect(state.feEachItems.size).toBe(0)
     expect(wrapper.querySelector('[data-each-item="a"]')).toBeNull()
   })
+
+  it('skips querySelectorAll on leaf elements (no children)', () => {
+    const el = makeItem('a')  // leaf — no child elements
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(el)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [el]]]))
+    const querySpy = vi.spyOn(el, 'querySelectorAll')
+
+    reconcileEachItems(wrapper, state, [])
+
+    expect(querySpy).not.toHaveBeenCalled()
+    expect(el.parentNode).toBeNull()
+  })
+
+  it('scans children when element has children (nested each detection)', () => {
+    const el = makeItem('a')
+    const child = document.createElement('div')
+    el.appendChild(child)
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(el)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [el]]]))
+    const querySpy = vi.spyOn(el, 'querySelectorAll')
+
+    reconcileEachItems(wrapper, state, [])
+
+    expect(querySpy).toHaveBeenCalledWith('[data-state-each]')
+  })
 })

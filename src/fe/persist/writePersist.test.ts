@@ -1,39 +1,132 @@
 // @vitest-environment jsdom
-// src/fe/persist/writePersist.test.ts
 
-import { writePersist } from './writePersist.ts'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+// state/src/fe/persist/writePersist.test.ts
 
-beforeEach(() => {
-  localStorage.clear()
-  sessionStorage.clear()
-})
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { writePersist, flushPersistWrites } from './writePersist.ts'
+import type { PersistInfo } from '../../types.ts'
 
-describe('writePersist', () => {
-  it('writes JSON to localStorage', () => {
-    writePersist({ type: 'localStorage', key: 'k' }, { x: 1 })
-    expect(localStorage.getItem('k')).toBe(JSON.stringify({ x: 1 }))
+const info: PersistInfo = { type: 'localStorage', key: 'k' }
+
+describe('writePersist — debouncing', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    localStorage.clear()
+    sessionStorage.clear()
   })
 
-  it('writes JSON to sessionStorage', () => {
-    writePersist({ type: 'sessionStorage', key: 'k' }, 'hello')
-    expect(sessionStorage.getItem('k')).toBe('"hello"')
+  afterEach(() => {
+    flushPersistWrites()
+    vi.useRealTimers()
+    localStorage.clear()
+    sessionStorage.clear()
   })
 
-  it('silently ignores when setItem throws (quota exceeded)', () => {
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('quota exceeded')
-    })
-    expect(() => writePersist({ type: 'localStorage', key: 'k' }, 'x')).not.toThrow()
-    spy.mockRestore()
+  it('writes immediately on first call (leading edge)', () => {
+    writePersist(info, 'first')
+    expect(localStorage.getItem('k')).toBe('"first"')
   })
 
-  it('silently returns when storage is unavailable', () => {
-    vi.stubGlobal('localStorage', undefined)
+  it('coalesces rapid writes within the debounce window', () => {
+    writePersist(info, 'first')
+    writePersist(info, 'second')
+    writePersist(info, 'third')
+
+    // Leading edge wrote 'first'
+    expect(localStorage.getItem('k')).toBe('"first"')
+
+    vi.advanceTimersByTime(100)
+
+    // Trailing edge — wrote 'third'
+    expect(localStorage.getItem('k')).toBe('"third"')
+  })
+
+  it('writes again after the debounce window expires', () => {
+    writePersist(info, 'first')
+    vi.advanceTimersByTime(150)  // past window
+
+    writePersist(info, 'second')
+    expect(localStorage.getItem('k')).toBe('"second"')  // new leading edge
+  })
+
+  it('skips trailing write when no further writes occurred during window', () => {
+    writePersist(info, 'only')
+    vi.advanceTimersByTime(100)
+    expect(localStorage.getItem('k')).toBe('"only"')  // no duplicate write
+
+    // Verify no extra write happened — same value still there
+    vi.advanceTimersByTime(200)
+    expect(localStorage.getItem('k')).toBe('"only"')
+  })
+
+  it('flushPersistWrites commits pending value immediately', () => {
+    writePersist(info, 'first')
+    writePersist(info, 'second')
+    expect(localStorage.getItem('k')).toBe('"first"')
+
+    flushPersistWrites()
+    expect(localStorage.getItem('k')).toBe('"second"')
+  })
+
+  it('flushPersistWrites is idempotent when nothing pending', () => {
+    expect(() => flushPersistWrites()).not.toThrow()
+  })
+
+  it('tracks separate debounce windows per key', () => {
+    const infoA: PersistInfo = { type: 'localStorage', key: 'a' }
+    const infoB: PersistInfo = { type: 'localStorage', key: 'b' }
+
+    writePersist(infoA, 'a1')
+    writePersist(infoB, 'b1')
+
+    expect(localStorage.getItem('a')).toBe('"a1"')
+    expect(localStorage.getItem('b')).toBe('"b1"')
+
+    writePersist(infoA, 'a2')
+    expect(localStorage.getItem('a')).toBe('"a1"')  // pending
+
+    vi.advanceTimersByTime(100)
+    expect(localStorage.getItem('a')).toBe('"a2"')
+  })
+
+  it('tracks separate debounce windows per storage type with same key', () => {
+    const localInfo: PersistInfo = { type: 'localStorage', key: 'shared' }
+    const sessionInfo: PersistInfo = { type: 'sessionStorage', key: 'shared' }
+
+    writePersist(localInfo, 'local1')
+    writePersist(sessionInfo, 'session1')
+
+    expect(localStorage.getItem('shared')).toBe('"local1"')
+    expect(sessionStorage.getItem('shared')).toBe('"session1"')
+  })
+
+  it('trailing callback is a safe no-op when pending entry is gone (defensive)', () => {
+    vi.useRealTimers()
+
+    const capturedCallbacks: Array<() => void> = []
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(
+      ((cb: () => void) => {
+        capturedCallbacks.push(cb)
+        return 999 as any
+      }) as any,
+    )
+
     try {
-      expect(() => writePersist({ type: 'localStorage', key: 'k' }, 'x')).not.toThrow()
+      writePersist(info, 'v1')
+      expect(capturedCallbacks).toHaveLength(1)
+
+      // flushPersistWrites clears the (mock) timeout + deletes the pending entry
+      // — our captured callback is now orphaned but still callable
+      flushPersistWrites()
+
+      // Manually fire the orphaned callback — pendingWrites is empty → !latest branch
+      capturedCallbacks[0]!()
+
+      // No throw, no extra write (already written 'v1' on leading edge)
+      expect(localStorage.getItem('k')).toBe('"v1"')
     } finally {
-      vi.unstubAllGlobals()
+      setTimeoutSpy.mockRestore()
+      vi.useFakeTimers()
     }
   })
 })

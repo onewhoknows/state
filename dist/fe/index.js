@@ -84,9 +84,9 @@ function flush() {
   flushing = true;
   try {
     while (pendingSignals.size > 0) {
-      const signals = Array.from(pendingSignals);
-      pendingSignals.clear();
-      for (const sig of signals) {
+      const currentBatch = pendingSignals;
+      pendingSignals = /* @__PURE__ */ new Set();
+      for (const sig of currentBatch) {
         const value = sig.get();
         for (const sub of Array.from(getSubscribers(sig))) {
           sub(value);
@@ -833,9 +833,11 @@ function reconcileEachItems(wrapper, state, newList) {
     for (const [keyValue, elements] of state.feEachItems) {
       if (newKeys.has(keyValue)) continue;
       for (const el of elements) {
-        for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
-          const nestedState = getEachState(nested);
-          if (nestedState?.cleanup) nestedState.cleanup();
+        if (el.childElementCount > 0) {
+          for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
+            const nestedState = getEachState(nested);
+            if (nestedState?.cleanup) nestedState.cleanup();
+          }
         }
         el.remove();
       }
@@ -1062,22 +1064,59 @@ function handleStorageEvent(e) {
   }
 }
 
+// src/fe/persist/writePersist.ts
+var pendingWrites = /* @__PURE__ */ new Map();
+var DEBOUNCE_MS = 100;
+function writeNow(info, value) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return;
+    storage.setItem(info.key, JSON.stringify(value));
+  } catch {
+  }
+}
+function writePersist(info, value) {
+  const key = `${info.type}:${info.key}`;
+  const pending = pendingWrites.get(key);
+  if (pending) {
+    pending.value = value;
+    return;
+  }
+  writeNow(info, value);
+  const timeoutId = setTimeout(() => {
+    const latest = pendingWrites.get(key);
+    pendingWrites.delete(key);
+    if (!latest) return;
+    if (latest.value !== value) {
+      writeNow(info, latest.value);
+    }
+  }, DEBOUNCE_MS);
+  pendingWrites.set(key, { info, value, timeoutId });
+}
+function flushPersistWrites() {
+  for (const [key, pending] of Array.from(pendingWrites.entries())) {
+    clearTimeout(pending.timeoutId);
+    pendingWrites.delete(key);
+    writeNow(pending.info, pending.value);
+  }
+}
+
 // src/fe/persist/handleVisibilityChange.ts
 function handleVisibilityChange() {
+  if (document.visibilityState === "hidden") {
+    flushPersistWrites();
+    return;
+  }
   if (document.visibilityState !== "visible") return;
   for (const [key, entries] of signalsByKey) {
     const raw = localStorage.getItem(key);
     if (raw === null) {
-      for (const { signal: signal2, initial } of entries) {
-        signal2.set(initial);
-      }
+      for (const { signal: signal2, initial } of entries) signal2.set(initial);
       continue;
     }
     try {
       const parsed = JSON.parse(raw);
-      for (const { signal: signal2 } of entries) {
-        signal2.set(parsed);
-      }
+      for (const { signal: signal2 } of entries) signal2.set(parsed);
     } catch {
     }
   }
@@ -1116,16 +1155,6 @@ function readPersist(info) {
     return JSON.parse(raw);
   } catch {
     return void 0;
-  }
-}
-
-// src/fe/persist/writePersist.ts
-function writePersist(info, value) {
-  try {
-    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!storage) return;
-    storage.setItem(info.key, JSON.stringify(value));
-  } catch {
   }
 }
 
@@ -1254,7 +1283,9 @@ function updateAt(list, index, compute) {
     const current = value[index];
     const next = compute(current);
     if (Object.is(next, current)) return value;
-    return [...value.slice(0, index), next, ...value.slice(index + 1)];
+    const copy = [...value];
+    copy[index] = next;
+    return copy;
   });
 }
 
@@ -1265,7 +1296,9 @@ function upsert(list, keyFn, item) {
     const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
     if (idx === -1) return [...value, item];
     if (value[idx] === item) return value;
-    return [...value.slice(0, idx), item, ...value.slice(idx + 1)];
+    const next = [...value];
+    next[idx] = item;
+    return next;
   });
 }
 export {

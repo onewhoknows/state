@@ -1,3 +1,36 @@
+// src/runtime/registry.ts
+var registry = /* @__PURE__ */ new Map();
+function clearRegistry() {
+  registry.clear();
+}
+
+// src/fe/persist/signalsByKey.ts
+var signalsByKey = /* @__PURE__ */ new Map();
+
+// src/fe/persist/writePersist.ts
+var pendingWrites = /* @__PURE__ */ new Map();
+function writeNow(info, value) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return;
+    storage.setItem(info.key, JSON.stringify(value));
+  } catch {
+  }
+}
+function flushPersistWrites() {
+  for (const [key, pending] of Array.from(pendingWrites.entries())) {
+    clearTimeout(pending.timeoutId);
+    pendingWrites.delete(key);
+    writeNow(pending.info, pending.value);
+  }
+}
+
+// src/fe/persist/startStorageSync.ts
+var storageSyncStarted = false;
+function resetStorageSync() {
+  storageSyncStarted = false;
+}
+
 // src/fe/scheduler.ts
 var pendingComputeds = /* @__PURE__ */ new Set();
 var isFlushing = false;
@@ -16,21 +49,6 @@ function resetBatch() {
   pendingSignals.clear();
 }
 
-// src/runtime/registry.ts
-var registry = /* @__PURE__ */ new Map();
-function clearRegistry() {
-  registry.clear();
-}
-
-// src/fe/persist/signalsByKey.ts
-var signalsByKey = /* @__PURE__ */ new Map();
-
-// src/fe/persist/startStorageSync.ts
-var storageSyncStarted = false;
-function resetStorageSync() {
-  storageSyncStarted = false;
-}
-
 // src/testing/testState.ts
 function testState() {
   clearRegistry();
@@ -38,6 +56,10 @@ function testState() {
   resetStorageSync();
   resetScheduler();
   resetBatch();
+  try {
+    flushPersistWrites();
+  } catch {
+  }
   try {
     localStorage.clear();
   } catch {

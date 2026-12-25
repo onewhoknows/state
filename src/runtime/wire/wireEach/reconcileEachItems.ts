@@ -48,15 +48,22 @@ export function reconcileEachItems(
     }
   }
 
-  // ─── PASS 2: removals — only when some existing items unmatched ──
+  // ─── PASS 2: removals ────────────────────────────────────────────
   if (matched < state.feEachItems.size) {
     for (const [keyValue, elements] of state.feEachItems) {
       if (newKeys.has(keyValue)) continue
 
       for (const el of elements) {
-        for (const nested of Array.from(el.querySelectorAll('[data-state-each]'))) {
-          const nestedState = getEachState(nested)
-          if (nestedState?.cleanup) nestedState.cleanup()
+        // Leaf check — skip querySelectorAll on elements with no children.
+        // Rows without child elements can't contain nested each wrappers,
+        // so the query would return an empty NodeList at O(0)-ish cost but
+        // still allocates two arrays (NodeList + Array.from copy) per row.
+        // For a 1000-row removal, that's 2000 unnecessary allocations.
+        if (el.childElementCount > 0) {
+          for (const nested of Array.from(el.querySelectorAll('[data-state-each]'))) {
+            const nestedState = getEachState(nested)
+            if (nestedState?.cleanup) nestedState.cleanup()
+          }
         }
         el.remove()
       }

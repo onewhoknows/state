@@ -288,3 +288,45 @@ describe('batch — resetBatch', () => {
     expect(() => resetBatch()).not.toThrow()
   })
 })
+
+describe('batch — Set swap semantics', () => {
+  it('signals deferred during flush go to the next batch (not the current)', () => {
+    const a = signal(0)
+    const b = signal(0)
+    const order: string[] = []
+
+    a.subscribe((v) => {
+      order.push(`a=${v}`)
+      if (v === 1) b.set(1)  // deferred during flush
+    })
+    b.subscribe((v) => order.push(`b=${v}`))
+    order.length = 0
+
+    batch(() => {
+      a.set(1)
+    })
+
+    // a fires first, then b — b was deferred during a's subscriber callback
+    // and picked up in the next while-loop iteration
+    expect(order).toEqual(['a=1', 'b=1'])
+  })
+
+  it('handles multiple batches with alternating signal sets', () => {
+    const s1 = signal(0)
+    const s2 = signal(0)
+    const s1Sub = vi.fn()
+    const s2Sub = vi.fn()
+    s1.subscribe(s1Sub)
+    s2.subscribe(s2Sub)
+    s1Sub.mockClear()
+    s2Sub.mockClear()
+
+    batch(() => {
+      s1.set(1)
+      s2.set(2)
+    })
+
+    expect(s1Sub).toHaveBeenCalledWith(1)
+    expect(s2Sub).toHaveBeenCalledWith(2)
+  })
+})
