@@ -84,24 +84,31 @@ describe('validateKeys — caching', () => {
   it('validates a new array reference even if content is identical', () => {
     const items1 = [{ id: 'a' }, { id: 'a' }]
     expect(() => validateKeys(items1, 'id')).toThrow(/duplicate key/)
-    // New array reference — must validate again (would also throw)
     const items2 = [{ id: 'a' }, { id: 'a' }]
     expect(() => validateKeys(items2, 'id')).toThrow(/duplicate key/)
   })
 
-  it('does not cache on validation failure', () => {
+  it('does not cache on validation failure — retry still throws', () => {
     const items = [{ id: 'a' }, { id: 'a' }]
     expect(() => validateKeys(items, 'id')).toThrow()
-    // Still throws on retry — cache wasn't populated
     expect(() => validateKeys(items, 'id')).toThrow()
   })
 
-  it('revalidates when array content changes via new reference (immutability)', () => {
-    // Signal update creates new reference — cache miss, revalidation
+  it('revalidates when array content changes via new reference', () => {
     const items1 = [{ id: 'a' }, { id: 'b' }]
     expect(() => validateKeys(items1, 'id')).not.toThrow()
 
     const items2 = [{ id: 'a' }, { id: 'a' }]
     expect(() => validateKeys(items2, 'id')).toThrow(/duplicate key/)
+  })
+
+  it('cache hit does not re-run validation (missing key would throw if re-checked)', () => {
+    const items = [{ id: 'a' }]
+    validateKeys(items, 'id')  // caches success
+
+    // Mutate the array in place — violates signal immutability, but the cache
+    // would otherwise catch this. Confirms the cache is actually hit.
+    items[0]!.id = '' as string  // would fail validation if re-checked
+    expect(() => validateKeys(items, 'id')).not.toThrow()  // cache hit — no re-check
   })
 })

@@ -74,7 +74,10 @@ function makeTemplateEachItem() {
 }
 
 // src/be/each/validateKeys.ts
+var validated = /* @__PURE__ */ new WeakMap();
 function validateKeys(items, keyField) {
+  let keyFields = validated.get(items);
+  if (keyFields?.has(keyField)) return;
   const seenKeys = /* @__PURE__ */ new Set();
   for (const item of items) {
     const keyVal = item[keyField];
@@ -91,6 +94,11 @@ function validateKeys(items, keyField) {
     }
     seenKeys.add(keyStr);
   }
+  if (!keyFields) {
+    keyFields = /* @__PURE__ */ new Set();
+    validated.set(items, keyFields);
+  }
+  keyFields.add(keyField);
 }
 
 // src/be/walkVnode.ts

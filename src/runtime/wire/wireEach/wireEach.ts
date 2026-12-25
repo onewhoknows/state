@@ -3,12 +3,13 @@
 // Handle `data-state-each` — list reconciliation entry point.
 //
 // Flow:
-//   1. Read attributes + lookup list signal
-//   2. Find template + collect existing each item elements
-//   3. Build EachState + register in WeakMap
-//   4. Wire existing each item descendants (bindings register with state)
-//   5. Prime lastItems + itemsByKey from initial list
-//   6. Subscribe — skip initial diff if SSR count matches list length
+//   1. Read attributes + lookup list signal — VALIDATE first
+//   2. Clean up previous state (if any) — only after validation succeeds
+//   3. Find template + collect existing each item elements
+//   4. Build EachState + register in WeakMap
+//   5. Wire existing each item descendants (bindings register with state)
+//   6. Prime lastItems + itemsByKey from initial list
+//   7. Subscribe — skip initial diff if SSR count matches list length
 
 import { diff } from './diff.ts'
 import { wireTree } from '../wireTree.ts'
@@ -24,15 +25,27 @@ const EACH_ATTR = 'data-state-each'
 const KEY_ATTR = 'data-state-key'
 
 export function wireEach(wrapper: Element): void {
-  const prev = getEachState(wrapper)
-  prev?.cleanup?.()
-
+  // ── VALIDATE FIRST ─────────────────────────────────────────────────
+  // If wireEach is called with bad config (missing attrs, unregistered
+  // signal, wrong kind), don't tear down the previous working state.
+  // The old subscription keeps running against the old signal — which may
+  // still be alive even if it's no longer in the registry (e.g. HMR signal
+  // removal — the signal object stays referenced by the old subscriber set
+  // until cleanup). Preserving the old state means the element continues to
+  // function until either a valid re-wire happens or the element is removed.
   const listId = wrapper.getAttribute(EACH_ATTR)
   const keyField = wrapper.getAttribute(KEY_ATTR)
   if (!listId || !keyField) return
 
   const listSignal = lookup(listId)
   if (!listSignal || listSignal.__kind !== 'signal') return
+
+  // ── CLEANUP PREVIOUS STATE ─────────────────────────────────────────
+  // Valid re-wire — the old state's subscription must be torn down before
+  // the WeakMap is overwritten (otherwise the old subscription fires the
+  // old diff against the orphaned state forever).
+  const prev = getEachState(wrapper)
+  prev?.cleanup?.()
 
   const template = findTemplateInChildren(wrapper)
   const feEachItems = collectEachItems(wrapper)

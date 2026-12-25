@@ -3,13 +3,25 @@
 // Validate that every item has a non-null, non-empty, unique key value.
 // Duplicate keys silently break reconciliation (second item wins, first
 // row orphaned). Empty-string / null / undefined keys get skipped by the
-// runtime row scanner (`if (!keyValue) continue`) — also breaks silently.
-// Fail loudly at SSR time instead.
+// runtime row scanner — also breaks silently. Fail loudly at SSR time.
+//
+// Cache: WeakMap keyed by the array reference. Signal immutability means
+// the same reference always has the same content — validation is idempotent
+// for a given reference. Repeated renders of the same list skip validation.
+//
+// Assumption: arrays are treated immutably (per signal semantics — .set()
+// and .update() create new references). Direct mutation of the array
+// reference bypasses validation — documented limitation.
+
+const validated = new WeakMap<readonly unknown[], Set<string>>()
 
 export function validateKeys(
   items: Array<Record<string, unknown>>,
   keyField: string,
 ): void {
+  let keyFields = validated.get(items)
+  if (keyFields?.has(keyField)) return
+
   const seenKeys = new Set<string>()
   for (const item of items) {
     const keyVal = item[keyField]
@@ -28,4 +40,12 @@ export function validateKeys(
     }
     seenKeys.add(keyStr)
   }
+
+  // Only reached on successful validation — cache is not populated on throw,
+  // so subsequent calls with the same invalid array re-validate + re-throw.
+  if (!keyFields) {
+    keyFields = new Set()
+    validated.set(items, keyFields)
+  }
+  keyFields.add(keyField)
 }

@@ -952,13 +952,13 @@ function findTemplateInChildren(wrapper) {
 var EACH_ATTR = "data-state-each";
 var KEY_ATTR = "data-state-key";
 function wireEach(wrapper) {
-  const prev = getEachState(wrapper);
-  prev?.cleanup?.();
   const listId = wrapper.getAttribute(EACH_ATTR);
   const keyField = wrapper.getAttribute(KEY_ATTR);
   if (!listId || !keyField) return;
   const listSignal = lookup(listId);
   if (!listSignal || listSignal.__kind !== "signal") return;
+  const prev = getEachState(wrapper);
+  prev?.cleanup?.();
   const template = findTemplateInChildren(wrapper);
   const feEachItems = collectEachItems(wrapper);
   const state = {

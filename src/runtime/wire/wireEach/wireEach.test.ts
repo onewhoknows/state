@@ -621,3 +621,53 @@ describe('wireEach — nested each', () => {
     expect(state.itemsByKey!.get('a')).toEqual({ id: 'a', name: 'Alicia' })
   })
 })
+
+describe('wireEach — validate before cleanup', () => {
+  it('preserves the previous state when called with missing attrs', () => {
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const firstState = getEachState(wrapper)!
+    const spy = vi.fn(firstState.cleanup!)
+    firstState.cleanup = spy
+
+    // Remove data-state-each — wireEach should not tear down
+    wrapper.removeAttribute('data-state-each')
+    wireEach(wrapper)
+
+    expect(spy).not.toHaveBeenCalled()
+    expect(getEachState(wrapper)).toBe(firstState)
+  })
+
+  it('preserves the previous state when called with an unregistered signal', () => {
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const firstState = getEachState(wrapper)!
+    const spy = vi.fn(firstState.cleanup!)
+    firstState.cleanup = spy
+
+    // Point at a signal id that doesn't exist
+    clearRegistry()
+    wireEach(wrapper)
+
+    expect(spy).not.toHaveBeenCalled()
+    expect(getEachState(wrapper)).toBe(firstState)
+  })
+
+  it('cleans up the previous state when re-wire is valid', () => {
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const firstState = getEachState(wrapper)!
+    const spy = vi.fn(firstState.cleanup!)
+    firstState.cleanup = spy
+
+    wireEach(wrapper)
+
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+})
