@@ -90,7 +90,7 @@ export type ResolveSpecEl<S extends {
 }> = S extends {
     el: infer E extends Element;
 } ? E : Element;
-export type ResolveSpecEachItem<S extends {
+export type ResolveSpecFeEachItem<S extends {
     feEachItem?: unknown;
 }> = S extends {
     feEachItem: infer R;
@@ -149,8 +149,9 @@ export type ParsedEachField = {
     keyValue: string;
     field: string;
 };
+export type MoveTargetDirection = 'up' | 'down';
 export type MoveTarget = {
-    direction: 'up' | 'down';
+    direction: MoveTargetDirection;
 } | {
     to: number;
 };

@@ -1,3 +1,3 @@
-import type { Action, EventContext, EventListenerSpec, ResolveSpecEl, ResolveSpecEachItem, ResolveSpecBeArgs } from '../types.ts';
-export declare function eventListener<S extends EventListenerSpec = {}>(fn: (ctx: EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>) => void): Action<[EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void>;
+import type { Action, EventContext, EventListenerSpec, ResolveSpecEl, ResolveSpecFeEachItem, ResolveSpecBeArgs } from '../types.ts';
+export declare function eventListener<S extends EventListenerSpec = {}>(fn: (ctx: EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>) => void): Action<[EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>], void>;
 //# sourceMappingURL=eventListener.d.ts.map

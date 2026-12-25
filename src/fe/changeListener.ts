@@ -9,16 +9,16 @@ import type {
   ResolveSpecEl,
   Source,
   ResolveSpecBeArgs,
-  ResolveSpecEachItem,
+  ResolveSpecFeEachItem,
 } from '../types.ts'
 
 export function changeListener<S extends ChangeListenerSpec = {}>(
-  fn: (ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>) => void,
-): Action<[ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void> {
+  fn: (ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>) => void,
+): Action<[ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>], void> {
   let isSetup = false
 
   const wrapped = (
-    ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>,
+    ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>,
   ): (() => void)[] => {
     if (isSetup) {
       fn(ctx)
@@ -41,7 +41,7 @@ export function changeListener<S extends ChangeListenerSpec = {}>(
           beArgs: ctx.beArgs,
           el: ctx.el,
           __isChangeContext: true,
-        } as ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>)
+        } as ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>)
       })
       unsubs.push(unsub)
     }
@@ -49,7 +49,7 @@ export function changeListener<S extends ChangeListenerSpec = {}>(
   }
 
   return Object.assign(wrapped, { __kind: 'action' as const }) as Action<
-    [ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>],
+    [ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>],
     void
   >
 }

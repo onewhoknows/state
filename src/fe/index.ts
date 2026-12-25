@@ -40,8 +40,11 @@ export type {
   MountListenerSpec,
   ChangeListenerSpec,
   ResolveSpecEl,
+  ResolveSpecFeEachItem,
+  ResolveSpecBeArgs,
   EachField,
-  EachItemAccessor as EachItemAccessor,
+  EachItemAccessor,
   CreateSignalsOptions,
   MoveTarget,
+  MoveTargetDirection,
 } from '../types.ts'

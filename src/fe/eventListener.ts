@@ -5,16 +5,16 @@ import type {
   EventContext,
   EventListenerSpec,
   ResolveSpecEl,
-  ResolveSpecEachItem,
+  ResolveSpecFeEachItem,
   ResolveSpecBeArgs,
 } from '../types.ts'
 
 
 export function eventListener<S extends EventListenerSpec = {}>(
-  fn: (ctx: EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>) => void,
-): Action<[EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void> {
+  fn: (ctx: EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>) => void,
+): Action<[EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>], void> {
   return Object.assign(fn, { __kind: 'action' as const }) as Action<
-    [EventContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>],
+    [EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>],
     void
   >
 }

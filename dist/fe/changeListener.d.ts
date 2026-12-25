@@ -1,3 +1,3 @@
-import type { Action, ChangeContext, ChangeListenerSpec, ResolveSpecEl, ResolveSpecBeArgs, ResolveSpecEachItem } from '../types.ts';
-export declare function changeListener<S extends ChangeListenerSpec = {}>(fn: (ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>) => void): Action<[ChangeContext<ResolveSpecEl<S>, ResolveSpecEachItem<S>, ResolveSpecBeArgs<S>>], void>;
+import type { Action, ChangeContext, ChangeListenerSpec, ResolveSpecEl, ResolveSpecBeArgs, ResolveSpecFeEachItem } from '../types.ts';
+export declare function changeListener<S extends ChangeListenerSpec = {}>(fn: (ctx: ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>) => void): Action<[ChangeContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>], void>;
 //# sourceMappingURL=changeListener.d.ts.map

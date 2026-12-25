@@ -42,12 +42,14 @@ export type SignalOptions =
   | { localStorage: string }
   | { sessionStorage: string }
 
+
 // ─── Actions ─────────────────────────────────────────────────────────
 
 export type Action<A extends any[] = any[], R = void> = {
   readonly __kind: 'action'
   (...args: A): R
 }
+
 
 // ─── Events ──────────────────────────────────────────────────────────
 
@@ -62,6 +64,7 @@ export type EventFor<E extends Element, N extends string> =
   N extends KnownEventName
   ? GlobalEventHandlersEventMap[N] & { target: E; currentTarget: E }
   : Event & { target: E; currentTarget: E }
+
 
 // ─── Contexts ────────────────────────────────────────────────────────
 
@@ -112,6 +115,7 @@ export type ChangeContext<
   el: E
 }
 
+
 // ─── Listener specs ──────────────────────────────────────────────────
 
 export type EventListenerSpec = {
@@ -135,11 +139,12 @@ export type ChangeListenerSpec = {
 export type ResolveSpecEl<S extends { el?: Element }> =
   S extends { el: infer E extends Element } ? E : Element
 
-export type ResolveSpecEachItem<S extends { feEachItem?: unknown }> =
+export type ResolveSpecFeEachItem<S extends { feEachItem?: unknown }> =
   S extends { feEachItem: infer R } ? R : unknown
 
 export type ResolveSpecBeArgs<S extends { beArgs?: Record<string, unknown> }> =
   NonNullable<S extends { beArgs: infer A } ? A : Record<string, unknown>>
+
 
 // ─── Each ────────────────────────────────────────────────────────────
 
@@ -176,6 +181,7 @@ export type EachOptions<T> = {
   wrapper?: Child
 }
 
+
 // ─── BE binding options ──────────────────────────────────────────────
 
 export type ListenerOptions = Omit<AddEventListenerOptions, 'signal'>
@@ -203,11 +209,15 @@ export type ParsedEachField = {
   field: string
 }
 
+
 // ─── Helpers ─────────────────────────────────────────────────────────
 
+export type MoveTargetDirection = 'up' | 'down'
+
 export type MoveTarget =
-  | { direction: 'up' | 'down' }
+  | { direction: MoveTargetDirection }
   | { to: number }
+
 
 // ─── CreateSignals ───────────────────────────────────────────────────
 
@@ -215,6 +225,7 @@ export type CreateSignalsOptions = {
   /** Namespace prefix for auto-assigned `__id` values. */
   id?: string
 }
+
 
 // ─── Compile ─────────────────────────────────────────────────────────
 
@@ -241,6 +252,7 @@ export type CompileAllResult = {
   files: CompiledStateFile[]
   indexPath: string
 }
+
 
 // ─── Vite plugin ─────────────────────────────────────────────────────
 
@@ -270,7 +282,6 @@ export type PersistEntry = {
 
 
 // ─── Each ─────────────────────────────────────────────────────
-
 
 export type EachConfig<T> = {
   /** The list signal or computed. Rendered in array order. */

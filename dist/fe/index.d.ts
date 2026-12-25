@@ -18,5 +18,5 @@ export { transferSignals } from '../runtime/transferSignals.ts';
 export { unshift } from './helpers/unshift.ts';
 export { updateAt } from './helpers/updateAt.ts';
 export { upsert } from './helpers/upsert.ts';
-export type { Signal, Computed, Action, Source, EventWith, KnownEventName, EventFor, SignalOptions, DomContext, UpdateContext, EventContext, MountContext, ChangeContext, EventListenerSpec, MountListenerSpec, ChangeListenerSpec, ResolveSpecEl, EachField, EachItemAccessor as EachItemAccessor, CreateSignalsOptions, MoveTarget, } from '../types.ts';
+export type { Signal, Computed, Action, Source, EventWith, KnownEventName, EventFor, SignalOptions, DomContext, UpdateContext, EventContext, MountContext, ChangeContext, EventListenerSpec, MountListenerSpec, ChangeListenerSpec, ResolveSpecEl, ResolveSpecFeEachItem, ResolveSpecBeArgs, EachField, EachItemAccessor, CreateSignalsOptions, MoveTarget, MoveTargetDirection, } from '../types.ts';
 //# sourceMappingURL=index.d.ts.map
