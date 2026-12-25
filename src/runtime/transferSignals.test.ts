@@ -6,6 +6,7 @@ import { signal } from '../fe/signal.ts'
 import { computed } from '../fe/computed.ts'
 import { eventListener } from '../fe/eventListener.ts'
 import { signalsByKey } from '../fe/persist/signalsByKey.ts'
+import { clearRegistry, lookup, register } from './registry.ts'
 
 
 describe('transferSignals — signals', () => {
@@ -256,5 +257,83 @@ describe('transferSignals — persist cleanup', () => {
 
     expect(() => transferSignals({ x: oldSig }, { x: newSig })).not.toThrow()
     expect(signalsByKey.size).toBe(0)
+  })
+})
+
+describe('transferSignals — removed keys cleanup', () => {
+  beforeEach(() => {
+    clearRegistry()
+  })
+
+  it('unregisters keys removed from the state file', () => {
+    const oldSig = Object.assign(signal(''), { __id: 'calc.removed' } as const)
+    register({ removed: oldSig })
+    expect(lookup('calc.removed')).toBe(oldSig)
+
+    transferSignals({ removed: oldSig }, {})
+
+    expect(lookup('calc.removed')).toBeUndefined()
+  })
+
+  it('removes old signal from persist map when key is removed', () => {
+    const oldSig = signal('value', { localStorage: 'calc-key' })
+    Object.assign(oldSig, { __id: 'calc.persisted' })
+    register({ persisted: oldSig })
+    expect(signalsByKey.get('calc-key')).toHaveLength(1)
+
+    transferSignals({ persisted: oldSig }, {})
+
+    expect(signalsByKey.get('calc-key')).toBeUndefined()
+  })
+
+  it('leaves other entries in the registry untouched', () => {
+    const a = Object.assign(signal(1), { __id: 'calc.a' } as const)
+    const b = Object.assign(signal(2), { __id: 'calc.b' } as const)
+    register({ a, b })
+
+    transferSignals({ a }, {})
+
+    expect(lookup('calc.a')).toBeUndefined()
+    expect(lookup('calc.b')).toBe(b)
+  })
+
+  it('handles mixed case: some keys kept, some removed', () => {
+    const oldA = Object.assign(signal(1), { __id: 'calc.a' } as const)
+    const oldB = Object.assign(signal(2), { __id: 'calc.b' } as const)
+    const newA = Object.assign(signal(10), { __id: 'calc.a' } as const)
+    register({ a: oldA, b: oldB })
+    register({ a: newA })
+
+    transferSignals({ a: oldA, b: oldB }, { a: newA })
+
+    expect(lookup('calc.a')).toBe(newA)
+    expect(lookup('calc.b')).toBeUndefined()
+  })
+
+  it('unregisters a removed computed', () => {
+    const oldComp = Object.assign(computed(() => 1), { __id: 'calc.c' } as const)
+    register({ c: oldComp })
+
+    transferSignals({ c: oldComp }, {})
+
+    expect(lookup('calc.c')).toBeUndefined()
+  })
+
+  it('unregisters a removed action', () => {
+    const oldAction = Object.assign(eventListener(() => { }), { __id: 'calc.act' } as const)
+    register({ act: oldAction })
+
+    transferSignals({ act: oldAction }, {})
+
+    expect(lookup('calc.act')).toBeUndefined()
+  })
+
+  it('is safe for orphan keys (not in registry)', () => {
+    const oldSig = Object.assign(signal(''), { __id: 'calc.orphan' } as const)
+    // Not registered
+    expect(lookup('calc.orphan')).toBeUndefined()
+
+    expect(() => transferSignals({ orphan: oldSig }, {})).not.toThrow()
+    expect(lookup('calc.orphan')).toBeUndefined()
   })
 })

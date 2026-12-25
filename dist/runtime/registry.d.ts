@@ -12,4 +12,5 @@ export declare function lookup(id: string): StateValue | undefined;
 /** Clear the registry. For tests. */
 export declare function clearRegistry(): void;
 export declare function entries(): [string, StateValue][];
+export declare function unregister(id: string): void;
 //# sourceMappingURL=registry.d.ts.map

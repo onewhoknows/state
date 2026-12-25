@@ -249,6 +249,9 @@ function register(state) {
 function lookup(id) {
   return registry.get(id);
 }
+function unregister(id) {
+  registry.delete(id);
+}
 
 // src/fe/createSignals.ts
 function createSignals(factory, options) {
@@ -787,12 +790,19 @@ function updateEachItems(state, newList) {
 // src/runtime/wire/wireEach/reorderEachItems.ts
 function reorderEachItems(wrapper, state, newList) {
   if (!state.template) return;
+  const template = state.template;
+  const expected = [];
   for (const item of newList) {
     const keyValue = String(item[state.keyField]);
     const elements = state.feEachItems.get(keyValue);
     if (!elements) continue;
-    for (const el of elements) {
-      wrapper.insertBefore(el, state.template);
+    expected.push(...elements);
+  }
+  for (let i = expected.length - 1; i >= 0; i--) {
+    const el = expected[i];
+    const expectedNext = i === expected.length - 1 ? template : expected[i + 1];
+    if (el.nextElementSibling !== expectedNext) {
+      wrapper.insertBefore(el, expectedNext);
     }
   }
 }
@@ -1095,7 +1105,12 @@ function transferSignals(oldProxy, newProxy) {
   for (const key of keys) {
     const oldVal = oldProxy[key];
     const newVal = newProxy[key];
-    if (!oldVal || !newVal) continue;
+    if (!newVal) {
+      if (oldVal?.__id) unregister(oldVal.__id);
+      if (oldVal?.__kind === "signal") removePersistSignal(oldVal);
+      continue;
+    }
+    if (!oldVal) continue;
     if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
       const oldSig = oldVal;
       const newSig = newVal;

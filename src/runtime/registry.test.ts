@@ -3,7 +3,7 @@
 
 import { signal } from '../fe/signal.ts'
 import { describe, it, expect, beforeEach } from 'vitest'
-import { register, lookup, clearRegistry, entries } from './registry.ts'
+import { register, lookup, clearRegistry, entries, unregister } from './registry.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -85,5 +85,20 @@ describe('entries', () => {
 
   it('returns an empty array when nothing is registered', () => {
     expect(entries()).toEqual([])
+  })
+})
+
+describe('unregister', () => {
+  it('removes a registered value by id', () => {
+    const s = Object.assign(signal(0), { __id: 'test.x' } as const)
+    register({ x: s })
+    expect(lookup('test.x')).toBe(s)
+
+    unregister('test.x')
+    expect(lookup('test.x')).toBeUndefined()
+  })
+
+  it('is a no-op for unregistered ids', () => {
+    expect(() => unregister('nonexistent')).not.toThrow()
   })
 })

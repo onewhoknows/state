@@ -41,3 +41,7 @@ export function clearRegistry(): void {
 export function entries(): [string, StateValue][] {
   return Array.from(registry.entries())
 }
+
+export function unregister(id: string): void {
+  registry.delete(id)
+}
