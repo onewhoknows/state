@@ -565,14 +565,19 @@ function wireModel(el) {
     input.addEventListener("input", () => {
       const listSignal = lookup(state.listId);
       if (!listSignal || listSignal.__kind !== "signal") return;
+      const newValue = input.value;
       listSignal.update(({ value }) => {
-        const idx = value.findIndex(
-          (item) => String(item[state.keyField]) === keyValue
-        );
+        let idx = -1;
+        for (let i = 0; i < value.length; i++) {
+          if (String(value[i][state.keyField]) === keyValue) {
+            idx = i;
+            break;
+          }
+        }
         if (idx === -1) return value;
-        const oldItem = value[idx];
-        const newItem = { ...oldItem, [field]: input.value };
-        return [...value.slice(0, idx), newItem, ...value.slice(idx + 1)];
+        const next = [...value];
+        next[idx] = { ...value[idx], [field]: newValue };
+        return next;
       });
     });
     return;
@@ -818,52 +823,85 @@ function diff(wrapper, state) {
   reorderEachItems(wrapper, state, newList);
 }
 
+// src/runtime/wire/wireEach/findTemplateInChildren.ts
+var TEMPLATE_ATTR = "data-each-template";
+function findTemplateInChildren(wrapper) {
+  for (const child of Array.from(wrapper.children)) {
+    if (child.tagName === "TEMPLATE" && child.hasAttribute(TEMPLATE_ATTR)) {
+      return child;
+    }
+  }
+  return null;
+}
+
+// src/runtime/wire/wireEach/collectEachItems.ts
+var EACH_ITEM_ATTR = "data-each-item";
+function collectEachItems(wrapper) {
+  const eachItems = /* @__PURE__ */ new Map();
+  for (const child of Array.from(wrapper.children)) {
+    const keyValue = child.getAttribute(EACH_ITEM_ATTR);
+    if (!keyValue) continue;
+    if (keyValue === "__KEY__") continue;
+    let arr = eachItems.get(keyValue);
+    if (!arr) {
+      arr = [];
+      eachItems.set(keyValue, arr);
+    }
+    arr.push(child);
+  }
+  return eachItems;
+}
+
+// src/runtime/wire/wireEach/primeEachStateFromList.ts
+function primeEachStateFromList(state, initialList) {
+  for (const item of initialList) {
+    const keyValue = String(item[state.keyField]);
+    state.lastItems.set(keyValue, item);
+    state.itemsByKey.set(keyValue, item);
+  }
+}
+
+// src/runtime/wire/wireEach/subscribeSkipFirst.ts
+function subscribeSkipFirst(signal2, callback) {
+  let isFirst = true;
+  return signal2.subscribe((v) => {
+    if (isFirst) {
+      isFirst = false;
+      return;
+    }
+    callback(v);
+  });
+}
+
 // src/runtime/wire/wireEach/wireEach.ts
 var EACH_ATTR = "data-state-each";
 var KEY_ATTR = "data-state-key";
-var ROW_ATTR = "data-each-item";
-var TEMPLATE_ATTR = "data-each-template";
 function wireEach(wrapper) {
   const listId = wrapper.getAttribute(EACH_ATTR);
   const keyField = wrapper.getAttribute(KEY_ATTR);
   if (!listId || !keyField) return;
   const listSignal = lookup(listId);
   if (!listSignal || listSignal.__kind !== "signal") return;
-  let template = null;
-  for (const child of Array.from(wrapper.children)) {
-    if (child.tagName === "TEMPLATE" && child.hasAttribute(TEMPLATE_ATTR)) {
-      template = child;
-      break;
-    }
-  }
-  const rows = /* @__PURE__ */ new Map();
-  for (const child of Array.from(wrapper.children)) {
-    const keyValue = child.getAttribute(ROW_ATTR);
-    if (!keyValue) continue;
-    if (keyValue === "__KEY__") continue;
-    let arr = rows.get(keyValue);
-    if (!arr) {
-      arr = [];
-      rows.set(keyValue, arr);
-    }
-    arr.push(child);
-  }
+  const template = findTemplateInChildren(wrapper);
+  const feEachItems = collectEachItems(wrapper);
   const state = {
     listId,
     keyField,
     template,
-    feEachItems: rows,
+    feEachItems,
     bindings: /* @__PURE__ */ new Map(),
     lastItems: /* @__PURE__ */ new Map(),
     itemsByKey: /* @__PURE__ */ new Map()
   };
   setEachState(wrapper, state);
-  for (const elements of rows.values()) {
+  for (const elements of feEachItems.values()) {
     for (const rowEl of elements) wireTree(rowEl);
   }
-  state.cleanup = listSignal.subscribe(() => {
-    diff(wrapper, state);
-  });
+  const initialList = listSignal.get();
+  primeEachStateFromList(state, initialList);
+  const diffFn = () => diff(wrapper, state);
+  const ssrMatchesList = feEachItems.size === initialList.length;
+  state.cleanup = ssrMatchesList ? subscribeSkipFirst(listSignal, diffFn) : listSignal.subscribe(diffFn);
 }
 
 // src/runtime/wire/wireElement.ts

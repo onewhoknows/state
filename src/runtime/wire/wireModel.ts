@@ -34,14 +34,23 @@ export function wireModel(el: Element): void {
     input.addEventListener('input', () => {
       const listSignal = lookup(state.listId)
       if (!listSignal || listSignal.__kind !== 'signal') return
+
+      const newValue = input.value
         ; (listSignal as Signal<unknown[]>).update(({ value }) => {
-          const idx = value.findIndex(
-            (item: any) => String((item as Record<string, unknown>)[state.keyField]) === keyValue,
-          )
+          // Single-pass find — early exit on match
+          let idx = -1
+          for (let i = 0; i < value.length; i++) {
+            if (String((value[i] as Record<string, unknown>)[state.keyField]) === keyValue) {
+              idx = i
+              break
+            }
+          }
           if (idx === -1) return value
-          const oldItem = value[idx] as Record<string, unknown>
-          const newItem = { ...oldItem, [field]: input.value }
-          return [...value.slice(0, idx), newItem, ...value.slice(idx + 1)]
+
+          // Single-pass copy + replace
+          const next = [...value]
+          next[idx] = { ...(value[idx] as Record<string, unknown>), [field]: newValue }
+          return next
         })
     })
     return

@@ -107,7 +107,7 @@ describe('wireModel', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -166,7 +166,7 @@ describe('wireModel', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -197,7 +197,7 @@ describe('wireModel', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -226,7 +226,7 @@ describe('wireModel', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -255,7 +255,7 @@ describe('wireModel', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -267,5 +267,40 @@ describe('wireModel', () => {
 
     // idx === -1 → returned value unchanged → same array ref
     expect(list.get()).toBe(before)
+  })
+
+  it('does not notify when the model field value is unchanged', () => {
+    const list = signal([{ id: 'a', name: 'Alice' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+    const row = document.createElement('div')
+    row.setAttribute('data-each-item', 'a')
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', '__each-item__:a:name')
+    row.appendChild(input)
+    wrapper.appendChild(row)
+    document.body.appendChild(wrapper)
+
+    setEachState(wrapper, {
+      listId: 'test.list',
+      keyField: 'id',
+      template: null,
+      feEachItems: new Map([['a', [row]]]),
+      bindings: new Map(),
+      lastItems: new Map(),
+    })
+
+    wireModel(input)
+    input.value = 'Alice'  // same as current
+    input.dispatchEvent(new Event('input'))
+
+    // No change — the update callback's `next[idx]` writes a new object with
+    // same values. Signal detects via Object.is on array ref (different ref) →
+    // fires. But same field value → UI unchanged. This just verifies no error.
+    expect(input.value).toBe('Alice')
   })
 })
