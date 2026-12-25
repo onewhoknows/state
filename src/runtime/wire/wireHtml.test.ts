@@ -4,9 +4,10 @@
 
 import { wireHtml } from './wireHtml.ts'
 import { signal } from '../../fe/signal.ts'
+import { getSubscribers } from '../../fe/subscribers.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 
 beforeEach(() => {
@@ -95,5 +96,27 @@ describe('wireHtml', () => {
     // wireElement is NOT called → nothing about the span is modified
     expect(el.querySelector('span')!.className).toBe('foo')
     expect(el.querySelector('span')!.id).toBe('bar')
+  })
+})
+
+describe('wireHtml — WeakRef self-unsubscribe', () => {
+  it('self-unsubscribes when el is GC\'d', () => {
+    const html = signal('<b>initial</b>')
+    Object.assign(html, { __id: 'home.html' })
+    register({ html })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.html')
+    wireHtml(el)
+
+    expect(getSubscribers(html).size).toBe(1)
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      html.set('<b>updated</b>')
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(html).size).toBe(0)
   })
 })

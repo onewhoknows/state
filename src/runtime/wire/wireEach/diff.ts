@@ -3,9 +3,7 @@
 import { lookup } from '../../registry.ts'
 import type { EachState } from '../../eachState.ts'
 import type { Signal } from '../../../types.ts'
-import { removeEachItems } from './removeEachItems.ts'
-import { addEachItems } from './addEachItems.ts'
-import { updateEachItems } from './updateEachItems.ts'
+import { reconcileEachItems } from './reconcileEachItems.ts'
 import { reorderEachItems } from './reorderEachItems.ts'
 
 export function diff(wrapper: Element, state: EachState): void {
@@ -14,8 +12,6 @@ export function diff(wrapper: Element, state: EachState): void {
 
   const newList = (currentList as Signal<unknown[]>).get() as Array<Record<string, unknown>>
 
-  removeEachItems(state, newList)
-  addEachItems(wrapper, state, newList)
-  updateEachItems(state, newList)
+  reconcileEachItems(wrapper, state, newList)
   reorderEachItems(wrapper, state, newList)
 }

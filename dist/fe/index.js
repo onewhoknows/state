@@ -177,7 +177,15 @@ function computed(fn) {
   let cached = false;
   let depth = 1;
   const deps = [];
+  const depUnsubs = [];
   const subscribers = /* @__PURE__ */ new Set();
+  let cRef = null;
+  const disposeDeps = () => {
+    for (const unsub of depUnsubs) unsub();
+    depUnsubs.length = 0;
+    deps.length = 0;
+    cached = false;
+  };
   const recompute = () => {
     if (cached) return;
     const tracked = /* @__PURE__ */ new Set();
@@ -190,17 +198,26 @@ function computed(fn) {
         if (depDepth > maxDepDepth) maxDepDepth = depDepth;
       }
       depth = maxDepDepth + 1;
-      c._depth = depth;
+      const derefed = cRef?.deref();
+      if (derefed) derefed._depth = depth;
       for (const dep of tracked) {
         deps.push(dep);
         let isInitial = true;
-        dep.subscribe(() => {
+        let unsubSelf = null;
+        const cb = () => {
           if (isInitial) {
             isInitial = false;
             return;
           }
-          scheduleRecompute(c);
-        });
+          const c2 = cRef?.deref();
+          if (!c2) {
+            unsubSelf?.();
+            return;
+          }
+          scheduleRecompute(c2);
+        };
+        unsubSelf = dep.subscribe(cb);
+        depUnsubs.push(unsubSelf);
       }
     }
     cached = true;
@@ -217,6 +234,9 @@ function computed(fn) {
       fn2(c.get());
       return () => {
         subscribers.delete(fn2);
+        if (subscribers.size === 0) {
+          disposeDeps();
+        }
       };
     },
     untrack: () => {
@@ -232,6 +252,7 @@ function computed(fn) {
       recompute();
     }
   });
+  cRef = new WeakRef(c);
   attachSubscribers(c, subscribers);
   return c;
 }
@@ -485,8 +506,15 @@ function wireText(el) {
   }
   const source = lookup(id);
   if (!source || source.__kind !== "signal" && source.__kind !== "computed") return;
-  source.subscribe((value) => {
-    el.textContent = String(value);
+  const elRef = new WeakRef(el);
+  let unsub = null;
+  unsub = source.subscribe((value) => {
+    const derefed = elRef.deref();
+    if (!derefed) {
+      unsub?.();
+      return;
+    }
+    derefed.textContent = String(value);
   });
 }
 
@@ -522,10 +550,18 @@ function wireSetAttribute(el) {
     }
     const cond = lookup(condId);
     if (!cond || cond.__kind !== "signal" && cond.__kind !== "computed") return;
-    cond.subscribe((flag) => {
-      if (flag) el.setAttribute(name, staticValue);
-      else el.removeAttribute(name);
-    });
+    const elRef = new WeakRef(el);
+    let unsub = null;
+    const callback = (flag) => {
+      const derefed = elRef.deref();
+      if (!derefed) {
+        unsub?.();
+        return;
+      }
+      if (flag) derefed.setAttribute(name, staticValue);
+      else derefed.removeAttribute(name);
+    };
+    unsub = cond.subscribe(callback);
     return;
   }
   if (typeof obj.valueSignal === "string") {
@@ -533,15 +569,32 @@ function wireSetAttribute(el) {
     if (!valueSig || valueSig.__kind !== "signal" && valueSig.__kind !== "computed") return;
     const cond = lookup(condId);
     if (!cond || cond.__kind !== "signal" && cond.__kind !== "computed") return;
-    cond.subscribe((flag) => {
-      if (flag) el.setAttribute(name, String(valueSig.get()));
-      else el.removeAttribute(name);
-    });
-    valueSig.subscribe((v) => {
-      if (cond.get()) {
-        el.setAttribute(name, String(v));
+    const elRef = new WeakRef(el);
+    let unsubCond = null;
+    let unsubVal = null;
+    const condCb = (flag) => {
+      const derefed = elRef.deref();
+      if (!derefed) {
+        unsubCond?.();
+        unsubVal?.();
+        return;
       }
-    });
+      if (flag) derefed.setAttribute(name, String(valueSig.get()));
+      else derefed.removeAttribute(name);
+    };
+    const valCb = (v) => {
+      const derefed = elRef.deref();
+      if (!derefed) {
+        unsubCond?.();
+        unsubVal?.();
+        return;
+      }
+      if (cond.get()) {
+        derefed.setAttribute(name, String(v));
+      }
+    };
+    unsubCond = cond.subscribe(condCb);
+    unsubVal = valueSig.subscribe(valCb);
   }
 }
 
@@ -584,9 +637,17 @@ function wireModel(el) {
   }
   const source = lookup(id);
   if (!source || source.__kind !== "signal") return;
-  source.subscribe((v) => {
-    input.value = String(v ?? "");
-  });
+  const elRef = new WeakRef(input);
+  let unsub = null;
+  const callback = (v) => {
+    const derefed = elRef.deref();
+    if (!derefed) {
+      unsub?.();
+      return;
+    }
+    derefed.value = String(v ?? "");
+  };
+  unsub = source.subscribe(callback);
   input.addEventListener("input", () => {
     ;
     source.set(input.value);
@@ -661,16 +722,22 @@ function wireHtml(el) {
   if (!id) return;
   const source = lookup(id);
   if (!source || source.__kind !== "signal" && source.__kind !== "computed") return;
+  const elRef = new WeakRef(el);
+  let unsub = null;
   const apply = (value) => {
-    el.innerHTML = String(value ?? "");
-    for (const descendant of Array.from(el.querySelectorAll("*"))) {
+    const derefed = elRef.deref();
+    if (!derefed) {
+      unsub?.();
+      return;
+    }
+    derefed.innerHTML = String(value ?? "");
+    for (const descendant of Array.from(derefed.querySelectorAll("*"))) {
       if (hasStateAttribute(descendant)) {
         wireElement(descendant);
       }
     }
   };
-  apply(source.get());
-  source.subscribe(apply);
+  unsub = source.subscribe(apply);
 }
 function hasStateAttribute(el) {
   for (const name of el.getAttributeNames()) {
@@ -716,26 +783,6 @@ function wireOnMount(el) {
   action(ctx);
 }
 
-// src/runtime/wire/wireEach/removeEachItems.ts
-function removeEachItems(state, newList) {
-  const newKeys = new Set(newList.map((item) => String(item[state.keyField])));
-  for (const [keyValue, elements] of Array.from(state.feEachItems.entries())) {
-    if (!newKeys.has(keyValue)) {
-      for (const el of elements) {
-        for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
-          const nestedState = getEachState(nested);
-          if (nestedState?.cleanup) nestedState.cleanup();
-        }
-        el.remove();
-      }
-      state.feEachItems.delete(keyValue);
-      state.bindings.delete(keyValue);
-      state.lastItems.delete(keyValue);
-      state.itemsByKey?.delete(keyValue);
-    }
-  }
-}
-
 // src/runtime/wire/wireEach/substituteKey.ts
 function substituteKey(el, keyValue) {
   for (const attrName of el.getAttributeNames()) {
@@ -758,11 +805,48 @@ function cloneTemplateEachItem(template, keyValue) {
   return elements;
 }
 
-// src/runtime/wire/wireEach/addEachItems.ts
-function addEachItems(wrapper, state, newList) {
+// src/runtime/wire/wireEach/reconcileEachItems.ts
+function reconcileEachItems(wrapper, state, newList) {
+  const newKeys = /* @__PURE__ */ new Set();
+  const toAdd = [];
+  let matched = 0;
   for (const item of newList) {
     const keyValue = String(item[state.keyField]);
-    if (state.feEachItems.has(keyValue)) continue;
+    newKeys.add(keyValue);
+    if (state.feEachItems.has(keyValue)) {
+      matched++;
+      const oldItem = state.lastItems.get(keyValue);
+      if (Object.is(oldItem, item)) continue;
+      const bindings = state.bindings.get(keyValue);
+      if (bindings) {
+        for (const binding of bindings) {
+          binding.apply(item[binding.field]);
+        }
+      }
+      state.lastItems.set(keyValue, item);
+      state.itemsByKey?.set(keyValue, item);
+    } else {
+      toAdd.push(item);
+    }
+  }
+  if (matched < state.feEachItems.size) {
+    for (const [keyValue, elements] of state.feEachItems) {
+      if (newKeys.has(keyValue)) continue;
+      for (const el of elements) {
+        for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
+          const nestedState = getEachState(nested);
+          if (nestedState?.cleanup) nestedState.cleanup();
+        }
+        el.remove();
+      }
+      state.feEachItems.delete(keyValue);
+      state.bindings.delete(keyValue);
+      state.lastItems.delete(keyValue);
+      state.itemsByKey?.delete(keyValue);
+    }
+  }
+  for (const item of toAdd) {
+    const keyValue = String(item[state.keyField]);
     if (!state.template) continue;
     const template = state.template;
     const elements = cloneTemplateEachItem(template, keyValue);
@@ -772,23 +856,14 @@ function addEachItems(wrapper, state, newList) {
     }
     state.feEachItems.set(keyValue, elements);
     for (const el of elements) wireTree(el);
-  }
-}
-
-// src/runtime/wire/wireEach/updateEachItems.ts
-function updateEachItems(state, newList) {
-  for (const item of newList) {
-    const keyValue = String(item[state.keyField]);
-    const oldItem = state.lastItems.get(keyValue);
-    if (Object.is(oldItem, item)) continue;
+    state.lastItems.set(keyValue, item);
+    state.itemsByKey?.set(keyValue, item);
     const bindings = state.bindings.get(keyValue);
     if (bindings) {
       for (const binding of bindings) {
         binding.apply(item[binding.field]);
       }
     }
-    state.lastItems.set(keyValue, item);
-    state.itemsByKey?.set(keyValue, item);
   }
 }
 
@@ -817,21 +892,8 @@ function diff(wrapper, state) {
   const currentList = lookup(state.listId);
   if (!currentList || currentList.__kind !== "signal") return;
   const newList = currentList.get();
-  removeEachItems(state, newList);
-  addEachItems(wrapper, state, newList);
-  updateEachItems(state, newList);
+  reconcileEachItems(wrapper, state, newList);
   reorderEachItems(wrapper, state, newList);
-}
-
-// src/runtime/wire/wireEach/findTemplateInChildren.ts
-var TEMPLATE_ATTR = "data-each-template";
-function findTemplateInChildren(wrapper) {
-  for (const child of Array.from(wrapper.children)) {
-    if (child.tagName === "TEMPLATE" && child.hasAttribute(TEMPLATE_ATTR)) {
-      return child;
-    }
-  }
-  return null;
 }
 
 // src/runtime/wire/wireEach/collectEachItems.ts
@@ -852,15 +914,6 @@ function collectEachItems(wrapper) {
   return eachItems;
 }
 
-// src/runtime/wire/wireEach/primeEachStateFromList.ts
-function primeEachStateFromList(state, initialList) {
-  for (const item of initialList) {
-    const keyValue = String(item[state.keyField]);
-    state.lastItems.set(keyValue, item);
-    state.itemsByKey.set(keyValue, item);
-  }
-}
-
 // src/runtime/wire/wireEach/subscribeSkipFirst.ts
 function subscribeSkipFirst(signal2, callback) {
   let isFirst = true;
@@ -873,10 +926,32 @@ function subscribeSkipFirst(signal2, callback) {
   });
 }
 
+// src/runtime/wire/wireEach/primeEachStateFromList.ts
+function primeEachStateFromList(state, initialList) {
+  for (const item of initialList) {
+    const keyValue = String(item[state.keyField]);
+    state.lastItems.set(keyValue, item);
+    state.itemsByKey.set(keyValue, item);
+  }
+}
+
+// src/runtime/wire/wireEach/findTemplateInChildren.ts
+var TEMPLATE_ATTR = "data-each-template";
+function findTemplateInChildren(wrapper) {
+  for (const child of Array.from(wrapper.children)) {
+    if (child.tagName === "TEMPLATE" && child.hasAttribute(TEMPLATE_ATTR)) {
+      return child;
+    }
+  }
+  return null;
+}
+
 // src/runtime/wire/wireEach/wireEach.ts
 var EACH_ATTR = "data-state-each";
 var KEY_ATTR = "data-state-key";
 function wireEach(wrapper) {
+  const prev = getEachState(wrapper);
+  prev?.cleanup?.();
   const listId = wrapper.getAttribute(EACH_ATTR);
   const keyField = wrapper.getAttribute(KEY_ATTR);
   if (!listId || !keyField) return;

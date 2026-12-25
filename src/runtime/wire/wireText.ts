@@ -1,7 +1,4 @@
 // src/runtime/wireText.ts
-//
-// Handle `data-state-text="<signalId>"`. Subscribes to the named signal or
-// computed and sets `el.textContent = String(value)` on every change.
 
 import { lookup } from '../registry.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
@@ -29,7 +26,14 @@ export function wireText(el: Element): void {
   const source = lookup(id)
   if (!source || (source.__kind !== 'signal' && source.__kind !== 'computed')) return
 
-  source.subscribe((value) => {
-    el.textContent = String(value)
+  const elRef = new WeakRef(el)
+  let unsub: (() => void) | null = null
+  unsub = source.subscribe((value) => {
+    const derefed = elRef.deref()
+    if (!derefed) {
+      unsub?.()
+      return
+    }
+    derefed.textContent = String(value)
   })
 }

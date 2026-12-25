@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
+
 // src/runtime/wireText.test.ts
 
-import { describe, it, expect, beforeEach } from 'vitest'
 import { wireText } from './wireText.ts'
-import { register, clearRegistry } from '../registry.ts'
 import { signal } from '../../fe/signal.ts'
-import { computed } from '../../fe/computed.ts'
-import { eventListener } from '../../fe/eventListener.ts'
 import { getEachState } from '../eachState.ts'
+import { computed } from '../../fe/computed.ts'
+import { register, clearRegistry } from '../registry.ts'
+import { getSubscribers } from '../../fe/subscribers.ts'
+import { eventListener } from '../../fe/eventListener.ts'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 beforeEach(() => {
   clearRegistry()
@@ -79,7 +81,7 @@ describe('wireText', () => {
     // set up fake state
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -113,5 +115,29 @@ describe('wireText', () => {
     // No setEachState call — getEachState returns undefined
     wireText(text)
     expect(text.textContent).toBe('')
+  })
+})
+
+describe('wireText — WeakRef self-unsubscribe', () => {
+  it('self-unsubscribes when the element is GC\'d', () => {
+    const s = signal('initial')
+    Object.assign(s, { __id: 'home.x' })
+    register({ x: s })
+
+    const el = document.createElement('span')
+    el.setAttribute('data-state-text', 'home.x')
+    document.body.appendChild(el)
+
+    wireText(el)
+    expect(getSubscribers(s).size).toBe(1)
+
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      s.set('updated')
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(s).size).toBe(0)
   })
 })

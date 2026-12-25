@@ -1,17 +1,9 @@
-// src/runtime/wireSetAttribute.ts
-//
-// Handle `data-state-attribute` with a JSON payload:
-//   { condition: id, name, value }         — static value
-//   { condition: id, name, valueSignal: id } — dynamic value (reads the signal)
-//
-// When condition is true: setAttribute(name, value). When false: removeAttribute(name).
-// For dynamic values: re-reads valueSignal.get() on every condition change
-// AND on every valueSignal change (if condition is currently true).
+// src/runtime/wire/wireSetAttribute.ts
 
 import { lookup } from '../registry.ts'
-import { getEachState, registerEachBinding } from '../eachState.ts'
-import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 import type { Signal } from '../../types.ts'
+import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
+import { getEachState, registerEachBinding } from '../eachState.ts'
 
 const ATTR_ATTR = 'data-state-attribute'
 
@@ -33,7 +25,7 @@ export function wireSetAttribute(el: Element): void {
   const name = obj.name
   if (typeof condId !== 'string' || typeof name !== 'string') return
 
-  // Static value path — condition may be a row field
+  // Static value path
   if (typeof obj.value === 'string') {
     const staticValue = obj.value
 
@@ -54,10 +46,18 @@ export function wireSetAttribute(el: Element): void {
     const cond = lookup(condId)
     if (!cond || (cond.__kind !== 'signal' && cond.__kind !== 'computed')) return
 
-    cond.subscribe((flag) => {
-      if (flag) el.setAttribute(name, staticValue)
-      else el.removeAttribute(name)
-    })
+    const elRef = new WeakRef(el)
+    let unsub: (() => void) | null = null
+    const callback = (flag: unknown): void => {
+      const derefed = elRef.deref()
+      if (!derefed) {
+        unsub?.()
+        return
+      }
+      if (flag) derefed.setAttribute(name, staticValue)
+      else derefed.removeAttribute(name)
+    }
+    unsub = cond.subscribe(callback)
     return
   }
 
@@ -69,15 +69,32 @@ export function wireSetAttribute(el: Element): void {
     const cond = lookup(condId)
     if (!cond || (cond.__kind !== 'signal' && cond.__kind !== 'computed')) return
 
-    cond.subscribe((flag) => {
-      if (flag) el.setAttribute(name, String(valueSig.get()))
-      else el.removeAttribute(name)
-    })
+    const elRef = new WeakRef(el)
+    let unsubCond: (() => void) | null = null
+    let unsubVal: (() => void) | null = null
 
-    valueSig.subscribe((v) => {
-      if ((cond as Signal<boolean>).get()) {
-        el.setAttribute(name, String(v))
+    const condCb = (flag: unknown): void => {
+      const derefed = elRef.deref()
+      if (!derefed) {
+        unsubCond?.()
+        unsubVal?.()
+        return
       }
-    })
+      if (flag) derefed.setAttribute(name, String(valueSig.get()))
+      else derefed.removeAttribute(name)
+    }
+    const valCb = (v: unknown): void => {
+      const derefed = elRef.deref()
+      if (!derefed) {
+        unsubCond?.()
+        unsubVal?.()
+        return
+      }
+      if ((cond as Signal<boolean>).get()) {
+        derefed.setAttribute(name, String(v))
+      }
+    }
+    unsubCond = cond.subscribe(condCb)
+    unsubVal = valueSig.subscribe(valCb)
   }
 }

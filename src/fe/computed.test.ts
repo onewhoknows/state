@@ -1,8 +1,9 @@
 // src/fe/computed.test.ts
 
-import { describe, it, expect, vi } from 'vitest'
 import { signal } from './signal.ts'
 import { computed } from './computed.ts'
+import { getSubscribers } from './subscribers.ts'
+import { describe, it, expect, vi } from 'vitest'
 
 describe('computed — basics', () => {
   it('returns an object with __kind "computed"', () => {
@@ -188,5 +189,108 @@ describe('computed — edge cases', () => {
     // 0 → NaN (NaN === NaN via Object.is → no notify)
     a.set(1)  // NaN → 1 (different, notify)
     expect(fn).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('computed — ref-counting dispose', () => {
+  it('unsubscribes from deps when the last external subscriber is removed', () => {
+    const dep = signal(0)
+    const c = computed(() => dep.get() * 2)
+    const unsub = c.subscribe(() => { })
+
+    expect(getSubscribers(dep).size).toBe(1)
+
+    unsub()
+
+    expect(getSubscribers(dep).size).toBe(0)
+  })
+
+  it('does not dispose while other subscribers remain', () => {
+    const dep = signal(0)
+    const c = computed(() => dep.get() * 2)
+    const unsub1 = c.subscribe(() => { })
+    c.subscribe(() => { })
+
+    unsub1()
+
+    expect(getSubscribers(dep).size).toBe(1)
+  })
+
+  it('re-subscribes to deps when a new subscriber is added after dispose', () => {
+    const dep = signal(0)
+    const c = computed(() => dep.get() * 2)
+    const unsub1 = c.subscribe(() => { })
+    unsub1()
+
+    expect(getSubscribers(dep).size).toBe(0)
+
+    c.subscribe(() => { })
+
+    expect(getSubscribers(dep).size).toBe(1)
+  })
+
+  it('disposes cascading deps up the chain', () => {
+    const s = signal(0)
+    const a = computed(() => s.get() * 2)
+    const b = computed(() => a.get() + 1)
+    const unsub = b.subscribe(() => { })
+
+    expect(getSubscribers(s).size).toBe(1)
+    expect(getSubscribers(a).size).toBe(1)
+
+    unsub()
+
+    expect(getSubscribers(s).size).toBe(0)
+    expect(getSubscribers(a).size).toBe(0)
+  })
+
+  it('cascading dispose skips deps that still have other subscribers', () => {
+    const s = signal(0)
+    const a = computed(() => s.get() * 2)
+    const b = computed(() => a.get() + 1)
+    const unsubB = b.subscribe(() => { })
+    // a has another subscriber — should survive b's dispose
+    a.subscribe(() => { })
+
+    unsubB()
+
+    expect(getSubscribers(s).size).toBe(1) // a is still subscribed to s
+    expect(getSubscribers(a).size).toBe(1) // the other subscriber to a remains
+  })
+})
+
+describe('computed — WeakRef self-unsubscribe', () => {
+  it('self-unsubscribes from dep when the computed is GC\'d', () => {
+    const dep = signal(0)
+    const c = computed(() => dep.get() * 2)
+    c.get()
+
+    expect(getSubscribers(dep).size).toBe(1)
+
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      dep.set(1)
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(dep).size).toBe(0)
+  })
+
+  it('skips _depth update when cRef.deref returns undefined (defensive)', () => {
+    const s = signal(0)
+    const c = computed(() => s.get())
+    const unsub1 = c.subscribe(() => { })
+    unsub1()  // dispose — deps.length = 0, cached = false
+
+    // Mock deref to return undefined during the next recompute
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementationOnce(() => undefined)
+    try {
+      c.subscribe(() => { })  // re-subscribe → recompute → deref undefined → if (derefed) FALSE
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(s).size).toBe(1)
   })
 })

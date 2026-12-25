@@ -10,20 +10,23 @@
 //   5. Prime lastItems + itemsByKey from initial list
 //   6. Subscribe — skip initial diff if SSR count matches list length
 
-import { lookup } from '../../registry.ts'
-import { wireTree } from '../wireTree.ts'
-import { setEachState, type EachState } from '../../eachState.ts'
 import { diff } from './diff.ts'
-import { findTemplateInChildren } from './findTemplateInChildren.ts'
-import { collectEachItems } from './collectEachItems.ts'
-import { primeEachStateFromList } from './primeEachStateFromList.ts'
-import { subscribeSkipFirst } from './subscribeSkipFirst.ts'
+import { wireTree } from '../wireTree.ts'
+import { lookup } from '../../registry.ts'
 import type { Signal } from '../../../types.ts'
+import { collectEachItems } from './collectEachItems.ts'
+import { subscribeSkipFirst } from './subscribeSkipFirst.ts'
+import { primeEachStateFromList } from './primeEachStateFromList.ts'
+import { findTemplateInChildren } from './findTemplateInChildren.ts'
+import { setEachState, getEachState, type EachState } from '../../eachState.ts'
 
 const EACH_ATTR = 'data-state-each'
 const KEY_ATTR = 'data-state-key'
 
 export function wireEach(wrapper: Element): void {
+  const prev = getEachState(wrapper)
+  prev?.cleanup?.()
+
   const listId = wrapper.getAttribute(EACH_ATTR)
   const keyField = wrapper.getAttribute(KEY_ATTR)
   if (!listId || !keyField) return

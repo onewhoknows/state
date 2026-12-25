@@ -1,13 +1,9 @@
-// src/runtime/wireModel.ts
-//
-// Handle `data-state-model="<signalId>"`. Two-way binding for inputs/textareas:
-//   signal → input.value  (subscriber)
-//   input.value → signal  (input event listener)
+// src/runtime/wire/wireModel.ts
 
 import { lookup } from '../registry.ts'
-import { getEachState, registerEachBinding } from '../eachState.ts'
-import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 import type { Signal } from '../../types.ts'
+import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
+import { getEachState, registerEachBinding } from '../eachState.ts'
 
 const MODEL_ATTR = 'data-state-model'
 
@@ -34,10 +30,8 @@ export function wireModel(el: Element): void {
     input.addEventListener('input', () => {
       const listSignal = lookup(state.listId)
       if (!listSignal || listSignal.__kind !== 'signal') return
-
       const newValue = input.value
         ; (listSignal as Signal<unknown[]>).update(({ value }) => {
-          // Single-pass find — early exit on match
           let idx = -1
           for (let i = 0; i < value.length; i++) {
             if (String((value[i] as Record<string, unknown>)[state.keyField]) === keyValue) {
@@ -46,8 +40,6 @@ export function wireModel(el: Element): void {
             }
           }
           if (idx === -1) return value
-
-          // Single-pass copy + replace
           const next = [...value]
           next[idx] = { ...(value[idx] as Record<string, unknown>), [field]: newValue }
           return next
@@ -59,7 +51,18 @@ export function wireModel(el: Element): void {
   const source = lookup(id)
   if (!source || source.__kind !== 'signal') return
 
-  source.subscribe((v) => { input.value = String(v ?? '') })
+  const elRef = new WeakRef(input)
+  let unsub: (() => void) | null = null
+  const callback = (v: unknown): void => {
+    const derefed = elRef.deref()
+    if (!derefed) {
+      unsub?.()
+      return
+    }
+    derefed.value = String(v ?? '')
+  }
+  unsub = source.subscribe(callback)
+
   input.addEventListener('input', () => {
     ; (source as unknown as Signal<string>).set(input.value)
   })

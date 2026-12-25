@@ -2,12 +2,13 @@
 
 // src/runtime/wireModel.test.ts
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { wireModel } from './wireModel.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { signal } from '../../fe/signal.ts'
 import { computed } from '../../fe/computed.ts'
 import { getEachState, setEachState } from '../eachState.ts'
+import { getSubscribers } from '../../fe/subscribers.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -302,5 +303,25 @@ describe('wireModel', () => {
     // same values. Signal detects via Object.is on array ref (different ref) →
     // fires. But same field value → UI unchanged. This just verifies no error.
     expect(input.value).toBe('Alice')
+  })
+
+  it('self-unsubscribes when the input is GC\'d', () => {
+    const name = signal('initial')
+    Object.assign(name, { __id: 'home.name' })
+    register({ name })
+
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.name')
+    wireModel(input)
+
+    expect(getSubscribers(name).size).toBe(1)
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      name.set('updated')
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(name).size).toBe(0)
   })
 })

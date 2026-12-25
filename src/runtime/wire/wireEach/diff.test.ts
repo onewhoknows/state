@@ -3,14 +3,10 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('./removeEachItems.ts', () => ({ removeEachItems: vi.fn() }))
-vi.mock('./addEachItems.ts', () => ({ addEachItems: vi.fn() }))
-vi.mock('./updateEachItems.ts', () => ({ updateEachItems: vi.fn() }))
+vi.mock('./reconcileEachItems.ts', () => ({ reconcileEachItems: vi.fn() }))
 vi.mock('./reorderEachItems.ts', () => ({ reorderEachItems: vi.fn() }))
 
-import { removeEachItems } from './removeEachItems.ts'
-import { addEachItems } from './addEachItems.ts'
-import { updateEachItems } from './updateEachItems.ts'
+import { reconcileEachItems } from './reconcileEachItems.ts'
 import { reorderEachItems } from './reorderEachItems.ts'
 import { diff } from './diff.ts'
 import { register, clearRegistry } from '../../registry.ts'
@@ -24,30 +20,31 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-function freshState(): EachState {
+function freshState(listId = 'test.list'): EachState {
   return {
-    listId: 'test.list',
+    listId,
     keyField: 'id',
     template: null,
     feEachItems: new Map(),
     bindings: new Map(),
     lastItems: new Map(),
+    itemsByKey: new Map(),
   }
 }
 
+// ─── early returns ───────────────────────────────────────────────────
+
 describe('diff — early returns', () => {
-  it('returns early when list signal is not registered', () => {
+  it('returns early when the list signal is not registered', () => {
     const wrapper = document.createElement('div')
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeEachItems).not.toHaveBeenCalled()
-    expect(addEachItems).not.toHaveBeenCalled()
-    expect(updateEachItems).not.toHaveBeenCalled()
+    expect(reconcileEachItems).not.toHaveBeenCalled()
     expect(reorderEachItems).not.toHaveBeenCalled()
   })
 
-  it('returns early when list signal is an action (wrong kind)', () => {
+  it('returns early when the source is an action (wrong kind)', () => {
     const fn = Object.assign(eventListener(() => { }), { __id: 'test.list' })
     register({ list: fn as any })
 
@@ -55,10 +52,11 @@ describe('diff — early returns', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeEachItems).not.toHaveBeenCalled()
+    expect(reconcileEachItems).not.toHaveBeenCalled()
+    expect(reorderEachItems).not.toHaveBeenCalled()
   })
 
-  it('returns early when list signal is a computed (wrong kind)', () => {
+  it('returns early when the source is a computed (wrong kind)', () => {
     const c = Object.assign(computed(() => []), { __id: 'test.list' })
     register({ list: c as any })
 
@@ -66,12 +64,15 @@ describe('diff — early returns', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeEachItems).not.toHaveBeenCalled()
+    expect(reconcileEachItems).not.toHaveBeenCalled()
+    expect(reorderEachItems).not.toHaveBeenCalled()
   })
 })
 
+// ─── orchestration ───────────────────────────────────────────────────
+
 describe('diff — orchestration', () => {
-  it('calls removeEachItems, addEachItems, updateEachItems, reorderEachItems in order', () => {
+  it('calls reconcileEachItems then reorderEachItems', () => {
     const list = signal([{ id: 'a' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -80,21 +81,15 @@ describe('diff — orchestration', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeEachItems).toHaveBeenCalledTimes(1)
-    expect(addEachItems).toHaveBeenCalledTimes(1)
-    expect(updateEachItems).toHaveBeenCalledTimes(1)
+    expect(reconcileEachItems).toHaveBeenCalledTimes(1)
     expect(reorderEachItems).toHaveBeenCalledTimes(1)
 
-    const removeOrder = vi.mocked(removeEachItems).mock.invocationCallOrder[0]!
-    const addOrder = vi.mocked(addEachItems).mock.invocationCallOrder[0]!
-    const updateOrder = vi.mocked(updateEachItems).mock.invocationCallOrder[0]!
+    const reconcileOrder = vi.mocked(reconcileEachItems).mock.invocationCallOrder[0]!
     const reorderOrder = vi.mocked(reorderEachItems).mock.invocationCallOrder[0]!
-    expect(removeOrder).toBeLessThan(addOrder)
-    expect(addOrder).toBeLessThan(updateOrder)
-    expect(updateOrder).toBeLessThan(reorderOrder)
+    expect(reconcileOrder).toBeLessThan(reorderOrder)
   })
 
-  it('passes the current list to each sub-module with correct args', () => {
+  it('passes the current list items to each sub-module', () => {
     const items = [{ id: 'a' }, { id: 'b' }]
     const list = signal(items)
     Object.assign(list, { __id: 'test.list' })
@@ -104,9 +99,94 @@ describe('diff — orchestration', () => {
     const state = freshState()
     diff(wrapper, state)
 
-    expect(removeEachItems).toHaveBeenCalledWith(state, items)
-    expect(addEachItems).toHaveBeenCalledWith(wrapper, state, items)
-    expect(updateEachItems).toHaveBeenCalledWith(state, items)
+    expect(reconcileEachItems).toHaveBeenCalledWith(wrapper, state, items)
     expect(reorderEachItems).toHaveBeenCalledWith(wrapper, state, items)
+  })
+
+  it('passes empty array for an empty list', () => {
+    const list = signal([])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    const state = freshState()
+    diff(wrapper, state)
+
+    expect(reconcileEachItems).toHaveBeenCalledWith(wrapper, state, [])
+    expect(reorderEachItems).toHaveBeenCalledWith(wrapper, state, [])
+  })
+
+  it('uses the state keyField from the state passed in', () => {
+    // The list items have a `code` field, state.keyField = 'code'
+    const items = [{ code: 'x' }, { code: 'y' }]
+    const list = signal(items)
+    Object.assign(list, { __id: 'custom.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    const state = freshState('custom.list')
+    state.keyField = 'code'
+    diff(wrapper, state)
+
+    expect(reconcileEachItems).toHaveBeenCalledWith(wrapper, state, items)
+    expect(reorderEachItems).toHaveBeenCalledWith(wrapper, state, items)
+  })
+})
+
+// ─── look-up handling ────────────────────────────────────────────────
+
+describe('diff — lookup semantics', () => {
+  it('calls lookup with the current state.listId (fresh, not cached)', () => {
+    const list = signal([{ id: 'a' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    const state = freshState()
+
+    diff(wrapper, state)
+
+    // verify via side effect: the mocked reconcile got the list contents
+    expect(reconcileEachItems).toHaveBeenCalledWith(wrapper, state, [{ id: 'a' }])
+  })
+
+  it('uses the list value at diff time (HMR-safe — lookup resolves fresh)', () => {
+    const list = signal([{ id: 'a' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    const state = freshState()
+
+    // Diff once — sees initial items
+    diff(wrapper, state)
+    expect(reconcileEachItems).toHaveBeenLastCalledWith(wrapper, state, [{ id: 'a' }])
+
+    // Update the list
+    list.set([{ id: 'a' }, { id: 'b' }])
+
+    // Diff again — sees updated items
+    diff(wrapper, state)
+    expect(reconcileEachItems).toHaveBeenLastCalledWith(wrapper, state, [{ id: 'a' }, { id: 'b' }])
+  })
+
+  it('re-looks-up the signal on every diff (HMR — registry entry may have changed)', () => {
+    const list1 = signal([{ id: 'a' }])
+    Object.assign(list1, { __id: 'test.list' })
+    register({ list: list1 })
+
+    const wrapper = document.createElement('div')
+    const state = freshState()
+
+    diff(wrapper, state)
+    expect(reconcileEachItems).toHaveBeenLastCalledWith(wrapper, state, [{ id: 'a' }])
+
+    // Simulate HMR replacing the signal
+    const list2 = signal([{ id: 'b' }])
+    Object.assign(list2, { __id: 'test.list' })
+    register({ list: list2 })
+
+    diff(wrapper, state)
+    expect(reconcileEachItems).toHaveBeenLastCalledWith(wrapper, state, [{ id: 'b' }])
   })
 })

@@ -42,6 +42,28 @@ function setupWrapper(keys: string[]): Element {
   return wrapper
 }
 
+describe('wireEach — re-wiring cleanup', () => {
+  it('calls the previous cleanup before re-wiring', () => {
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    const firstState = getEachState(wrapper)!
+    const spy = vi.fn(firstState.cleanup!)
+    firstState.cleanup = spy
+
+    wireEach(wrapper)
+
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('is safe to call wireEach on a fresh wrapper (no previous state)', () => {
+    setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    expect(() => wireEach(wrapper)).not.toThrow()
+  })
+})
+
 // ─── setup ───────────────────────────────────────────────────────────
 
 describe('wireEach — setup', () => {

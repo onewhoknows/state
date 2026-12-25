@@ -2,13 +2,12 @@
 
 // src/runtime/wireSetAttribute.test.ts
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { signal } from '../../fe/signal.ts'
 import { wireSetAttribute } from './wireSetAttribute.ts'
 import { register, clearRegistry } from '../registry.ts'
-import { signal } from '../../fe/signal.ts'
-import { computed } from '../../fe/computed.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 import { getEachState, setEachState } from '../eachState.ts'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 beforeEach(() => {
   clearRegistry()
@@ -134,7 +133,7 @@ describe('wireSetAttribute — dynamic value', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -270,7 +269,7 @@ describe('wireSetAttribute — invalid payloads', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      feEachItems: new Map([['a', [row]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -284,5 +283,88 @@ describe('wireSetAttribute — invalid payloads', () => {
 
     binding.apply(false)
     expect(el.getAttribute('class')).toBeNull()
+  })
+})
+
+import { getSubscribers } from '../../fe/subscribers.ts'
+
+describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
+  it('self-unsubscribes (static path) when el is GC\'d', () => {
+    const flag = signal(true)
+    Object.assign(flag, { __id: 'home.flag' })
+    register({ flag })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.flag', name: 'class', value: 'x' }),
+    )
+    wireSetAttribute(el)
+
+    expect(getSubscribers(flag).size).toBe(1)
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      flag.set(false)
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(flag).size).toBe(0)
+  })
+
+  it('self-unsubscribes both (dynamic path) when el is GC\'d', () => {
+    const cond = signal(true)
+    const val = signal('initial')
+    Object.assign(cond, { __id: 'home.c' })
+    Object.assign(val, { __id: 'home.v' })
+    register({ c: cond, v: val })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.c', name: 'title', valueSignal: 'home.v' }),
+    )
+    wireSetAttribute(el)
+
+    expect(getSubscribers(cond).size).toBe(1)
+    expect(getSubscribers(val).size).toBe(1)
+
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      cond.set(false)
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(cond).size).toBe(0)
+    expect(getSubscribers(val).size).toBe(0)
+  })
+
+  it('self-unsubscribes (valCb path) when el is GC\'d and value signal changes', () => {
+    const cond = signal(true)
+    const val = signal('initial')
+    Object.assign(cond, { __id: 'home.c' })
+    Object.assign(val, { __id: 'home.v' })
+    register({ c: cond, v: val })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.c', name: 'title', valueSignal: 'home.v' }),
+    )
+    wireSetAttribute(el)
+
+    expect(getSubscribers(cond).size).toBe(1)
+    expect(getSubscribers(val).size).toBe(1)
+
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      val.set('updated')  // ← fires valCb, not condCb — hits valCb's !derefed branch
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(getSubscribers(cond).size).toBe(0)
+    expect(getSubscribers(val).size).toBe(0)
   })
 })

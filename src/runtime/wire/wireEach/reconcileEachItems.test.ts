@@ -1,0 +1,263 @@
+// @vitest-environment jsdom
+// src/runtime/wire/wireEach/reconcileEachItems.test.ts
+
+import { setEachState } from '../../eachState.ts'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('../wireTree.ts', () => ({ wireTree: vi.fn() }))
+
+import { reconcileEachItems } from './reconcileEachItems.ts'
+import { wireTree } from '../wireTree.ts'
+import type { EachState } from '../../eachState.ts'
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  vi.clearAllMocks()
+})
+
+function freshState(
+  feEachItems: Map<string, Element[]> = new Map(),
+  template: HTMLTemplateElement | null = null,
+): EachState {
+  return {
+    listId: 'test.list',
+    keyField: 'id',
+    template,
+    feEachItems,
+    bindings: new Map(),
+    lastItems: new Map(),
+    itemsByKey: new Map(),
+  }
+}
+
+function makeTemplate(innerHtml: string): HTMLTemplateElement {
+  const t = document.createElement('template')
+  t.setAttribute('data-each-template', '')
+  t.innerHTML = innerHtml
+  return t
+}
+
+function makeItem(key: string): Element {
+  const el = document.createElement('div')
+  el.setAttribute('data-each-item', key)
+  return el
+}
+
+describe('reconcileEachItems — updates', () => {
+  it('applies bindings when item reference changed', () => {
+    const apply = vi.fn()
+    const el = makeItem('a')
+    const state = freshState(new Map([['a', [el]]]))
+    state.bindings.set('a', [{ field: 'name', apply }])
+    state.lastItems.set('a', { id: 'a', name: 'Alice' })
+
+    const newItem = { id: 'a', name: 'Alicia' }
+    reconcileEachItems(document.createElement('div'), state, [newItem])
+
+    expect(apply).toHaveBeenCalledWith('Alicia')
+    expect(state.lastItems.get('a')).toBe(newItem)
+  })
+
+  it('skips update when item reference unchanged (Object.is)', () => {
+    const apply = vi.fn()
+    const item = { id: 'a', name: 'Alice' }
+    const el = makeItem('a')
+    const state = freshState(new Map([['a', [el]]]))
+    state.bindings.set('a', [{ field: 'name', apply }])
+    state.lastItems.set('a', item)
+
+    reconcileEachItems(document.createElement('div'), state, [item])
+
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('updates itemsByKey on item change', () => {
+    const item = { id: 'a', name: 'Alice' }
+    const newItem = { id: 'a', name: 'Alicia' }
+    const el = makeItem('a')
+    const state = freshState(new Map([['a', [el]]]))
+    state.lastItems.set('a', item)
+    state.itemsByKey!.set('a', item)
+
+    reconcileEachItems(document.createElement('div'), state, [newItem])
+
+    expect(state.itemsByKey!.get('a')).toBe(newItem)
+  })
+})
+
+describe('reconcileEachItems — adds', () => {
+  it('adds new items from template', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map(), template)
+    reconcileEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }])
+
+    expect(state.feEachItems.get('a')).toHaveLength(1)
+    expect(state.feEachItems.get('b')).toHaveLength(1)
+    expect(wrapper.querySelector('[data-each-item="a"]')).not.toBeNull()
+  })
+
+  it('skips adding when state.template is null', () => {
+    const wrapper = document.createElement('div')
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map(), null)
+    reconcileEachItems(wrapper, state, [{ id: 'a' }])
+
+    expect(state.feEachItems.size).toBe(0)
+  })
+
+  it('calls wireTree on each newly added element', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<dt data-each-item="__KEY__"></dt><dd data-each-item="__KEY__"></dd>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map(), template)
+    reconcileEachItems(wrapper, state, [{ id: 'a' }])
+
+    expect(wireTree).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('reconcileEachItems — removes', () => {
+  it('removes elements for keys not present in newList', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [elA]], ['b', [elB]]]))
+    reconcileEachItems(wrapper, state, [{ id: 'a' }])
+
+    expect(elA.parentNode).toBe(wrapper)
+    expect(elB.parentNode).toBeNull()
+    expect(state.feEachItems.has('b')).toBe(false)
+  })
+
+  it('deletes from bindings and lastItems and itemsByKey', () => {
+    const wrapper = document.createElement('div')
+    const elB = makeItem('b')
+    wrapper.appendChild(elB)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['b', [elB]]]))
+    state.bindings.set('b', [{ field: 'name', apply: vi.fn() }])
+    state.lastItems.set('b', { id: 'b' })
+    state.itemsByKey!.set('b', { id: 'b' })
+
+    reconcileEachItems(wrapper, state, [])
+
+    expect(state.feEachItems.has('b')).toBe(false)
+    expect(state.bindings.has('b')).toBe(false)
+    expect(state.lastItems.has('b')).toBe(false)
+    expect(state.itemsByKey!.has('b')).toBe(false)
+  })
+
+  it('cleans up nested each wrappers before removal', () => {
+    const cleanupSpy = vi.fn()
+    const innerWrapper = document.createElement('div')
+    innerWrapper.setAttribute('data-state-each', 'inner.list')
+    setEachState(innerWrapper, {
+      listId: 'inner.list',
+      keyField: 'id',
+      template: null,
+      feEachItems: new Map(),
+      bindings: new Map(),
+      lastItems: new Map(),
+      cleanup: cleanupSpy,
+    })
+
+    const el = makeItem('a')
+    el.appendChild(innerWrapper)
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(el)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [el]]]))
+    reconcileEachItems(wrapper, state, [])
+
+    expect(cleanupSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('reconcileEachItems — combined', () => {
+  it('handles add + remove + update in a single call', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const apply = vi.fn()
+    const state = freshState(new Map([['a', [elA]], ['b', [elB]]]), template)
+    state.bindings.set('a', [{ field: 'name', apply }])
+    state.lastItems.set('a', { id: 'a', name: 'Alice' })
+    state.lastItems.set('b', { id: 'b', name: 'Bob' })
+
+    reconcileEachItems(wrapper, state, [
+      { id: 'a', name: 'Alicia' },  // update
+      { id: 'c', name: 'Carol' },   // add
+    ])
+
+    expect(apply).toHaveBeenCalledWith('Alicia')
+    expect(elB.parentNode).toBeNull()  // b removed
+    expect(wrapper.querySelector('[data-each-item="c"]')).not.toBeNull()
+  })
+
+  it('does a fast no-op for empty newList with empty state', () => {
+    const wrapper = document.createElement('div')
+    const state = freshState()
+    expect(() => reconcileEachItems(wrapper, state, [])).not.toThrow()
+  })
+
+  it('handles empty state → populated list (all adds)', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map(), template)
+    reconcileEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }, { id: 'c' }])
+
+    expect(state.feEachItems.size).toBe(3)
+    expect(wrapper.querySelectorAll('[data-each-item]').length).toBe(3)
+  })
+
+  it('handles populated state → empty list (all removes)', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [elA]], ['b', [elB]]]))
+    reconcileEachItems(wrapper, state, [])
+
+    expect(state.feEachItems.size).toBe(0)
+  })
+
+  it('skips adding when template has no element children', () => {
+    const wrapper = document.createElement('div')
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = 'just text content'  // no element children → cloneTemplateEachItem returns []
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map(), template)
+    reconcileEachItems(wrapper, state, [{ id: 'a' }])
+
+    expect(state.feEachItems.size).toBe(0)
+    expect(wrapper.querySelector('[data-each-item="a"]')).toBeNull()
+  })
+})
