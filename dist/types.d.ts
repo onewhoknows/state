@@ -107,6 +107,14 @@ export type EachField<V> = {
     readonly __field: string;
     get(): V;
     subscribe(fn: (v: V) => void): () => void;
+    /**
+     * Read the value without registering a computed dependency.
+     * EachField does not participate in computed tracking — this is an
+     * alias of `get()`, present for API symmetry with `Signal`/`Computed`.
+     * (EachField reactivity comes from the EachState binding system, not
+     * from `computed`'s dependency tracking.)
+     */
+    untrack(): V;
 };
 export type EachItemAccessor<T> = {
     (): T;

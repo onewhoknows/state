@@ -34,6 +34,7 @@ export function makeEachItem<T>(keyValue: string | number, item: T): EachItemAcc
       __eachItemKey: keyValue,
       __field: String(key),
       get: () => item[key],
+      untrack: () => item[key],
       subscribe: () => () => { },
     }
     return field
@@ -61,6 +62,7 @@ export function makeTemplateEachItem<T>(): EachItemAccessor<T> {
       __eachItemKey: '__KEY__',
       __field: String(key),
       get: () => undefined as unknown as T[keyof T],
+      untrack: () => undefined as unknown as T[keyof T],
       subscribe: () => () => { },
     }
     return field

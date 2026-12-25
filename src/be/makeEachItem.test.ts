@@ -107,3 +107,18 @@ describe('makeTemplateEachItem', () => {
     expect(() => unsub()).not.toThrow()
   })
 })
+
+describe('EachField.untrack', () => {
+  it('returns the same value as get()', () => {
+    const eachItem = makeEachItem('a', { id: 'a', name: 'Alice' })
+    const field = eachItem('name')
+    expect(field.untrack()).toBe('Alice')
+    expect(field.untrack()).toBe(field.get())
+  })
+
+  it('works for template fields (returns undefined)', () => {
+    const eachItem = makeTemplateEachItem<{ id: string; name: string }>()
+    const field = eachItem('name')
+    expect(field.untrack()).toBeUndefined()
+  })
+})

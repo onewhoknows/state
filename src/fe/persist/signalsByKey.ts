@@ -3,11 +3,8 @@
 // Shared registry of persistent signals keyed by storage key. Populated by
 // `registerPersistKey` (called by `signal()` when a `localStorage` /
 // `sessionStorage` option is provided) and read by `handleStorageEvent` /
-// `handleVisibilityChange` to know which signals to update on external storage
-// changes.
-//
-// A single Map instance — module-level state. Tests clear it in `beforeEach`
-// via `signalsByKey.clear()`.
+// `handleVisibilityChange` to know which signals to update on external
+// storage changes, and by `removePersistSignal` for HMR cleanup.
 
 import type { PersistEntry } from '../../types.ts'
 

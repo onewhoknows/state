@@ -1,1 +1,1 @@
-{"version":3,"file":"transferSignals.d.ts","sources":["../../src/runtime/transferSignals.ts"],"names":[],"mappings":"AAcA,wBAAgB,eAAe,CAC7B,QAAQ,EAAE,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,EACjC,QAAQ,EAAE,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,GAChC,IAAI,CAyBN"}
+{"version":3,"file":"transferSignals.d.ts","sources":["../../src/runtime/transferSignals.ts"],"names":[],"mappings":"AAeA,wBAAgB,eAAe,CAC7B,QAAQ,EAAE,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,EACjC,QAAQ,EAAE,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,GAChC,IAAI,CA4BN"}

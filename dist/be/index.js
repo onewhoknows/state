@@ -39,6 +39,7 @@ function makeEachItem(keyValue, item) {
       __eachItemKey: keyValue,
       __field: String(key),
       get: () => item[key],
+      untrack: () => item[key],
       subscribe: () => () => {
       }
     };
@@ -59,6 +60,7 @@ function makeTemplateEachItem() {
       __eachItemKey: "__KEY__",
       __field: String(key),
       get: () => void 0,
+      untrack: () => void 0,
       subscribe: () => () => {
       }
     };

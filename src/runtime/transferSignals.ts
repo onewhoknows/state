@@ -1,5 +1,6 @@
 // src/runtime/transferSignals.ts
 
+import { removePersistSignal } from '../fe/persist/removePersistSignal.ts'
 import { getSubscribers } from '../fe/subscribers.ts'
 import type { Signal, Computed } from '../types.ts'
 
@@ -32,6 +33,9 @@ export function transferSignals(
       for (const sub of getSubscribers(oldSig)) {
         newSig.subscribe(sub as (v: unknown) => void)
       }
+      // Clean up old signal from persist map — prevents unbounded growth
+      // across HMR cycles. New signal registered itself on module load.
+      removePersistSignal(oldSig)
     } else if (oldVal.__kind === 'computed' && newVal.__kind === 'computed') {
       const oldComp = oldVal as unknown as Computed<unknown>
       const newComp = newVal as unknown as Computed<unknown>

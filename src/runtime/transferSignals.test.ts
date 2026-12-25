@@ -1,10 +1,12 @@
 // src/runtime/transferSignals.test.ts
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { transferSignals } from './transferSignals.ts'
 import { signal } from '../fe/signal.ts'
 import { computed } from '../fe/computed.ts'
 import { eventListener } from '../fe/eventListener.ts'
+import { signalsByKey } from '../fe/persist/signalsByKey.ts'
+
 
 describe('transferSignals — signals', () => {
   it('copies the current value from old signal to new signal', () => {
@@ -183,5 +185,76 @@ describe('transferSignals — edge cases', () => {
       ),
     ).not.toThrow()
     expect(newSig.get()).toBe(1)
+  })
+})
+
+
+// (add to existing imports)
+
+describe('transferSignals — persist cleanup', () => {
+  beforeEach(() => {
+    signalsByKey.clear()
+  })
+
+  it('removes the old signal from signalsByKey on transfer', () => {
+    const oldSig = signal('old', { localStorage: 'test-key' })
+    const newSig = signal('new', { localStorage: 'test-key' })
+
+    // Both registered
+    expect(signalsByKey.get('test-key')).toHaveLength(2)
+
+    transferSignals({ x: oldSig }, { x: newSig })
+
+    // Old removed — only new remains
+    const entries = signalsByKey.get('test-key')
+    expect(entries).toHaveLength(1)
+    expect(entries![0]!.signal).toBe(newSig)
+  })
+
+  it('removes the persist key when no new signal registers', () => {
+    const oldSig = signal('old', { localStorage: 'test-key' })
+    const newSig = signal('new') // no persist option
+
+    expect(signalsByKey.get('test-key')).toHaveLength(1)
+
+    transferSignals({ x: oldSig }, { x: newSig })
+
+    expect(signalsByKey.get('test-key')).toBeUndefined()
+  })
+
+  it('preserves other signals sharing the same persist key', () => {
+    const oldSigA = signal('a', { localStorage: 'shared' })
+    const oldSigB = signal('b', { localStorage: 'shared' })
+    const newSigA = signal('a2', { localStorage: 'shared' })
+
+    // Now: [oldSigA, oldSigB, newSigA]
+    expect(signalsByKey.get('shared')).toHaveLength(3)
+
+    transferSignals({ a: oldSigA }, { a: newSigA })
+
+    // oldSigA removed; oldSigB and newSigA remain
+    const entries = signalsByKey.get('shared')
+    expect(entries).toHaveLength(2)
+    expect(entries!.map((e) => e.signal)).toEqual([oldSigB, newSigA])
+  })
+
+  it('does not affect other persist keys', () => {
+    const a = signal('a', { localStorage: 'key-a' })
+    const b = signal('b', { localStorage: 'key-b' })
+    const aNew = signal('a2', { localStorage: 'key-a' })
+
+    transferSignals({ a }, { a: aNew })
+
+    expect(signalsByKey.get('key-a')).toHaveLength(1)
+    expect(signalsByKey.get('key-b')).toHaveLength(1)
+    expect(signalsByKey.get('key-b')![0]!.signal).toBe(b)
+  })
+
+  it('is a no-op when old signal has no persist entry', () => {
+    const oldSig = signal('old') // no persist
+    const newSig = signal('new') // no persist
+
+    expect(() => transferSignals({ x: oldSig }, { x: newSig })).not.toThrow()
+    expect(signalsByKey.size).toBe(0)
   })
 })

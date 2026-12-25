@@ -20,8 +20,6 @@ export { transferSignals } from '../runtime/transferSignals.ts'
 export { unshift } from './helpers/unshift.ts'
 export { updateAt } from './helpers/updateAt.ts'
 export { upsert } from './helpers/upsert.ts'
-
-// Types
 export type {
   Signal,
   Computed,

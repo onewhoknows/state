@@ -1070,6 +1070,17 @@ function signal(initial, options) {
   return s;
 }
 
+// src/fe/persist/removePersistSignal.ts
+function removePersistSignal(sig) {
+  for (const [key, entries] of signalsByKey) {
+    const idx = entries.findIndex((e) => e.signal === sig);
+    if (idx !== -1) {
+      entries.splice(idx, 1);
+      if (entries.length === 0) signalsByKey.delete(key);
+    }
+  }
+}
+
 // src/runtime/transferSignals.ts
 function kindOrder(v) {
   const kind = v?.__kind;
@@ -1092,6 +1103,7 @@ function transferSignals(oldProxy, newProxy) {
       for (const sub of getSubscribers(oldSig)) {
         newSig.subscribe(sub);
       }
+      removePersistSignal(oldSig);
     } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
       const oldComp = oldVal;
       const newComp = newVal;
