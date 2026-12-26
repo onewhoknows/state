@@ -31,13 +31,11 @@ function resetStorageSync() {
   storageSyncStarted = false;
 }
 
-// src/fe/scheduler.ts
-var pendingComputeds = /* @__PURE__ */ new Set();
-var isFlushing = false;
-function resetScheduler() {
-  pendingComputeds.clear();
-  isFlushing = false;
-}
+// src/fe/scheduler/state.ts
+var state = {
+  pendingComputeds: /* @__PURE__ */ new Set(),
+  isFlushing: false
+};
 
 // src/fe/batch.ts
 var batchDepth = 0;
@@ -47,6 +45,12 @@ function resetBatch() {
   batchDepth = 0;
   flushing = false;
   pendingSignals.clear();
+}
+
+// src/fe/scheduler/resetScheduler.ts
+function resetScheduler() {
+  state.pendingComputeds.clear();
+  state.isFlushing = false;
 }
 
 // src/testing/testState.ts

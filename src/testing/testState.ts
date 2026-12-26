@@ -2,8 +2,8 @@ import { clearRegistry } from '../runtime/registry.ts'
 import { signalsByKey } from '../fe/persist/signalsByKey.ts'
 import { resetStorageSync } from '../fe/persist/startStorageSync.ts'
 import { flushPersistWrites } from '../fe/persist/writePersist.ts'
-import { resetScheduler } from '../fe/scheduler.ts'
 import { resetBatch } from '../fe/batch.ts'
+import { resetScheduler } from '../fe/scheduler/resetScheduler.ts'
 
 export function testState(): void {
   clearRegistry()

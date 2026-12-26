@@ -1,7 +1,6 @@
 // src/fe/signal.ts
 
 import { currentTracker } from './tracking.ts'
-import { flushScheduler, hasPendingComputeds } from './scheduler.ts'
 import { batchDepth, flushing, deferNotify } from './batch.ts'
 import { makeDomContext } from './makeDomContext.ts'
 import { readPersist } from './persist/readPersist.ts'
@@ -10,6 +9,8 @@ import { createPersist } from './persist/createPersist.ts'
 import { registerPersistKey } from './persist/registerPersistKey.ts'
 import type { Signal, SignalOptions, UpdateContext } from '../types.ts'
 import { attachSubscribers } from './subscribers/attachSubscribers.ts'
+import { hasPendingComputeds } from './scheduler/hasPendingComputeds.ts'
+import { flushScheduler } from './scheduler/flushScheduler.ts'
 
 
 export function signal<T>(initial: T, options?: SignalOptions): Signal<T> {

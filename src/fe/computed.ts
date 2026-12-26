@@ -1,27 +1,12 @@
 // src/fe/computed.ts
-//
-// Computed value with cached dependencies.
-//
-// Two disposal mechanisms work together:
-//
-//   1. Ref-counting — when the last external subscriber unsubscribes, the
-//      computed unsubscribes from all its deps. Cascading: if a dep was
-//      another computed with no other subscribers, it also disposes.
-//      Guarded by `subscribers.size === 0` — a computed with .get()-only
-//      access (no .subscribe call ever) never triggers this path.
-//
-//   2. WeakRef — the dep subscription callback holds a WeakRef to the
-//      computed. When a computed is dropped (e.g. .get()-only use where
-//      no subscriber ever existed), GC can collect it and the callback
-//      self-unsubscribes on next fire. Covers the ref-counting blind spot
-//      (never-subscribed computeds retain a strong ref to themselves via
-//      the dep callback otherwise).
 
 import { withTracking, currentTracker } from './tracking.ts'
 import { makeDomContext } from './makeDomContext.ts'
-import { scheduleRecompute, type ComputedInternal } from './scheduler.ts'
+import { scheduleRecompute } from './scheduler/scheduleRecompute.ts'
+import type { ComputedInternal } from './scheduler/state.ts'
 import type { Computed, Source, DomContext } from '../types.ts'
 import { attachSubscribers } from './subscribers/attachSubscribers.ts'
+import type { Sub } from './subscribers/subscribersMap.ts'
 
 export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
   let value!: T
@@ -67,7 +52,7 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
         deps.push(dep)
         let isInitial = true
         let unsubSelf: (() => void) | null = null
-        const cb = (): void => {
+        const cb = ((_v: unknown): void => {
           if (isInitial) {
             isInitial = false
             return
@@ -78,7 +63,8 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
             return
           }
           scheduleRecompute(c as unknown as ComputedInternal)
-        }
+        }) as Sub & { __isDepCallback: true }
+        cb.__isDepCallback = true
         unsubSelf = dep.subscribe(cb)
         depUnsubs.push(unsubSelf)
       }
@@ -89,10 +75,6 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
   const c: Computed<T> = {
     __kind: 'computed',
 
-    // Inlined cache check + track — removes 2 function calls per cached
-    // get(). recompute() itself still guards `if (cached) return` (used
-    // by untrack's direct call path), but get() short-circuits before
-    // ever calling it when cached.
     get: () => {
       if (!cached) recompute()
       if (currentTracker !== null) currentTracker.add(c)

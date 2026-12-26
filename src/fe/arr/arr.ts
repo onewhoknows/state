@@ -3,7 +3,6 @@
 // Mutable array signal with delta protocol. O(1) push/pop/updateAt.
 // Each method lives in its own module — this file is the orchestrator.
 
-import { flushScheduler } from '../scheduler.ts'
 import { readPersist } from '../persist/readPersist.ts'
 import { writePersist } from '../persist/writePersist.ts'
 import { createPersist } from '../persist/createPersist.ts'
@@ -30,6 +29,7 @@ import { subscribeDelta } from './subscribeDelta.ts'
 import { untrack } from './untrack.ts'
 import { attachSubscribers } from '../subscribers/attachSubscribers.ts'
 import { attachDeltaSubscribers } from '../subscribers/attachDeltaSubscribers.ts'
+import { flushScheduler } from '../scheduler/flushScheduler.ts'
 
 
 export function arr<T>(initial: T[], options?: SignalOptions): ArraySignal<T> {

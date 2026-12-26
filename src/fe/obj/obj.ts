@@ -8,7 +8,6 @@
 // only that prop's subscribers) or a `set` delta (full-replace fallback —
 // fires every prop subscriber).
 
-import { flushScheduler } from '../scheduler.ts'
 import { readPersist } from '../persist/readPersist.ts'
 import { writePersist } from '../persist/writePersist.ts'
 import { createPersist } from '../persist/createPersist.ts'
@@ -25,6 +24,7 @@ import { prop } from './prop.ts'
 import { untrack } from './untrack.ts'
 import { attachSubscribers } from '../subscribers/attachSubscribers.ts'
 import { attachDeltaSubscribers } from '../subscribers/attachDeltaSubscribers.ts'
+import { flushScheduler } from '../scheduler/flushScheduler.ts'
 
 
 export function obj<T extends object>(initial: T, options?: SignalOptions): ObjectSignal<T> {

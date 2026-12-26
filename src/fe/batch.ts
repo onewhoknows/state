@@ -13,8 +13,8 @@
 // function call per set(). `shouldDefer()` was removed — signal.ts was its
 // only consumer.
 
-import { flushScheduler } from './scheduler.ts'
 import type { Signal } from '../types.ts'
+import { flushScheduler } from './scheduler/flushScheduler.ts'
 import { getSubscribers } from './subscribers/getSubscribers.ts'
 
 export let batchDepth = 0

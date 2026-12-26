@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { batch, resetBatch } from './batch.ts'
 import { signal } from './signal.ts'
 import { computed } from './computed.ts'
-import { resetScheduler } from './scheduler.ts'
+import { resetScheduler } from './scheduler/resetScheduler.ts'
 
 beforeEach(() => {
   resetBatch()
