@@ -1,18 +1,3 @@
-// src/fe/helpers/assign.ts
-function assign(sig, partial) {
-  sig.update(({ value }) => {
-    let changed = false;
-    for (const [key, val] of Object.entries(partial)) {
-      if (!Object.is(value[key], val)) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) return value;
-    return { ...value, ...partial };
-  });
-}
-
 // src/fe/subscribers/subscribersMap.ts
 var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
 var EMPTY_SET = /* @__PURE__ */ new Set();
@@ -57,16 +42,379 @@ function flushScheduler() {
   }
 }
 
+// src/fe/persist/readPersist.ts
+function readPersist(info) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return void 0;
+    const raw = storage.getItem(info.key);
+    if (raw === null) return void 0;
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
+}
+
+// src/fe/persist/writePersist.ts
+var pendingWrites = /* @__PURE__ */ new Map();
+var DEBOUNCE_MS = 100;
+function writeNow(info, value) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return;
+    storage.setItem(info.key, JSON.stringify(value));
+  } catch {
+  }
+}
+function writePersist(info, value) {
+  const key = `${info.type}:${info.key}`;
+  const pending = pendingWrites.get(key);
+  if (pending) {
+    pending.value = value;
+    return;
+  }
+  writeNow(info, value);
+  const timeoutId = setTimeout(() => {
+    const latest = pendingWrites.get(key);
+    pendingWrites.delete(key);
+    if (!latest) return;
+    if (latest.value !== value) {
+      writeNow(info, latest.value);
+    }
+  }, DEBOUNCE_MS);
+  pendingWrites.set(key, { info, value, timeoutId });
+}
+function flushPersistWrites() {
+  for (const [key, pending] of Array.from(pendingWrites.entries())) {
+    clearTimeout(pending.timeoutId);
+    pendingWrites.delete(key);
+    writeNow(pending.info, pending.value);
+  }
+}
+
+// src/fe/persist/createPersist.ts
+function createPersist(config) {
+  if ("localStorage" in config) {
+    return { type: "localStorage", key: config.localStorage };
+  }
+  return { type: "sessionStorage", key: config.sessionStorage };
+}
+
+// src/fe/persist/signalsByKey.ts
+var signalsByKey = /* @__PURE__ */ new Map();
+
+// src/fe/persist/registerPersistKey.ts
+function registerPersistKey(key, signal, initial) {
+  let arr2 = signalsByKey.get(key);
+  if (!arr2) {
+    arr2 = [];
+    signalsByKey.set(key, arr2);
+  }
+  arr2.push({ signal, initial });
+}
+
+// src/fe/tracking.ts
+var currentTracker = null;
+function track(source) {
+  if (currentTracker !== null) {
+    currentTracker.add(source);
+  }
+}
+function withTracking(fn, tracker) {
+  const prev = currentTracker;
+  currentTracker = tracker;
+  try {
+    return fn();
+  } finally {
+    currentTracker = prev;
+  }
+}
+
+// src/fe/arr/get.ts
+function get(state) {
+  return () => {
+    if (state.signalRef.current) track(state.signalRef.current);
+    return state.items;
+  };
+}
+
+// src/fe/arr/at.ts
+function at(state) {
+  return (index) => {
+    if (state.signalRef.current) track(state.signalRef.current);
+    return state.items[index];
+  };
+}
+
+// src/fe/arr/find.ts
+function find(state) {
+  return (predicate) => {
+    if (state.signalRef.current) track(state.signalRef.current);
+    return state.items.find(predicate);
+  };
+}
+
+// src/fe/arr/findIndex.ts
+function findIndex(state) {
+  return (predicate) => {
+    if (state.signalRef.current) track(state.signalRef.current);
+    return state.items.findIndex(predicate);
+  };
+}
+
+// src/fe/arr/length.ts
+function length(state) {
+  return () => {
+    if (state.signalRef.current) track(state.signalRef.current);
+    return state.items.length;
+  };
+}
+
+// src/fe/arr/push.ts
+function push(state) {
+  return (...newItems) => {
+    if (newItems.length === 0) return;
+    const baseIndex = state.items.length;
+    state.items.push(...newItems);
+    state.persistWrite();
+    for (let i = 0; i < newItems.length; i++) {
+      state.emit({ kind: "add", index: baseIndex + i, item: newItems[i] });
+    }
+  };
+}
+
+// src/fe/arr/pop.ts
+function pop(state) {
+  return () => {
+    if (state.items.length === 0) return void 0;
+    const item = state.items.pop();
+    state.persistWrite();
+    state.emit({ kind: "remove", index: state.items.length });
+    return item;
+  };
+}
+
+// src/fe/arr/updateAt.ts
+function updateAt(state) {
+  return (index, fn) => {
+    if (index < 0 || index >= state.items.length) return;
+    const current = state.items[index];
+    const next = fn(current);
+    if (Object.is(next, current)) return;
+    state.items[index] = next;
+    state.persistWrite();
+    state.emit({ kind: "update", index, item: next });
+  };
+}
+
+// src/fe/arr/unshift.ts
+function unshift(state) {
+  return (...newItems) => {
+    if (newItems.length === 0) return;
+    state.items.unshift(...newItems);
+    state.persistWrite();
+    for (let i = 0; i < newItems.length; i++) {
+      state.emit({ kind: "add", index: i, item: newItems[i] });
+    }
+  };
+}
+
+// src/fe/arr/shift.ts
+function shift(state) {
+  return () => {
+    if (state.items.length === 0) return void 0;
+    const item = state.items.shift();
+    state.persistWrite();
+    state.emit({ kind: "remove", index: 0 });
+    return item;
+  };
+}
+
+// src/fe/arr/insertAt.ts
+function insertAt(state) {
+  return (index, item) => {
+    if (index < 0 || index > state.items.length) return;
+    state.items.splice(index, 0, item);
+    state.persistWrite();
+    state.emit({ kind: "add", index, item });
+  };
+}
+
+// src/fe/arr/removeAt.ts
+function removeAt(state) {
+  return (index) => {
+    if (index < 0 || index >= state.items.length) return;
+    state.items.splice(index, 1);
+    state.persistWrite();
+    state.emit({ kind: "remove", index });
+  };
+}
+
+// src/fe/arr/removeWhere.ts
+function removeWhere(state) {
+  return (predicate) => {
+    const toRemove = [];
+    for (let i = 0; i < state.items.length; i++) {
+      if (predicate(state.items[i])) toRemove.push(i);
+    }
+    if (toRemove.length === 0) return;
+    for (let i = toRemove.length - 1; i >= 0; i--) {
+      const idx = toRemove[i];
+      state.items.splice(idx, 1);
+      state.persistWrite();
+      state.emit({ kind: "remove", index: idx });
+    }
+  };
+}
+
+// src/fe/arr/upsert.ts
+function upsert(state) {
+  return (keyFn, item) => {
+    const itemKey = keyFn(item);
+    for (let i = 0; i < state.items.length; i++) {
+      if (keyFn(state.items[i]) === itemKey) {
+        if (Object.is(state.items[i], item)) return;
+        state.items[i] = item;
+        state.persistWrite();
+        state.emit({ kind: "update", index: i, item });
+        return;
+      }
+    }
+    const index = state.items.length;
+    state.items.push(item);
+    state.persistWrite();
+    state.emit({ kind: "add", index, item });
+  };
+}
+
+// src/fe/arr/move.ts
+function move(state) {
+  return (from, to) => {
+    if (from < 0 || from >= state.items.length) return;
+    if (to < 0 || to >= state.items.length) return;
+    if (from === to) return;
+    const [item] = state.items.splice(from, 1);
+    state.items.splice(to, 0, item);
+    state.persistWrite();
+    state.emit({ kind: "move", from, to });
+  };
+}
+
+// src/fe/arr/set.ts
+function set(state) {
+  return (newList) => {
+    if (Object.is(newList, state.items)) return;
+    state.items.length = 0;
+    state.items.push(...newList);
+    state.persistWrite();
+    state.emit({ kind: "set", list: [...state.items] });
+  };
+}
+
+// src/fe/arr/subscribe.ts
+function subscribe(state) {
+  return (fn) => {
+    state.listSubscribers.add(fn);
+    fn(state.items);
+    return () => {
+      state.listSubscribers.delete(fn);
+    };
+  };
+}
+
+// src/fe/arr/subscribeDelta.ts
+function subscribeDelta(state) {
+  return (fn) => {
+    state.deltaSubscribers.add(fn);
+    return () => {
+      state.deltaSubscribers.delete(fn);
+    };
+  };
+}
+
+// src/fe/arr/untrack.ts
+function untrack(state) {
+  return () => state.items;
+}
+
+// src/fe/subscribers/attachSubscribers.ts
+function attachSubscribers(source, set2) {
+  SUBSCRIBERS.set(source, set2);
+}
+
+// src/fe/subscribers/deltaSubscribersMap.ts
+var DELTA_SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
+var EMPTY_DELTA_SET = /* @__PURE__ */ new Set();
+
+// src/fe/subscribers/attachDeltaSubscribers.ts
+function attachDeltaSubscribers(arr2, set2) {
+  DELTA_SUBSCRIBERS.set(
+    arr2,
+    set2
+  );
+}
+
+// src/fe/arr/arr.ts
+function arr(initial, options) {
+  const items = [...initial];
+  const listSubscribers = /* @__PURE__ */ new Set();
+  const deltaSubscribers = /* @__PURE__ */ new Set();
+  const persist = options ? createPersist(options) : void 0;
+  if (persist) {
+    const stored = readPersist(persist);
+    if (Array.isArray(stored)) {
+      items.length = 0;
+      items.push(...stored);
+    }
+  }
+  const persistWrite = persist ? () => writePersist(persist, items) : () => {
+  };
+  const emit = (delta) => {
+    for (const sub of Array.from(deltaSubscribers)) sub(delta);
+    for (const sub of Array.from(listSubscribers)) sub(items);
+    flushScheduler();
+  };
+  const state = {
+    items,
+    listSubscribers,
+    deltaSubscribers,
+    persistWrite,
+    emit,
+    signalRef: { current: void 0 }
+  };
+  const s = {
+    __kind: "array",
+    get: get(state),
+    at: at(state),
+    find: find(state),
+    findIndex: findIndex(state),
+    length: length(state),
+    push: push(state),
+    pop: pop(state),
+    updateAt: updateAt(state),
+    unshift: unshift(state),
+    shift: shift(state),
+    insertAt: insertAt(state),
+    removeAt: removeAt(state),
+    removeWhere: removeWhere(state),
+    upsert: upsert(state),
+    move: move(state),
+    set: set(state),
+    subscribe: subscribe(state),
+    subscribeDelta: subscribeDelta(state),
+    untrack: untrack(state)
+  };
+  state.signalRef.current = s;
+  attachSubscribers(s, listSubscribers);
+  attachDeltaSubscribers(s, deltaSubscribers);
+  if (persist) registerPersistKey(persist.key, s, initial);
+  return s;
+}
+
 // src/fe/batch.ts
 var batchDepth = 0;
 var flushing = false;
 var pendingSignals = /* @__PURE__ */ new Set();
-function shouldDefer() {
-  return batchDepth > 0 || flushing;
-}
-function deferNotify(sig) {
-  pendingSignals.add(sig);
-}
 function batch(fn) {
   batchDepth++;
   try {
@@ -95,23 +443,6 @@ function flush() {
     }
   } finally {
     flushing = false;
-  }
-}
-
-// src/fe/tracking.ts
-var currentTracker = null;
-function track(source) {
-  if (currentTracker !== null) {
-    currentTracker.add(source);
-  }
-}
-function withTracking(fn, tracker) {
-  const prev = currentTracker;
-  currentTracker = tracker;
-  try {
-    return fn();
-  } finally {
-    currentTracker = prev;
   }
 }
 
@@ -168,11 +499,6 @@ function changeListener(fn) {
     return unsubs;
   };
   return Object.assign(wrapped, { __kind: "action" });
-}
-
-// src/fe/subscribers/attachSubscribers.ts
-function attachSubscribers(source, set) {
-  SUBSCRIBERS.set(source, set);
 }
 
 // src/fe/computed.ts
@@ -261,9 +587,6 @@ function computed(fn) {
   return c;
 }
 
-// src/fe/persist/signalsByKey.ts
-var signalsByKey = /* @__PURE__ */ new Map();
-
 // src/fe/persist/removePersistSignal.ts
 function removePersistSignal(sig) {
   for (const [key, entries] of signalsByKey) {
@@ -332,55 +655,6 @@ function eventListener(fn) {
 // src/fe/mountListener.ts
 function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
-}
-
-// src/fe/helpers/move.ts
-function move(list, predicate, target) {
-  list.update(({ value }) => {
-    const idx = value.findIndex(predicate);
-    if (idx === -1) return value;
-    let targetIdx;
-    if ("direction" in target) {
-      if (target.direction === "up") {
-        targetIdx = idx - 1;
-        if (targetIdx < 0) return value;
-      } else {
-        targetIdx = idx + 1;
-        if (targetIdx >= value.length) return value;
-      }
-    } else {
-      targetIdx = target.to;
-      if (targetIdx < 0) targetIdx = value.length + targetIdx;
-      if (targetIdx < 0 || targetIdx >= value.length) return value;
-      if (targetIdx === idx) return value;
-    }
-    const next = [...value];
-    const [item] = next.splice(idx, 1);
-    next.splice(targetIdx, 0, item);
-    return next;
-  });
-}
-
-// src/fe/helpers/push.ts
-function push(list, item) {
-  list.update(({ value }) => [...value, item]);
-}
-
-// src/fe/helpers/removeAt.ts
-function removeAt(list, index) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    return [...value.slice(0, index), ...value.slice(index + 1)];
-  });
-}
-
-// src/fe/helpers/removeWhere.ts
-function removeWhere(list, predicate) {
-  list.update(({ value }) => {
-    const next = value.filter((item) => !predicate(item));
-    if (next.length === value.length) return value;
-    return next;
-  });
 }
 
 // src/runtime/eachState.ts
@@ -490,9 +764,9 @@ function wireSet(el) {
     } catch {
       continue;
     }
-    const signal2 = lookup(signalId);
-    if (signal2 && signal2.__kind === "signal") {
-      signal2.set(value);
+    const signal = lookup(signalId);
+    if (signal && signal.__kind === "signal") {
+      signal.set(value);
     }
   }
 }
@@ -963,20 +1237,20 @@ function collectEachItems(wrapper) {
     const keyValue = child.getAttribute(EACH_ITEM_ATTR);
     if (!keyValue) continue;
     if (keyValue === "__KEY__") continue;
-    let arr = eachItems.get(keyValue);
-    if (!arr) {
-      arr = [];
-      eachItems.set(keyValue, arr);
+    let arr2 = eachItems.get(keyValue);
+    if (!arr2) {
+      arr2 = [];
+      eachItems.set(keyValue, arr2);
     }
-    arr.push(child);
+    arr2.push(child);
   }
   return eachItems;
 }
 
 // src/runtime/wire/wireEach/subscribeSkipFirst.ts
-function subscribeSkipFirst(signal2, callback) {
+function subscribeSkipFirst(signal, callback) {
   let isFirst = true;
-  return signal2.subscribe((v) => {
+  return signal.subscribe((v) => {
     if (isFirst) {
       isFirst = false;
       return;
@@ -1254,7 +1528,7 @@ function handleStorageEvent(e) {
   const entries = signalsByKey.get(e.key);
   if (!entries) return;
   if (e.newValue === null) {
-    for (const { signal: signal2, initial } of entries) signal2.set(initial);
+    for (const { signal, initial } of entries) signal.set(initial);
     return;
   }
   let parsed;
@@ -1263,45 +1537,8 @@ function handleStorageEvent(e) {
   } catch {
     return;
   }
-  for (const { signal: signal2 } of entries) {
-    signal2.set(parsed);
-  }
-}
-
-// src/fe/persist/writePersist.ts
-var pendingWrites = /* @__PURE__ */ new Map();
-var DEBOUNCE_MS = 100;
-function writeNow(info, value) {
-  try {
-    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!storage) return;
-    storage.setItem(info.key, JSON.stringify(value));
-  } catch {
-  }
-}
-function writePersist(info, value) {
-  const key = `${info.type}:${info.key}`;
-  const pending = pendingWrites.get(key);
-  if (pending) {
-    pending.value = value;
-    return;
-  }
-  writeNow(info, value);
-  const timeoutId = setTimeout(() => {
-    const latest = pendingWrites.get(key);
-    pendingWrites.delete(key);
-    if (!latest) return;
-    if (latest.value !== value) {
-      writeNow(info, latest.value);
-    }
-  }, DEBOUNCE_MS);
-  pendingWrites.set(key, { info, value, timeoutId });
-}
-function flushPersistWrites() {
-  for (const [key, pending] of Array.from(pendingWrites.entries())) {
-    clearTimeout(pending.timeoutId);
-    pendingWrites.delete(key);
-    writeNow(pending.info, pending.value);
+  for (const { signal } of entries) {
+    signal.set(parsed);
   }
 }
 
@@ -1315,12 +1552,12 @@ function handleVisibilityChange() {
   for (const [key, entries] of signalsByKey) {
     const raw = localStorage.getItem(key);
     if (raw === null) {
-      for (const { signal: signal2, initial } of entries) signal2.set(initial);
+      for (const { signal, initial } of entries) signal.set(initial);
       continue;
     }
     try {
       const parsed = JSON.parse(raw);
-      for (const { signal: signal2 } of entries) signal2.set(parsed);
+      for (const { signal } of entries) signal.set(parsed);
     } catch {
     }
   }
@@ -1347,83 +1584,6 @@ async function runOnPageLoad() {
   hydrate();
   wireTree(document);
   startStorageSync();
-}
-
-// src/fe/persist/readPersist.ts
-function readPersist(info) {
-  try {
-    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!storage) return void 0;
-    const raw = storage.getItem(info.key);
-    if (raw === null) return void 0;
-    return JSON.parse(raw);
-  } catch {
-    return void 0;
-  }
-}
-
-// src/fe/persist/createPersist.ts
-function createPersist(config) {
-  if ("localStorage" in config) {
-    return { type: "localStorage", key: config.localStorage };
-  }
-  return { type: "sessionStorage", key: config.sessionStorage };
-}
-
-// src/fe/persist/registerPersistKey.ts
-function registerPersistKey(key, signal2, initial) {
-  let arr = signalsByKey.get(key);
-  if (!arr) {
-    arr = [];
-    signalsByKey.set(key, arr);
-  }
-  arr.push({ signal: signal2, initial });
-}
-
-// src/fe/signal.ts
-function signal(initial, options) {
-  let value = initial;
-  const subscribers = /* @__PURE__ */ new Set();
-  const persist = options ? createPersist(options) : void 0;
-  if (persist) {
-    const stored = readPersist(persist);
-    if (stored !== void 0) value = stored;
-  }
-  const s = {
-    __kind: "signal",
-    get: () => {
-      track(s);
-      return value;
-    },
-    set: (newValue) => {
-      if (Object.is(newValue, value)) return;
-      value = newValue;
-      if (persist) writePersist(persist, value);
-      if (shouldDefer()) {
-        deferNotify(s);
-      } else {
-        for (const fn of Array.from(subscribers)) fn(value);
-        flushScheduler();
-      }
-    },
-    update: (fn) => {
-      const ctx = { ...makeDomContext(), value, __isUpdateContext: true };
-      s.set(fn(ctx));
-    },
-    subscribe: (fn) => {
-      subscribers.add(fn);
-      fn(value);
-      return () => {
-        subscribers.delete(fn);
-      };
-    },
-    untrack: () => value
-  };
-  attachSubscribers(s, subscribers);
-  if (persist) {
-    registerPersistKey(persist.key, s, initial);
-  }
-  return s;
 }
 
 // src/runtime/transferSignals/sortKeysByKind.ts
@@ -1454,13 +1614,9 @@ function transferComputed(oldComp, newComp) {
   }
 }
 
-// src/fe/subscribers/deltaSubscribersMap.ts
-var DELTA_SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
-var EMPTY_DELTA_SET = /* @__PURE__ */ new Set();
-
 // src/fe/subscribers/getDeltaSubscribers.ts
-function getDeltaSubscribers(arr) {
-  return DELTA_SUBSCRIBERS.get(arr) ?? EMPTY_DELTA_SET;
+function getDeltaSubscribers(arr2) {
+  return DELTA_SUBSCRIBERS.get(arr2) ?? EMPTY_DELTA_SET;
 }
 
 // src/runtime/transferSignals/transferArray.ts
@@ -1503,57 +1659,18 @@ function transferSignals(oldProxy, newProxy) {
     }
   }
 }
-
-// src/fe/helpers/unshift.ts
-function unshift(list, item) {
-  list.update(({ value }) => [item, ...value]);
-}
-
-// src/fe/helpers/updateAt.ts
-function updateAt(list, index, compute) {
-  list.update(({ value }) => {
-    if (index < 0 || index >= value.length) return value;
-    const current = value[index];
-    const next = compute(current);
-    if (Object.is(next, current)) return value;
-    const copy = [...value];
-    copy[index] = next;
-    return copy;
-  });
-}
-
-// src/fe/helpers/upsert.ts
-function upsert(list, keyFn, item) {
-  list.update(({ value }) => {
-    const itemKey = keyFn(item);
-    const idx = value.findIndex((existing) => keyFn(existing) === itemKey);
-    if (idx === -1) return [...value, item];
-    if (value[idx] === item) return value;
-    const next = [...value];
-    next[idx] = item;
-    return next;
-  });
-}
 export {
-  assign,
+  arr,
   batch,
   changeListener,
   computed,
   createSignals,
   eventListener,
   mountListener,
-  move,
-  push,
   register,
-  removeAt,
-  removeWhere,
   rewireChangeListeners,
   runOnDemand,
   runOnPageLoad,
-  signal,
   transferSignals,
-  unregister,
-  unshift,
-  updateAt,
-  upsert
+  unregister
 };

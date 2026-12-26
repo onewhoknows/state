@@ -34,27 +34,19 @@ describe('fe/index — public API surface', () => {
   it('exports the documented runtime functions', () => {
     expect(Object.keys(FE).sort()).toEqual(
       [
-        'assign',
+        'arr',
         'batch',
         'changeListener',
         'computed',
         'createSignals',
         'eventListener',
         'mountListener',
-        'move',
-        'push',
         'register',
-        'removeAt',
-        'removeWhere',
         'rewireChangeListeners',
         'runOnDemand',
         'runOnPageLoad',
-        'signal',
         'transferSignals',
         'unregister',
-        'unshift',
-        'updateAt',
-        'upsert',
       ].sort(),
     )
   })
