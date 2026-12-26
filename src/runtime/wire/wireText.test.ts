@@ -11,7 +11,7 @@ import { computed } from '../../fe/computed.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
+import { subscriberCount } from '../../fe/subscribers/getSubscribers.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -131,7 +131,7 @@ describe('wireText — WeakRef self-unsubscribe', () => {
     document.body.appendChild(el)
 
     wireText(el)
-    expect(getSubscribers(s).size).toBe(1)
+    expect(subscriberCount(s)).toBe(1)
 
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
     try {
@@ -140,7 +140,7 @@ describe('wireText — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(s).size).toBe(0)
+    expect(subscriberCount(s)).toBe(0)
   })
 })
 

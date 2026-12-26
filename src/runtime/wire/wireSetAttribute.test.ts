@@ -12,6 +12,7 @@ import { eventListener } from '../../fe/eventListener.ts'
 import { getEachState, setEachState } from '../eachState.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
+import { subscriberCount } from '../../fe/subscribers/getSubscribers.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -303,7 +304,7 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
     )
     wireSetAttribute(el)
 
-    expect(getSubscribers(flag).size).toBe(1)
+    expect(subscriberCount(flag)).toBe(1)
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
     try {
       flag.set(false)
@@ -311,7 +312,7 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(flag).size).toBe(0)
+    expect(subscriberCount(flag)).toBe(0)
   })
 
   it('self-unsubscribes both (dynamic path) when el is GC\'d', () => {
@@ -328,8 +329,8 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
     )
     wireSetAttribute(el)
 
-    expect(getSubscribers(cond).size).toBe(1)
-    expect(getSubscribers(val).size).toBe(1)
+    expect(subscriberCount(cond)).toBe(1)
+    expect(subscriberCount(val)).toBe(1)
 
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
     try {
@@ -338,8 +339,8 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(cond).size).toBe(0)
-    expect(getSubscribers(val).size).toBe(0)
+    expect(subscriberCount(cond)).toBe(0)
+    expect(subscriberCount(val)).toBe(0)
   })
 
   it('self-unsubscribes (valCb path) when el is GC\'d and value signal changes', () => {
@@ -356,8 +357,8 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
     )
     wireSetAttribute(el)
 
-    expect(getSubscribers(cond).size).toBe(1)
-    expect(getSubscribers(val).size).toBe(1)
+    expect(subscriberCount(cond)).toBe(1)
+    expect(subscriberCount(val)).toBe(1)
 
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
     try {
@@ -366,8 +367,8 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(cond).size).toBe(0)
-    expect(getSubscribers(val).size).toBe(0)
+    expect(subscriberCount(cond)).toBe(0)
+    expect(subscriberCount(val)).toBe(0)
   })
 })
 

@@ -3,7 +3,7 @@
 import { signal } from './signal.ts'
 import { computed } from './computed.ts'
 import { describe, it, expect, vi } from 'vitest'
-import { getSubscribers } from './subscribers/getSubscribers.ts'
+import { getSubscribers, subscriberCount } from './subscribers/getSubscribers.ts'
 
 describe('computed — basics', () => {
   it('returns an object with __kind "computed"', () => {
@@ -198,11 +198,11 @@ describe('computed — ref-counting dispose', () => {
     const c = computed(() => dep.get() * 2)
     const unsub = c.subscribe(() => { })
 
-    expect(getSubscribers(dep).size).toBe(1)
+    expect(subscriberCount(dep)).toBe(1)
 
     unsub()
 
-    expect(getSubscribers(dep).size).toBe(0)
+    expect(subscriberCount(dep)).toBe(0)
   })
 
   it('does not dispose while other subscribers remain', () => {
@@ -213,7 +213,7 @@ describe('computed — ref-counting dispose', () => {
 
     unsub1()
 
-    expect(getSubscribers(dep).size).toBe(1)
+    expect(subscriberCount(dep)).toBe(1)
   })
 
   it('re-subscribes to deps when a new subscriber is added after dispose', () => {
@@ -222,11 +222,11 @@ describe('computed — ref-counting dispose', () => {
     const unsub1 = c.subscribe(() => { })
     unsub1()
 
-    expect(getSubscribers(dep).size).toBe(0)
+    expect(subscriberCount(dep)).toBe(0)
 
     c.subscribe(() => { })
 
-    expect(getSubscribers(dep).size).toBe(1)
+    expect(subscriberCount(dep)).toBe(1)
   })
 
   it('disposes cascading deps up the chain', () => {
@@ -235,13 +235,13 @@ describe('computed — ref-counting dispose', () => {
     const b = computed(() => a.get() + 1)
     const unsub = b.subscribe(() => { })
 
-    expect(getSubscribers(s).size).toBe(1)
-    expect(getSubscribers(a).size).toBe(1)
+    expect(subscriberCount(s)).toBe(1)
+    expect(subscriberCount(a)).toBe(1)
 
     unsub()
 
-    expect(getSubscribers(s).size).toBe(0)
-    expect(getSubscribers(a).size).toBe(0)
+    expect(subscriberCount(s)).toBe(0)
+    expect(subscriberCount(a)).toBe(0)
   })
 
   it('cascading dispose skips deps that still have other subscribers', () => {
@@ -254,8 +254,8 @@ describe('computed — ref-counting dispose', () => {
 
     unsubB()
 
-    expect(getSubscribers(s).size).toBe(1) // a is still subscribed to s
-    expect(getSubscribers(a).size).toBe(1) // the other subscriber to a remains
+    expect(subscriberCount(s)).toBe(1)
+    expect(subscriberCount(a)).toBe(1)
   })
 })
 
@@ -265,7 +265,7 @@ describe('computed — WeakRef self-unsubscribe', () => {
     const c = computed(() => dep.get() * 2)
     c.get()
 
-    expect(getSubscribers(dep).size).toBe(1)
+    expect(subscriberCount(dep)).toBe(1)
 
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
     try {
@@ -274,7 +274,7 @@ describe('computed — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(dep).size).toBe(0)
+    expect(subscriberCount(dep)).toBe(0)
   })
 
   it('skips _depth update when cRef.deref returns undefined (defensive)', () => {
@@ -291,6 +291,6 @@ describe('computed — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(s).size).toBe(1)
+    expect(subscriberCount(s)).toBe(1)
   })
 })

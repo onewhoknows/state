@@ -1,31 +1,9 @@
 // src/fe/createSignals.ts
-//
-// Factory helper for creating fresh sets of signals. Addresses the
-// module-level state problem: instead of `export const count = signal(0)`
-// (shared across all tests and requests), export a factory:
-//
-//   // counter.state.ts
-//   export const createCounter = () => createSignals(() => {
-//     const count = signal(0)
-//     const doubled = computed(() => count.get() * 2)
-//     return { count, doubled }
-//   })
-//
-//   // counter.state.test.ts
-//   const { count, doubled } = createCounter()  // fresh per test
-//
-// Optional `id` namespace: if provided, every signal/computed/action in the
-// result gets an auto-assigned `__id` of `${id}.${key}` and is registered in
-// the global registry — making the fresh set usable with `wireElement`,
-// `lookup`, the compiled proxy, etc. Without `id`, the signals are private
-// to the caller (for tests / services).
-//
-// `dispose()` clears subscribers on all signals/computeds — call in
-// `afterEach` when the signals are subscribed to something long-lived.
 
 import { register } from '../runtime/registry.ts'
 import type { CreateSignalsOptions, Source } from '../types.ts'
 import { getSubscribers } from './subscribers/getSubscribers.ts'
+import type { Sub } from './subscribers/subscribersMap.ts'
 
 
 export function createSignals<T extends Record<string, unknown>>(
@@ -52,8 +30,14 @@ export function createSignals<T extends Record<string, unknown>>(
           const kind = (val as { __kind: unknown }).__kind
 
           if (kind === 'signal' || kind === 'computed' || kind === 'object') {
-            const subs = getSubscribers(val as Source) as unknown as Set<unknown>
-            subs.clear()
+            const subs = getSubscribers(val as Source)
+            // Signal → Array backend; computed/object → Set backend.
+            // Cast away `readonly` — both backings are mutable at runtime.
+            if (Array.isArray(subs)) {
+              ; (subs as Sub[]).length = 0
+            } else {
+              ; (subs as Set<Sub>).clear()
+            }
           }
         }
       }

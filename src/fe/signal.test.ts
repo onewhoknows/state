@@ -198,4 +198,32 @@ describe('signal — subscribe()', () => {
     a.set(2)
     expect(c.get()).toBe(202)
   })
+
+  it('dedups the array when the same subscriber is added twice', () => {
+    const s = signal(0)
+    const fn = vi.fn()
+
+    s.subscribe(fn)   // initial fire — fn(0)
+    s.subscribe(fn)   // initial fire again — fn(0); NOT added to array a 2nd time
+    expect(fn).toHaveBeenCalledTimes(2)  // both subscribe calls fire immediately
+
+    fn.mockClear()
+    s.set(1)
+    // Only one array entry → fn notified exactly once per set
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(fn).toHaveBeenCalledWith(1)
+  })
+
+  it('calling an unsubscribe function twice is a no-op', () => {
+    const s = signal(0)
+    const fn = vi.fn()
+    const unsub = s.subscribe(fn)
+    fn.mockClear()
+
+    unsub()   // splice (line 114 true branch)
+    unsub()   // fn no longer in array → indexOf -1 → no-op (line 114 false branch)
+
+    s.set(1)
+    expect(fn).not.toHaveBeenCalled()
+  })
 })

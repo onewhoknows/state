@@ -338,8 +338,8 @@ function untrack(state) {
 }
 
 // src/fe/subscribers/attachSubscribers.ts
-function attachSubscribers(source, set3) {
-  SUBSCRIBERS.set(source, set3);
+function attachSubscribers(source, subscribers) {
+  SUBSCRIBERS.set(source, subscribers);
 }
 
 // src/fe/subscribers/deltaSubscribersMap.ts
@@ -551,9 +551,13 @@ function computed(fn) {
   };
   const c = {
     __kind: "computed",
+    // Inlined cache check + track — removes 2 function calls per cached
+    // get(). recompute() itself still guards `if (cached) return` (used
+    // by untrack's direct call path), but get() short-circuits before
+    // ever calling it when cached.
     get: () => {
-      recompute();
-      track(c);
+      if (!cached) recompute();
+      if (currentTracker !== null) currentTracker.add(c);
       return value;
     },
     subscribe: (fn2) => {
@@ -636,7 +640,13 @@ function createSignals(factory, options) {
           const kind = val.__kind;
           if (kind === "signal" || kind === "computed" || kind === "object") {
             const subs = getSubscribers(val);
-            subs.clear();
+            if (Array.isArray(subs)) {
+              ;
+              subs.length = 0;
+            } else {
+              ;
+              subs.clear();
+            }
           }
         }
       }

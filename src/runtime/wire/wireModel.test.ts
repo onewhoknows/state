@@ -8,7 +8,7 @@ import { register, clearRegistry } from '../registry.ts'
 import { signal } from '../../fe/signal.ts'
 import { computed } from '../../fe/computed.ts'
 import { getEachState, setEachState } from '../eachState.ts'
-import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
+import { getSubscribers, subscriberCount } from '../../fe/subscribers/getSubscribers.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -314,14 +314,16 @@ describe('wireModel', () => {
     input.setAttribute('data-state-model', 'home.name')
     wireModel(input)
 
-    expect(getSubscribers(name).size).toBe(1)
+    expect(subscriberCount(name)).toBe(1)
+
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+
     try {
       name.set('updated')
     } finally {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(name).size).toBe(0)
+    expect(subscriberCount(name)).toBe(0)
   })
 })

@@ -36,6 +36,17 @@ export function scheduleRecompute(c: ComputedInternal): void {
   pendingComputeds.add(c)
 }
 
+/**
+ * True when there's at least one scheduled computed waiting to run.
+ *
+ * Signal.set() checks this before calling flushScheduler() — skips the
+ * try/finally + isFlushing round-trip in the common case (signal with no
+ * computed consumers, or computed already flushed).
+ */
+export function hasPendingComputeds(): boolean {
+  return pendingComputeds.size > 0
+}
+
 export function flushScheduler(): void {
   if (isFlushing) return
   isFlushing = true

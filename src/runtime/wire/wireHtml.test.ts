@@ -10,7 +10,7 @@ import { computed } from '../../fe/computed.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
+import { getSubscribers, subscriberCount } from '../../fe/subscribers/getSubscribers.ts'
 
 
 beforeEach(() => {
@@ -112,7 +112,7 @@ describe('wireHtml — WeakRef self-unsubscribe', () => {
     el.setAttribute('data-state-html', 'home.html')
     wireHtml(el)
 
-    expect(getSubscribers(html).size).toBe(1)
+    expect(subscriberCount(html)).toBe(1)
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
     try {
       html.set('<b>updated</b>')
@@ -120,7 +120,7 @@ describe('wireHtml — WeakRef self-unsubscribe', () => {
       spy.mockRestore()
     }
 
-    expect(getSubscribers(html).size).toBe(0)
+    expect(subscriberCount(html)).toBe(0)
   })
 })
 

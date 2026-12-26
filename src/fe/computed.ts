@@ -17,7 +17,7 @@
 //      (never-subscribed computeds retain a strong ref to themselves via
 //      the dep callback otherwise).
 
-import { track, withTracking } from './tracking.ts'
+import { withTracking, currentTracker } from './tracking.ts'
 import { makeDomContext } from './makeDomContext.ts'
 import { scheduleRecompute, type ComputedInternal } from './scheduler.ts'
 import type { Computed, Source, DomContext } from '../types.ts'
@@ -88,11 +88,17 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
 
   const c: Computed<T> = {
     __kind: 'computed',
+
+    // Inlined cache check + track — removes 2 function calls per cached
+    // get(). recompute() itself still guards `if (cached) return` (used
+    // by untrack's direct call path), but get() short-circuits before
+    // ever calling it when cached.
     get: () => {
-      recompute()
-      track(c)
+      if (!cached) recompute()
+      if (currentTracker !== null) currentTracker.add(c)
       return value
     },
+
     subscribe: (fn) => {
       subscribers.add(fn)
       fn(c.get())
@@ -103,6 +109,7 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
         }
       }
     },
+
     untrack: () => {
       recompute()
       return value
