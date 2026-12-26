@@ -132,6 +132,41 @@ export type ObjState<T extends object> = {
 }
 
 
+export type BoolSignal = Signal<boolean> & {
+  /** Toggle the boolean value. */
+  flip(): void
+}
+
+
+export type NumSignal = Signal<number> & {
+  /** Increment by 1. */
+  inc(): void
+  /** Decrement by 1. */
+  dec(): void
+  /** Add `n`. */
+  add(n: number): void
+  /** Subtract `n`. */
+  sub(n: number): void
+  /**
+   * Clamp the current value into [min, max]. No-op if already in range —
+   * the underlying `set()` deduplicates via Object.is before notifying.
+   */
+  clamp(min: number, max: number): void
+}
+
+
+export type StrSignal = Signal<string> & {
+  /** Concatenate `s` to the end. O(n) in string length. */
+  append(s: string): void
+  /** Concatenate `s` to the start. O(n) in string length. */
+  prepend(s: string): void
+  /** Trim leading/trailing whitespace. No-op if already trimmed. */
+  trim(): void
+  /** Set to empty string. No-op if already empty. */
+  clear(): void
+}
+
+
 export type Source =
   | Signal<any>
   | Computed<any>

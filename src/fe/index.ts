@@ -17,6 +17,12 @@ export { unregister } from '../runtime/registry.ts'
 export type {
   Signal,
   Computed,
+  BoolSignal,
+  NumSignal,
+  StrSignal,
+  ArraySignal,
+  ObjectSignal,
+  PropSignal,
   Action,
   Source,
   EventWith,
@@ -39,7 +45,4 @@ export type {
   CreateSignalsOptions,
   MoveTarget,
   MoveTargetDirection,
-  ObjectSignal,
-  PropSignal,
-  ObjDelta,
 } from '../types.ts'

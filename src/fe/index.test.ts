@@ -5,6 +5,12 @@ import { describe, it, expect } from 'vitest'
 import type { // This `import type` fails to compile if any requdtype is missing
   Signal,
   Computed,
+  BoolSignal,
+  NumSignal,
+  StrSignal,
+  ArraySignal,
+  ObjectSignal,
+  PropSignal,
   Action,
   Source,
   EventWith,
