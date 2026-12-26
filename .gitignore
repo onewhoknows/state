@@ -1,3 +1,5 @@
 node_modules
 vitest/coverage.json
 TODO.md
+PROMPT.md
+writeFolderContent.md

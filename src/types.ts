@@ -82,6 +82,54 @@ export type ArrState<T> = {
 }
 
 
+export type ObjDelta<T extends object> =
+  | { kind: 'prop'; key: keyof T; value: T[keyof T] }
+  | { kind: 'set'; obj: Readonly<T> }
+
+
+export type PropSignal<T> = {
+  readonly __kind: 'propSignal'
+  readonly __id: string
+  get(): T
+  subscribe(fn: (v: T) => void): () => void
+}
+
+
+export type ObjectSignal<T extends object> = {
+  readonly __kind: 'object'
+  /** Live reference — mutated in place by setProp/assign/set. */
+  get(): Readonly<T>
+  /** O(1) direct write + one `prop` delta. No-op if Object.is equal. */
+  setProp<K extends keyof T>(key: K, value: T[K]): void
+  /** Per-key diff, early-exit if nothing changed, one `prop` delta per changed key. */
+  assign(partial: Partial<T>): void
+  /** Compute a partial from the current value, then apply via assign. */
+  assignWith(fn: (current: Readonly<T>) => Partial<T>): void
+  /** Full-replace fallback — replaces all keys, emits a `set` delta. */
+  set(newObj: T): void
+  /** Whole-object subscribers — fire on any delta (non-surgical). */
+  subscribe(fn: (obj: Readonly<T>) => void): () => void
+  /** Delta subscribers — receive the ObjDelta that fired. */
+  subscribeDelta(fn: (delta: ObjDelta<T>) => void): () => void
+  /** Per-property signal — fires ONLY when `key` changes. */
+  prop<K extends keyof T>(key: K): PropSignal<T[K]>
+  /** Read the live reference without registering as a computed dependency. */
+  untrack(): Readonly<T>
+}
+
+
+export type ObjState<T extends object> = {
+  obj: T
+  objSubscribers: Set<(obj: Readonly<T>) => void>
+  deltaSubscribers: Set<(delta: ObjDelta<T>) => void>
+  propSubscribers: Map<keyof T, Set<(value: any) => void>>
+  propSignals: Map<keyof T, PropSignal<any>>
+  persistWrite: () => void
+  emit: (delta: ObjDelta<T>) => void
+  signalRef: { current: ObjectSignal<T> | undefined }
+}
+
+
 export type Source = Signal<any> | Computed<any> | ArraySignal<any>
 
 
