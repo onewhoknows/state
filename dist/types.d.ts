@@ -28,6 +28,7 @@ export type Action<A extends any[] = any[], R = void> = {
     readonly __kind: 'action';
     (...args: A): R;
 };
+export type StateValue = Signal<any> | Computed<any> | Action<any>;
 export type EventWith<E extends Element> = Event & {
     target: E;
     currentTarget: E;

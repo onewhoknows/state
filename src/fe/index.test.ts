@@ -51,6 +51,7 @@ describe('fe/index — public API surface', () => {
         'runOnPageLoad',
         'signal',
         'transferSignals',
+        'unregister',
         'unshift',
         'updateAt',
         'upsert',

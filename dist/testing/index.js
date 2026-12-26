@@ -1,11 +1,11 @@
+// src/fe/persist/signalsByKey.ts
+var signalsByKey = /* @__PURE__ */ new Map();
+
 // src/runtime/registry.ts
 var registry = /* @__PURE__ */ new Map();
 function clearRegistry() {
   registry.clear();
 }
-
-// src/fe/persist/signalsByKey.ts
-var signalsByKey = /* @__PURE__ */ new Map();
 
 // src/fe/persist/writePersist.ts
 var pendingWrites = /* @__PURE__ */ new Map();

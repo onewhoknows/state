@@ -12,6 +12,8 @@ export function diff(wrapper: Element, state: EachState): void {
 
   const newList = (currentList as Signal<unknown[]>).get() as Array<Record<string, unknown>>
 
-  reconcileEachItems(wrapper, state, newList)
-  reorderEachItems(wrapper, state, newList)
+  const { orderChanged } = reconcileEachItems(wrapper, state, newList)
+  if (orderChanged) {
+    reorderEachItems(wrapper, state, newList)
+  }
 }

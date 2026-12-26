@@ -292,3 +292,129 @@ describe('reconcileEachItems — combined', () => {
     expect(querySpy).toHaveBeenCalledWith('[data-state-each]')
   })
 })
+
+describe('reconcileEachItems — orderChanged', () => {
+  it('returns orderChanged: false when only content changed', () => {
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [elA]], ['b', [elB]]]))
+    state.lastItems.set('a', { id: 'a', name: 'Alice' })
+    state.lastItems.set('b', { id: 'b', name: 'Bob' })
+
+    const result = reconcileEachItems(wrapper, state, [
+      { id: 'a', name: 'Alicia' },
+      { id: 'b', name: 'Bob' },
+    ])
+
+    expect(result.orderChanged).toBe(false)
+  })
+
+  it('returns orderChanged: true when items are reordered', () => {
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [elA]], ['b', [elB]]]))
+    state.lastItems.set('a', { id: 'a' })
+    state.lastItems.set('b', { id: 'b' })
+
+    const result = reconcileEachItems(wrapper, state, [{ id: 'b' }, { id: 'a' }])
+
+    expect(result.orderChanged).toBe(true)
+  })
+
+  it('returns orderChanged: false when item is pushed at end', () => {
+    const elA = makeItem('a')
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(elA)
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [elA]]]), template)
+    state.lastItems.set('a', { id: 'a' })
+
+    const result = reconcileEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }])
+
+    expect(result.orderChanged).toBe(false)
+  })
+
+  it('returns orderChanged: true when item is added in middle', () => {
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map([['a', [elA]], ['b', [elB]]]), template)
+    state.lastItems.set('a', { id: 'a' })
+    state.lastItems.set('b', { id: 'b' })
+
+    const result = reconcileEachItems(wrapper, state, [
+      { id: 'a' },
+      { id: 'x' },
+      { id: 'b' },
+    ])
+
+    expect(result.orderChanged).toBe(true)
+  })
+
+  it('returns orderChanged: false when item is removed without reorder', () => {
+    const elA = makeItem('a')
+    const elB = makeItem('b')
+    const elC = makeItem('c')
+    const wrapper = document.createElement('div')
+    wrapper.appendChild(elA)
+    wrapper.appendChild(elB)
+    wrapper.appendChild(elC)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]]]),
+    )
+    state.lastItems.set('a', { id: 'a' })
+    state.lastItems.set('b', { id: 'b' })
+    state.lastItems.set('c', { id: 'c' })
+
+    const result = reconcileEachItems(wrapper, state, [{ id: 'a' }, { id: 'c' }])
+
+    expect(result.orderChanged).toBe(false)
+  })
+
+  it('returns orderChanged: false when list is empty before and after', () => {
+    const wrapper = document.createElement('div')
+    const state = freshState()
+
+    const result = reconcileEachItems(wrapper, state, [])
+
+    expect(result.orderChanged).toBe(false)
+  })
+
+  it('returns orderChanged: false when adding all items to an empty list', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    document.body.appendChild(wrapper)
+
+    const state = freshState(new Map(), template)
+
+    const result = reconcileEachItems(wrapper, state, [
+      { id: 'a' },
+      { id: 'b' },
+      { id: 'c' },
+    ])
+
+    expect(result.orderChanged).toBe(false)
+  })
+})

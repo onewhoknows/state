@@ -51,6 +51,12 @@ export type Action<A extends any[] = any[], R = void> = {
 }
 
 
+// ─── Aggregate ─────────────────────────────────────────────────────────
+
+export type StateValue = Signal<any> | Computed<any> | Action<any>
+
+
+
 // ─── Events ──────────────────────────────────────────────────────────
 
 export type EventWith<E extends Element> = Event & {

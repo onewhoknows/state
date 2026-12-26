@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { writeCompiledState } from './writeCompiledState.ts'
-import type { CompiledStateFile } from './types.ts'
+import type { CompiledStateFile } from '../types.ts'
 
 let tmpDir: string
 
@@ -72,28 +72,6 @@ describe('writeCompiledState — runtime (.js)', () => {
     expect(content).toContain('register(home)')
   })
 
-  it('emits an HMR accept block that transfers signals and re-registers', () => {
-    const result = writeCompiledState(fixture(), {
-      outDir: path.join(tmpDir, '.state'),
-      srcDir: path.join(tmpDir, 'src'),
-    })
-    const content = fs.readFileSync(result.jsPath, 'utf8')
-    expect(content).toContain('if (import.meta.hot) {')
-    expect(content).toContain('transferSignals(home, newModule.home)')
-    expect(content).toContain('register(newModule.home)')
-  })
-
-  it('imports register, transferSignals, and rewireChangeListeners from @onewhoknows/state/fe', () => {
-    const result = writeCompiledState(fixture(), {
-      outDir: path.join(tmpDir, '.state'),
-      srcDir: path.join(tmpDir, 'src'),
-    })
-    const content = fs.readFileSync(result.jsPath, 'utf8')
-    expect(content).toContain(
-      `import { register, transferSignals, rewireChangeListeners } from '@onewhoknows/state/fe'`,
-    )
-  })
-
   it('emits an HMR accept block that transfers signals, re-registers, and re-wires changeListeners', () => {
     const result = writeCompiledState(fixture(), {
       outDir: path.join(tmpDir, '.state'),
@@ -101,9 +79,44 @@ describe('writeCompiledState — runtime (.js)', () => {
     })
     const content = fs.readFileSync(result.jsPath, 'utf8')
     expect(content).toContain('if (import.meta.hot) {')
-    expect(content).toContain('transferSignals(home, newModule.home)')
-    expect(content).toContain('register(newModule.home)')
+    expect(content).toContain('transferSignals(home, newModule.home as typeof home)')
+    expect(content).toContain('register(newModule.home as typeof home)')
     expect(content).toContain('rewireChangeListeners()')
+  })
+
+  it('imports unregister from the fe barrel', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    const content = fs.readFileSync(result.jsPath, 'utf8')
+    expect(content).toContain(
+      `import { register, transferSignals, rewireChangeListeners, unregister } from '@onewhoknows/state/fe'`,
+    )
+  })
+
+  it('emits an import.meta.hot.dispose hook with unregister calls per key', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    const content = fs.readFileSync(result.jsPath, 'utf8')
+    expect(content).toContain('import.meta.hot.dispose')
+    expect(content).toContain('unregister("home.num1")')
+    expect(content).toContain('unregister("home.num2")')
+    expect(content).toContain('unregister("home.sum")')
+    expect(content).toContain('unregister("home.setNum1")')
+  })
+
+  it('emits dispose hook before accept hook (order matters for HMR)', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    const content = fs.readFileSync(result.jsPath, 'utf8')
+    const disposeIdx = content.indexOf('import.meta.hot.dispose')
+    const acceptIdx = content.indexOf('import.meta.hot.accept')
+    expect(disposeIdx).toBeLessThan(acceptIdx)
   })
 })
 

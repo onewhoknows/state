@@ -18,6 +18,8 @@ import type { EachState } from '../../eachState.ts'
 beforeEach(() => {
   clearRegistry()
   vi.clearAllMocks()
+  vi.mocked(reconcileEachItems).mockReturnValue({ orderChanged: false })
+
 })
 
 function freshState(listId = 'test.list'): EachState {
@@ -72,6 +74,10 @@ describe('diff — early returns', () => {
 // ─── orchestration ───────────────────────────────────────────────────
 
 describe('diff — orchestration', () => {
+  beforeEach(() => {
+    vi.mocked(reconcileEachItems).mockReturnValue({ orderChanged: true })
+  })
+
   it('calls reconcileEachItems then reorderEachItems', () => {
     const list = signal([{ id: 'a' }])
     Object.assign(list, { __id: 'test.list' })
@@ -188,5 +194,33 @@ describe('diff — lookup semantics', () => {
 
     diff(wrapper, state)
     expect(reconcileEachItems).toHaveBeenLastCalledWith(wrapper, state, [{ id: 'b' }])
+  })
+})
+
+describe('diff — orderChanged gating', () => {
+  it('skips reorderEachItems when reconcile returns orderChanged: false', () => {
+    vi.mocked(reconcileEachItems).mockReturnValue({ orderChanged: false })
+
+    const list = signal([{ id: 'a' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    diff(document.createElement('div'), freshState())
+
+    expect(reconcileEachItems).toHaveBeenCalledTimes(1)
+    expect(reorderEachItems).not.toHaveBeenCalled()
+  })
+
+  it('calls reorderEachItems when reconcile returns orderChanged: true', () => {
+    vi.mocked(reconcileEachItems).mockReturnValue({ orderChanged: true })
+
+    const list = signal([{ id: 'a' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    diff(document.createElement('div'), freshState())
+
+    expect(reconcileEachItems).toHaveBeenCalledTimes(1)
+    expect(reorderEachItems).toHaveBeenCalledTimes(1)
   })
 })

@@ -15,6 +15,7 @@ export { runOnDemand } from '../runtime/runOnDemand.ts';
 export { runOnPageLoad } from '../runtime/runOnPageLoad.ts';
 export { signal } from './signal.ts';
 export { transferSignals } from '../runtime/transferSignals.ts';
+export { unregister } from '../runtime/registry.ts';
 export { unshift } from './helpers/unshift.ts';
 export { updateAt } from './helpers/updateAt.ts';
 export { upsert } from './helpers/upsert.ts';

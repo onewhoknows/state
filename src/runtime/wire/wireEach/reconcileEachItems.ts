@@ -2,14 +2,17 @@
 //
 // Combined remove / add / update pass for each items.
 //
-// Single pass over newList: builds newKeys Set, applies updates for items
-// whose reference changed (via Object.is), collects adds for items not
-// present. One removal pass over existing items — skipped when no keys
-// were removed (matched === feEachItems.size). One add pass over collected
-// adds — skipped when no adds.
+// Returns `{ orderChanged }` — true when the DOM order needs adjustment
+// (reorderEachItems should run), false when the DOM order already matches
+// newList (skip reorder).
 //
-// Consolidated from removeEachItems + addEachItems + updateEachItems —
-// 3 modules → 1. Pass count reduced from ~7 to ~2 for update-only diffs.
+// Order detection: after all passes, the `state.feEachItems` Map reflects
+// the current DOM order (existing items keep Map positions; adds append at
+// end matching the insertBefore-template position). Compare the Map's key
+// order against newList's key order:
+//   - Equal → no reorder needed (update-only diffs, push-at-end, remove
+//     without disturbing order)
+//   - Different → reorder needed (move, add-at-middle, etc.)
 
 import { getEachState, type EachState } from '../../eachState.ts'
 import { wireTree } from '../wireTree.ts'
@@ -19,13 +22,12 @@ export function reconcileEachItems(
   wrapper: Element,
   state: EachState,
   newList: Array<Record<string, unknown>>,
-): void {
+): { orderChanged: boolean } {
   const newKeys = new Set<string>()
   const toAdd: Array<Record<string, unknown>> = []
   let matched = 0
 
   // ─── PASS 1: single pass over newList ─────────────────────────────
-  // Build newKeys Set + apply updates in place + collect adds
   for (const item of newList) {
     const keyValue = String(item[state.keyField])
     newKeys.add(keyValue)
@@ -54,11 +56,6 @@ export function reconcileEachItems(
       if (newKeys.has(keyValue)) continue
 
       for (const el of elements) {
-        // Leaf check — skip querySelectorAll on elements with no children.
-        // Rows without child elements can't contain nested each wrappers,
-        // so the query would return an empty NodeList at O(0)-ish cost but
-        // still allocates two arrays (NodeList + Array.from copy) per row.
-        // For a 1000-row removal, that's 2000 unnecessary allocations.
         if (el.childElementCount > 0) {
           for (const nested of Array.from(el.querySelectorAll('[data-state-each]'))) {
             const nestedState = getEachState(nested)
@@ -75,7 +72,7 @@ export function reconcileEachItems(
     }
   }
 
-  // ─── PASS 3: adds — only when there are new items ────────────────
+  // ─── PASS 3: adds ────────────────────────────────────────────────
   for (const item of toAdd) {
     const keyValue = String(item[state.keyField])
     if (!state.template) continue
@@ -93,10 +90,6 @@ export function reconcileEachItems(
     state.lastItems.set(keyValue, item)
     state.itemsByKey?.set(keyValue, item)
 
-    // Apply bindings to newly wired elements — wireTree above registered them.
-    // Without this, the new row's text/attrs render empty until the next
-    // signal update (the old flow's updateEachItems covered newly-added items
-    // via the lastItems === undefined → !Object.is path).
     const bindings = state.bindings.get(keyValue)
     if (bindings) {
       for (const binding of bindings) {
@@ -104,4 +97,25 @@ export function reconcileEachItems(
       }
     }
   }
+
+  // ─── ORDER CHECK ─────────────────────────────────────────────────
+  // Compare the current Map key order (= DOM order after adds/removes)
+  // against the target newList order. If they match, reorder is a no-op.
+  const newOrder: string[] = []
+  for (const item of newList) {
+    newOrder.push(String(item[state.keyField]))
+  }
+  const currentOrder = Array.from(state.feEachItems.keys())
+
+  let orderChanged = currentOrder.length !== newOrder.length
+  if (!orderChanged) {
+    for (let i = 0; i < currentOrder.length; i++) {
+      if (currentOrder[i] !== newOrder[i]) {
+        orderChanged = true
+        break
+      }
+    }
+  }
+
+  return { orderChanged }
 }

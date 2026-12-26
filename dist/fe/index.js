@@ -257,6 +257,20 @@ function computed(fn) {
   return c;
 }
 
+// src/fe/persist/signalsByKey.ts
+var signalsByKey = /* @__PURE__ */ new Map();
+
+// src/fe/persist/removePersistSignal.ts
+function removePersistSignal(sig) {
+  for (const [key, entries] of signalsByKey) {
+    const idx = entries.findIndex((e) => e.signal === sig);
+    if (idx !== -1) {
+      entries.splice(idx, 1);
+      if (entries.length === 0) signalsByKey.delete(key);
+    }
+  }
+}
+
 // src/runtime/registry.ts
 var registry = /* @__PURE__ */ new Map();
 function register(state) {
@@ -271,6 +285,10 @@ function lookup(id) {
   return registry.get(id);
 }
 function unregister(id) {
+  const val = registry.get(id);
+  if (val && val.__kind === "signal") {
+    removePersistSignal(val);
+  }
   registry.delete(id);
 }
 
@@ -867,6 +885,21 @@ function reconcileEachItems(wrapper, state, newList) {
       }
     }
   }
+  const newOrder = [];
+  for (const item of newList) {
+    newOrder.push(String(item[state.keyField]));
+  }
+  const currentOrder = Array.from(state.feEachItems.keys());
+  let orderChanged = currentOrder.length !== newOrder.length;
+  if (!orderChanged) {
+    for (let i = 0; i < currentOrder.length; i++) {
+      if (currentOrder[i] !== newOrder[i]) {
+        orderChanged = true;
+        break;
+      }
+    }
+  }
+  return { orderChanged };
 }
 
 // src/runtime/wire/wireEach/reorderEachItems.ts
@@ -894,8 +927,10 @@ function diff(wrapper, state) {
   const currentList = lookup(state.listId);
   if (!currentList || currentList.__kind !== "signal") return;
   const newList = currentList.get();
-  reconcileEachItems(wrapper, state, newList);
-  reorderEachItems(wrapper, state, newList);
+  const { orderChanged } = reconcileEachItems(wrapper, state, newList);
+  if (orderChanged) {
+    reorderEachItems(wrapper, state, newList);
+  }
 }
 
 // src/runtime/wire/wireEach/collectEachItems.ts
@@ -1039,9 +1074,6 @@ function hydrate() {
     }
   }
 }
-
-// src/fe/persist/signalsByKey.ts
-var signalsByKey = /* @__PURE__ */ new Map();
 
 // src/fe/persist/handleStorageEvent.ts
 function handleStorageEvent(e) {
@@ -1222,17 +1254,6 @@ function signal(initial, options) {
   return s;
 }
 
-// src/fe/persist/removePersistSignal.ts
-function removePersistSignal(sig) {
-  for (const [key, entries] of signalsByKey) {
-    const idx = entries.findIndex((e) => e.signal === sig);
-    if (idx !== -1) {
-      entries.splice(idx, 1);
-      if (entries.length === 0) signalsByKey.delete(key);
-    }
-  }
-}
-
 // src/runtime/transferSignals.ts
 function kindOrder(v) {
   const kind = v?.__kind;
@@ -1319,6 +1340,7 @@ export {
   runOnPageLoad,
   signal,
   transferSignals,
+  unregister,
   unshift,
   updateAt,
   upsert
