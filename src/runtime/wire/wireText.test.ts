@@ -3,6 +3,8 @@
 // src/runtime/wireText.test.ts
 
 import { wireText } from './wireText.ts'
+import { obj } from '../../fe/obj/obj.ts'
+import { arr } from '../../fe/arr/arr.ts'
 import { signal } from '../../fe/signal.ts'
 import { getEachState } from '../eachState.ts'
 import { computed } from '../../fe/computed.ts'
@@ -139,5 +141,45 @@ describe('wireText — WeakRef self-unsubscribe', () => {
     }
 
     expect(getSubscribers(s).size).toBe(0)
+  })
+})
+
+describe('wireText — source kinds', () => {
+  it('wires textContent to a propSignal', () => {
+    const o = obj({ greeting: 'hello' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const el = document.createElement('span')
+    el.setAttribute('data-state-text', 'home.form.greeting')
+    wireText(el)
+
+    expect(el.textContent).toBe('hello')
+    o.setProp('greeting', 'bye')
+    expect(el.textContent).toBe('bye')
+  })
+
+  it('rejects an array signal source (wrong kind)', () => {
+    const a = arr<string>(['item'])
+    Object.assign(a, { __id: 'home.items' })
+    register({ items: a })
+
+    const el = document.createElement('span')
+    el.setAttribute('data-state-text', 'home.items')
+    wireText(el)
+
+    expect(el.textContent).toBe('')
+  })
+
+  it('rejects an object signal source (wrong kind)', () => {
+    const o = obj({ x: 1 })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const el = document.createElement('span')
+    el.setAttribute('data-state-text', 'home.form')
+    wireText(el)
+
+    expect(el.textContent).toBe('')
   })
 })

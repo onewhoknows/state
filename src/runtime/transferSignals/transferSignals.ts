@@ -3,7 +3,8 @@
 // Orchestrator — sorts keys by kind and dispatches to the appropriate
 // transfer function. Removed keys clean up registry + persist.
 
-import type { Signal, Computed, ArraySignal } from '../../types.ts'
+import type { Signal, Computed, ArraySignal, ObjectSignal } from '../../types.ts'
+import { transferObj } from './transferObj.ts'
 import { sortKeysByKind } from './sortKeysByKind.ts'
 import { transferSignal } from './transferSignal.ts'
 import { transferComputed } from './transferComputed.ts'
@@ -34,6 +35,11 @@ export function transferSignals(
       transferComputed(oldVal as unknown as Computed<unknown>, newVal as unknown as Computed<unknown>)
     } else if (oldVal.__kind === 'array' && newVal.__kind === 'array') {
       transferArray(oldVal as unknown as ArraySignal<unknown>, newVal as unknown as ArraySignal<unknown>)
+    } else if (oldVal.__kind === 'object' && newVal.__kind === 'object') {
+      transferObj(
+        oldVal as unknown as ObjectSignal<object>,
+        newVal as unknown as ObjectSignal<object>,
+      )
     }
   }
 }

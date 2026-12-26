@@ -51,7 +51,13 @@ function isStateValue(val) {
 }
 
 // src/compile/extractKeys.ts
-var STATE_KINDS = /* @__PURE__ */ new Set(["signal", "computed", "action"]);
+var STATE_KINDS = /* @__PURE__ */ new Set([
+  "signal",
+  "computed",
+  "action",
+  "object",
+  "array"
+]);
 function extractKeys(mod) {
   const keys = [];
   for (const [key, val] of Object.entries(mod)) {

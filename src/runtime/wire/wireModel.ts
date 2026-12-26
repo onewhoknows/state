@@ -1,9 +1,10 @@
 // src/runtime/wire/wireModel.ts
 
-import { lookup } from '../registry.ts'
 import type { Signal } from '../../types.ts'
 import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
+import { resolveSource } from '../resolveSource.ts'
+import { lookup } from '../registry.ts'
 
 const MODEL_ATTR = 'data-state-model'
 
@@ -48,8 +49,9 @@ export function wireModel(el: Element): void {
     return
   }
 
-  const source = lookup(id)
-  if (!source || source.__kind !== 'signal') return
+  const source = resolveSource(id)
+  if (!source) return
+  if (source.__kind !== 'signal' && source.__kind !== 'propSignal') return
 
   const elRef = new WeakRef(input)
   let unsub: (() => void) | null = null
@@ -64,6 +66,6 @@ export function wireModel(el: Element): void {
   unsub = source.subscribe(callback)
 
   input.addEventListener('input', () => {
-    ; (source as unknown as Signal<string>).set(input.value)
+    source.set(input.value)
   })
 }

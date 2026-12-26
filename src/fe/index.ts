@@ -7,6 +7,7 @@ export { computed } from './computed.ts'
 export { createSignals } from './createSignals.ts'
 export { eventListener } from './eventListener.ts'
 export { mountListener } from './mountListener.ts'
+export { obj } from './obj/obj.ts'
 export { register } from '../runtime/registry.ts'
 export { rewireChangeListeners } from '../runtime/rewireChangeListeners.ts'
 export { runOnDemand } from '../runtime/runOnDemand.ts'
@@ -38,4 +39,7 @@ export type {
   CreateSignalsOptions,
   MoveTarget,
   MoveTargetDirection,
+  ObjectSignal,
+  PropSignal,
+  ObjDelta,
 } from '../types.ts'

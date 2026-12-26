@@ -1,1 +1,1 @@
-{"version":3,"file":"setSignal.d.ts","sources":["../../src/be/setSignal.ts"],"names":[],"mappings":"AAcA,OAAO,KAAK,EAAE,MAAM,EAAE,MAAM,aAAa,CAAA;AAGzC,wBAAgB,SAAS,CAAC,CAAC,EACzB,MAAM,EAAE,MAAM,CAAC,CAAC,CAAC,EACjB,KAAK,EAAE,CAAC,GACP,MAAM,CAAC,MAAM,EAAE,MAAM,CAAC,CAKxB"}
+{"version":3,"file":"setSignal.d.ts","sources":["../../src/be/setSignal.ts"],"names":[],"mappings":"AAGA,OAAO,KAAK,EAAE,MAAM,EAAE,UAAU,EAAE,MAAM,aAAa,CAAA;AAErD,wBAAgB,SAAS,CAAC,CAAC,EACzB,MAAM,EAAE,MAAM,CAAC,CAAC,CAAC,GAAG,UAAU,CAAC,CAAC,CAAC,EACjC,KAAK,EAAE,CAAC,GACP,MAAM,CAAC,MAAM,EAAE,MAAM,CAAC,CAKxB"}

@@ -48,9 +48,14 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
     if (deps.length === 0) {
       let maxDepDepth = 0
       for (const dep of tracked) {
-        const depDepth = dep.__kind === 'signal' || dep.__kind === 'array'
-          ? 0
-          : ((dep as unknown as ComputedInternal)._depth)
+        const depDepth =
+          dep.__kind === 'signal' ||
+            dep.__kind === 'array' ||
+            dep.__kind === 'object' ||
+            dep.__kind === 'propSignal'
+            ? 0
+            : ((dep as unknown as ComputedInternal)._depth)
+
         if (depDepth > maxDepDepth) maxDepDepth = depDepth
       }
 

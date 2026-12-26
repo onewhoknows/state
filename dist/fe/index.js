@@ -338,8 +338,8 @@ function untrack(state) {
 }
 
 // src/fe/subscribers/attachSubscribers.ts
-function attachSubscribers(source, set2) {
-  SUBSCRIBERS.set(source, set2);
+function attachSubscribers(source, set3) {
+  SUBSCRIBERS.set(source, set3);
 }
 
 // src/fe/subscribers/deltaSubscribersMap.ts
@@ -347,11 +347,8 @@ var DELTA_SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
 var EMPTY_DELTA_SET = /* @__PURE__ */ new Set();
 
 // src/fe/subscribers/attachDeltaSubscribers.ts
-function attachDeltaSubscribers(arr2, set2) {
-  DELTA_SUBSCRIBERS.set(
-    arr2,
-    set2
-  );
+function attachDeltaSubscribers(source, set3) {
+  DELTA_SUBSCRIBERS.set(source, set3);
 }
 
 // src/fe/arr/arr.ts
@@ -524,7 +521,7 @@ function computed(fn) {
     if (deps.length === 0) {
       let maxDepDepth = 0;
       for (const dep of tracked) {
-        const depDepth = dep.__kind === "signal" || dep.__kind === "array" ? 0 : dep._depth;
+        const depDepth = dep.__kind === "signal" || dep.__kind === "array" || dep.__kind === "object" || dep.__kind === "propSignal" ? 0 : dep._depth;
         if (depDepth > maxDepDepth) maxDepDepth = depDepth;
       }
       depth = maxDepDepth + 1;
@@ -613,7 +610,7 @@ function lookup(id) {
 }
 function unregister(id) {
   const val = registry.get(id);
-  if (val && (val.__kind === "signal" || val.__kind === "array")) {
+  if (val && (val.__kind === "signal" || val.__kind === "array" || val.__kind === "object")) {
     removePersistSignal(val);
   }
   registry.delete(id);
@@ -637,7 +634,7 @@ function createSignals(factory, options) {
       for (const val of Object.values(result)) {
         if (val && (typeof val === "object" || typeof val === "function") && "__kind" in val) {
           const kind = val.__kind;
-          if (kind === "signal" || kind === "computed") {
+          if (kind === "signal" || kind === "computed" || kind === "object") {
             const subs = getSubscribers(val);
             subs.clear();
           }
@@ -655,6 +652,195 @@ function eventListener(fn) {
 // src/fe/mountListener.ts
 function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
+}
+
+// src/fe/obj/get.ts
+function get2(state) {
+  return () => {
+    if (state.signalRef.current) track(state.signalRef.current);
+    return state.obj;
+  };
+}
+
+// src/fe/obj/writeProp.ts
+function writeProp(state, key, value) {
+  if (Object.is(state.obj[key], value)) return;
+  state.obj[key] = value;
+  state.persistWrite();
+  state.emit({ kind: "prop", key, value });
+}
+
+// src/fe/obj/setProp.ts
+function setProp(state) {
+  return (key, value) => {
+    writeProp(state, key, value);
+  };
+}
+
+// src/fe/obj/assign.ts
+function assign(state) {
+  return (partial) => {
+    const changedKeys = [];
+    for (const key of Object.keys(partial)) {
+      const next = partial[key];
+      if (!Object.is(state.obj[key], next)) {
+        state.obj[key] = next;
+        changedKeys.push(key);
+      }
+    }
+    if (changedKeys.length === 0) return;
+    state.persistWrite();
+    for (const key of changedKeys) {
+      state.emit({ kind: "prop", key, value: state.obj[key] });
+    }
+  };
+}
+
+// src/fe/obj/assignWith.ts
+function assignWith(state) {
+  return (fn) => {
+    assign(state)(fn(state.obj));
+  };
+}
+
+// src/fe/obj/set.ts
+function set2(state) {
+  return (newObj) => {
+    if (Object.is(newObj, state.obj)) return;
+    const obj2 = state.obj;
+    for (const key of Object.keys(obj2)) {
+      if (!Object.prototype.hasOwnProperty.call(newObj, key)) {
+        delete obj2[key];
+      }
+    }
+    for (const key of Object.keys(newObj)) {
+      obj2[key] = newObj[key];
+    }
+    state.persistWrite();
+    state.emit({ kind: "set", obj: obj2 });
+  };
+}
+
+// src/fe/obj/subscribe.ts
+function subscribe2(state) {
+  return (fn) => {
+    state.objSubscribers.add(fn);
+    fn(state.obj);
+    return () => {
+      state.objSubscribers.delete(fn);
+    };
+  };
+}
+
+// src/fe/obj/subscribeDelta.ts
+function subscribeDelta2(state) {
+  return (fn) => {
+    state.deltaSubscribers.add(fn);
+    return () => {
+      state.deltaSubscribers.delete(fn);
+    };
+  };
+}
+
+// src/fe/obj/prop.ts
+function prop(state) {
+  return (key) => {
+    const cached = state.propSignals.get(key);
+    if (cached) return cached;
+    const propSignal = {
+      __kind: "propSignal",
+      get __id() {
+        const baseId = state.signalRef.current?.__id ?? "";
+        return `${baseId}.${String(key)}`;
+      },
+      get: () => {
+        track(propSignal);
+        return state.obj[key];
+      },
+      set: (value) => {
+        writeProp(state, key, value);
+      },
+      subscribe: (fn) => {
+        let subs = state.propSubscribers.get(key);
+        if (!subs) {
+          subs = /* @__PURE__ */ new Set();
+          state.propSubscribers.set(key, subs);
+        }
+        subs.add(fn);
+        fn(state.obj[key]);
+        return () => {
+          subs.delete(fn);
+        };
+      },
+      untrack: () => state.obj[key]
+    };
+    state.propSignals.set(key, propSignal);
+    return propSignal;
+  };
+}
+
+// src/fe/obj/untrack.ts
+function untrack2(state) {
+  return () => state.obj;
+}
+
+// src/fe/obj/obj.ts
+function obj(initial, options) {
+  const data = { ...initial };
+  const objSubscribers = /* @__PURE__ */ new Set();
+  const deltaSubscribers = /* @__PURE__ */ new Set();
+  const propSubscribers = /* @__PURE__ */ new Map();
+  const propSignals = /* @__PURE__ */ new Map();
+  const persist = options ? createPersist(options) : void 0;
+  if (persist) {
+    const stored = readPersist(persist);
+    if (stored && typeof stored === "object") {
+      Object.assign(data, stored);
+    }
+  }
+  const persistWrite = persist ? () => writePersist(persist, data) : () => {
+  };
+  const emit = (delta) => {
+    if (delta.kind === "prop") {
+      const subs = propSubscribers.get(delta.key);
+      if (subs) for (const sub of Array.from(subs)) sub(delta.value);
+    } else {
+      for (const [key, subs] of Array.from(propSubscribers)) {
+        const value = data[key];
+        for (const sub of Array.from(subs)) sub(value);
+      }
+    }
+    for (const sub of Array.from(deltaSubscribers)) sub(delta);
+    for (const sub of Array.from(objSubscribers)) sub(data);
+    flushScheduler();
+  };
+  const state = {
+    obj: data,
+    objSubscribers,
+    deltaSubscribers,
+    propSubscribers,
+    propSignals,
+    persistWrite,
+    emit,
+    signalRef: { current: void 0 }
+  };
+  const s = {
+    __kind: "object",
+    get: get2(state),
+    setProp: setProp(state),
+    assign: assign(state),
+    assignWith: assignWith(state),
+    set: set2(state),
+    subscribe: subscribe2(state),
+    subscribeDelta: subscribeDelta2(state),
+    prop: prop(state),
+    untrack: untrack2(state)
+  };
+  state.signalRef.current = s;
+  attachSubscribers(s, objSubscribers);
+  attachDeltaSubscribers(s, deltaSubscribers);
+  if (persist) registerPersistKey(persist.key, s, initial);
+  return s;
 }
 
 // src/runtime/eachState.ts
@@ -749,6 +935,31 @@ function rewireChangeListeners() {
   }
 }
 
+// src/runtime/resolvePropSignal.ts
+function resolvePropSignal(id) {
+  const lastDot = id.lastIndexOf(".");
+  if (lastDot === -1) return void 0;
+  const parentId = id.slice(0, lastDot);
+  const propKey = id.slice(lastDot + 1);
+  if (!propKey) return void 0;
+  const parent = lookup(parentId);
+  if (!parent || parent.__kind !== "object") return void 0;
+  return parent.prop(propKey);
+}
+
+// src/runtime/resolveSource.ts
+function resolveSource(id) {
+  const direct = lookup(id);
+  if (direct) {
+    const kind = direct.__kind;
+    if (kind === "signal" || kind === "computed" || kind === "array" || kind === "object") {
+      return direct;
+    }
+    return void 0;
+  }
+  return resolvePropSignal(id);
+}
+
 // src/runtime/wire/wireSet.ts
 var SET_PREFIX = "data-state-set-";
 function wireSet(el) {
@@ -764,9 +975,9 @@ function wireSet(el) {
     } catch {
       continue;
     }
-    const signal = lookup(signalId);
-    if (signal && signal.__kind === "signal") {
-      signal.set(value);
+    const source = resolveSource(signalId);
+    if (source && (source.__kind === "signal" || source.__kind === "propSignal")) {
+      source.set(value);
     }
   }
 }
@@ -800,8 +1011,9 @@ function wireText(el) {
     });
     return;
   }
-  const source = lookup(id);
-  if (!source || source.__kind !== "signal" && source.__kind !== "computed") return;
+  const source = resolveSource(id);
+  if (!source) return;
+  if (source.__kind !== "signal" && source.__kind !== "computed" && source.__kind !== "propSignal") return;
   const elRef = new WeakRef(el);
   let unsub = null;
   unsub = source.subscribe((value) => {
@@ -826,12 +1038,12 @@ function wireSetAttribute(el) {
     return;
   }
   if (!parsed || typeof parsed !== "object") return;
-  const obj = parsed;
-  const condId = obj.condition;
-  const name = obj.name;
+  const obj2 = parsed;
+  const condId = obj2.condition;
+  const name = obj2.name;
   if (typeof condId !== "string" || typeof name !== "string") return;
-  if (typeof obj.value === "string") {
-    const staticValue = obj.value;
+  if (typeof obj2.value === "string") {
+    const staticValue = obj2.value;
     const condParsed = parseEachFieldId(condId);
     if (condParsed) {
       const wrapper = el.closest("[data-state-each]");
@@ -844,8 +1056,9 @@ function wireSetAttribute(el) {
       });
       return;
     }
-    const cond = lookup(condId);
-    if (!cond || cond.__kind !== "signal" && cond.__kind !== "computed") return;
+    const cond = resolveSource(condId);
+    if (!cond) return;
+    if (cond.__kind !== "signal" && cond.__kind !== "computed" && cond.__kind !== "propSignal") return;
     const elRef = new WeakRef(el);
     let unsub = null;
     const callback = (flag) => {
@@ -860,11 +1073,13 @@ function wireSetAttribute(el) {
     unsub = cond.subscribe(callback);
     return;
   }
-  if (typeof obj.valueSignal === "string") {
-    const valueSig = lookup(obj.valueSignal);
-    if (!valueSig || valueSig.__kind !== "signal" && valueSig.__kind !== "computed") return;
-    const cond = lookup(condId);
-    if (!cond || cond.__kind !== "signal" && cond.__kind !== "computed") return;
+  if (typeof obj2.valueSignal === "string") {
+    const valueSig = resolveSource(obj2.valueSignal);
+    if (!valueSig) return;
+    if (valueSig.__kind !== "signal" && valueSig.__kind !== "computed" && valueSig.__kind !== "propSignal") return;
+    const cond = resolveSource(condId);
+    if (!cond) return;
+    if (cond.__kind !== "signal" && cond.__kind !== "computed" && cond.__kind !== "propSignal") return;
     const elRef = new WeakRef(el);
     let unsubCond = null;
     let unsubVal = null;
@@ -931,8 +1146,9 @@ function wireModel(el) {
     });
     return;
   }
-  const source = lookup(id);
-  if (!source || source.__kind !== "signal") return;
+  const source = resolveSource(id);
+  if (!source) return;
+  if (source.__kind !== "signal" && source.__kind !== "propSignal") return;
   const elRef = new WeakRef(input);
   let unsub = null;
   const callback = (v) => {
@@ -945,7 +1161,6 @@ function wireModel(el) {
   };
   unsub = source.subscribe(callback);
   input.addEventListener("input", () => {
-    ;
     source.set(input.value);
   });
 }
@@ -1016,8 +1231,9 @@ var HTML_ATTR = "data-state-html";
 function wireHtml(el) {
   const id = el.getAttribute(HTML_ATTR);
   if (!id) return;
-  const source = lookup(id);
-  if (!source || source.__kind !== "signal" && source.__kind !== "computed") return;
+  const source = resolveSource(id);
+  if (!source) return;
+  if (source.__kind !== "signal" && source.__kind !== "computed" && source.__kind !== "propSignal") return;
   const elRef = new WeakRef(el);
   let unsub = null;
   const apply = (value) => {
@@ -1517,6 +1733,8 @@ function hydrate() {
       source.set(value);
     } else if (source.__kind === "array") {
       source.set(value);
+    } else if (source.__kind === "object") {
+      source.set(value);
     }
   }
 }
@@ -1586,10 +1804,28 @@ async function runOnPageLoad() {
   startStorageSync();
 }
 
+// src/fe/subscribers/getDeltaSubscribers.ts
+function getDeltaSubscribers(source) {
+  return DELTA_SUBSCRIBERS.get(source) ?? EMPTY_DELTA_SET;
+}
+
+// src/runtime/transferSignals/transferObj.ts
+function transferObj(oldObj, newObj) {
+  newObj.set({ ...oldObj.get() });
+  for (const sub of getSubscribers(oldObj)) {
+    newObj.subscribe(sub);
+  }
+  for (const sub of getDeltaSubscribers(oldObj)) {
+    newObj.subscribeDelta(sub);
+  }
+  removePersistSignal(oldObj);
+}
+
 // src/runtime/transferSignals/sortKeysByKind.ts
 function kindOrder(v) {
   const kind = v?.__kind;
   if (kind === "signal") return 0;
+  if (kind === "object") return 0;
   if (kind === "computed") return 1;
   if (kind === "array") return 2;
   return 3;
@@ -1614,11 +1850,6 @@ function transferComputed(oldComp, newComp) {
   }
 }
 
-// src/fe/subscribers/getDeltaSubscribers.ts
-function getDeltaSubscribers(arr2) {
-  return DELTA_SUBSCRIBERS.get(arr2) ?? EMPTY_DELTA_SET;
-}
-
 // src/runtime/transferSignals/transferArray.ts
 function transferArray(oldArr, newArr) {
   newArr.set([...oldArr.get()]);
@@ -1634,7 +1865,7 @@ function transferArray(oldArr, newArr) {
 // src/runtime/transferSignals/handleRemovedKey.ts
 function handleRemovedKey(oldVal) {
   if (oldVal?.__id) unregister(oldVal.__id);
-  if (oldVal?.__kind === "signal" || oldVal?.__kind === "array") {
+  if (oldVal?.__kind === "signal" || oldVal?.__kind === "array" || oldVal?.__kind === "object") {
     removePersistSignal(oldVal);
   }
 }
@@ -1656,6 +1887,11 @@ function transferSignals(oldProxy, newProxy) {
       transferComputed(oldVal, newVal);
     } else if (oldVal.__kind === "array" && newVal.__kind === "array") {
       transferArray(oldVal, newVal);
+    } else if (oldVal.__kind === "object" && newVal.__kind === "object") {
+      transferObj(
+        oldVal,
+        newVal
+      );
     }
   }
 }
@@ -1667,6 +1903,7 @@ export {
   createSignals,
   eventListener,
   mountListener,
+  obj,
   register,
   rewireChangeListeners,
   runOnDemand,

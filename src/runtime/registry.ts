@@ -48,8 +48,10 @@ export function entries(): [string, StateValue][] {
  */
 export function unregister(id: string): void {
   const val = registry.get(id)
-  if (val && (val.__kind === 'signal' || val.__kind === 'array')) {
+
+  if (val && (val.__kind === 'signal' || val.__kind === 'array' || val.__kind === 'object')) {
     removePersistSignal(val)
   }
+
   registry.delete(id)
 }

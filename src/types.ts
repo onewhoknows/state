@@ -91,7 +91,9 @@ export type PropSignal<T> = {
   readonly __kind: 'propSignal'
   readonly __id: string
   get(): T
+  set(v: T): void
   subscribe(fn: (v: T) => void): () => void
+  untrack(): T
 }
 
 
@@ -130,10 +132,21 @@ export type ObjState<T extends object> = {
 }
 
 
-export type Source = Signal<any> | Computed<any> | ArraySignal<any>
+export type Source =
+  | Signal<any>
+  | Computed<any>
+  | ArraySignal<any>
+  | ObjectSignal<any>
+  | PropSignal<any>
 
 
-export type StateValue = Signal<any> | Computed<any> | Action<any> | ArraySignal<any>
+export type StateValue =
+  | Signal<any>
+  | Computed<any>
+  | Action<any>
+  | ArraySignal<any>
+  | ObjectSignal<any>
+  | PropSignal<any>
 
 
 export type SignalOptions =
@@ -335,7 +348,7 @@ export type CreateSignalsOptions = {
 
 // ─── Compile ─────────────────────────────────────────────────────────
 
-export type StateKind = 'signal' | 'computed' | 'action'
+export type StateKind = 'signal' | 'computed' | 'action' | 'object' | 'array'
 
 export type StateKey = {
   key: string

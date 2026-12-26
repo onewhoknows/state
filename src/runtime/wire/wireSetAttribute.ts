@@ -1,9 +1,9 @@
 // src/runtime/wire/wireSetAttribute.ts
 
-import { lookup } from '../registry.ts'
 import type { Signal } from '../../types.ts'
 import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
+import { resolveSource } from '../resolveSource.ts'
 
 const ATTR_ATTR = 'data-state-attribute'
 
@@ -43,8 +43,9 @@ export function wireSetAttribute(el: Element): void {
       return
     }
 
-    const cond = lookup(condId)
-    if (!cond || (cond.__kind !== 'signal' && cond.__kind !== 'computed')) return
+    const cond = resolveSource(condId)
+    if (!cond) return
+    if (cond.__kind !== 'signal' && cond.__kind !== 'computed' && cond.__kind !== 'propSignal') return
 
     const elRef = new WeakRef(el)
     let unsub: (() => void) | null = null
@@ -63,11 +64,13 @@ export function wireSetAttribute(el: Element): void {
 
   // Dynamic value path
   if (typeof obj.valueSignal === 'string') {
-    const valueSig = lookup(obj.valueSignal)
-    if (!valueSig || (valueSig.__kind !== 'signal' && valueSig.__kind !== 'computed')) return
+    const valueSig = resolveSource(obj.valueSignal)
+    if (!valueSig) return
+    if (valueSig.__kind !== 'signal' && valueSig.__kind !== 'computed' && valueSig.__kind !== 'propSignal') return
 
-    const cond = lookup(condId)
-    if (!cond || (cond.__kind !== 'signal' && cond.__kind !== 'computed')) return
+    const cond = resolveSource(condId)
+    if (!cond) return
+    if (cond.__kind !== 'signal' && cond.__kind !== 'computed' && cond.__kind !== 'propSignal') return
 
     const elRef = new WeakRef(el)
     let unsubCond: (() => void) | null = null

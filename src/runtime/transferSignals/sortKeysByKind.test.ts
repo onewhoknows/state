@@ -31,4 +31,32 @@ describe('sortKeysByKind', () => {
     expect(keys).toEqual(['arr', 'sig']) // unchanged
     expect(result).toEqual(['sig', 'arr'])
   })
+
+  it('sorts objects at the same priority as signals (both position 0)', () => {
+    const proxy = {
+      obj: { __kind: 'object' },
+      comp: { __kind: 'computed' },
+      sig: { __kind: 'signal' },
+    }
+    expect(sortKeysByKind(['obj', 'comp', 'sig'], proxy)).toEqual(['obj', 'sig', 'comp'])
+  })
+
+  it('sorts objects before arrays', () => {
+    const proxy = {
+      arr: { __kind: 'array' },
+      obj: { __kind: 'object' },
+    }
+    expect(sortKeysByKind(['arr', 'obj'], proxy)).toEqual(['obj', 'arr'])
+  })
+
+  it('preserves relative input order between object and signal (equal priority)', () => {
+    // Both kinds are order 0 — sort must be stable (Array.sort is stable in
+    // V8 / per spec since ES2019). Verify both orderings preserve input order.
+    const proxy = {
+      sig: { __kind: 'signal' },
+      obj: { __kind: 'object' },
+    }
+    expect(sortKeysByKind(['sig', 'obj'], proxy)).toEqual(['sig', 'obj'])
+    expect(sortKeysByKind(['obj', 'sig'], proxy)).toEqual(['obj', 'sig'])
+  })
 })

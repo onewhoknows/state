@@ -50,7 +50,8 @@ export function createSignals<T extends Record<string, unknown>>(
       for (const val of Object.values(result)) {
         if (val && (typeof val === 'object' || typeof val === 'function') && '__kind' in val) {
           const kind = (val as { __kind: unknown }).__kind
-          if (kind === 'signal' || kind === 'computed') {
+
+          if (kind === 'signal' || kind === 'computed' || kind === 'object') {
             const subs = getSubscribers(val as Source) as unknown as Set<unknown>
             subs.clear()
           }

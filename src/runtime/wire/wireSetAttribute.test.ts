@@ -2,7 +2,10 @@
 
 // src/runtime/wireSetAttribute.test.ts
 
+import { obj } from '../../fe/obj/obj.ts'
+import { arr } from '../../fe/arr/arr.ts'
 import { signal } from '../../fe/signal.ts'
+import { computed } from '../../fe/computed.ts'
 import { wireSetAttribute } from './wireSetAttribute.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
@@ -365,5 +368,179 @@ describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
 
     expect(getSubscribers(cond).size).toBe(0)
     expect(getSubscribers(val).size).toBe(0)
+  })
+})
+
+describe('wireSetAttribute — static-value condition kinds', () => {
+  it('accepts a computed condition', () => {
+    const src = signal(true)
+    const cond = Object.assign(computed(() => src.get()), { __id: 'home.isPos' } as const)
+    register({ isPos: cond })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.isPos', name: 'class', value: 'positive' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('class')).toBe('positive')
+    src.set(false)
+    expect(el.getAttribute('class')).toBeNull()
+  })
+
+  it('accepts a propSignal condition', () => {
+    const o = obj({ active: true })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.form.active', name: 'class', value: 'positive' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('class')).toBe('positive')
+    o.setProp('active', false)
+    expect(el.getAttribute('class')).toBeNull()
+  })
+
+  it('rejects an array signal condition (wrong kind)', () => {
+    const a = arr<number>([1])
+    Object.assign(a, { __id: 'home.items' })
+    register({ items: a })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.items', name: 'class', value: 'positive' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('class')).toBeNull()
+  })
+
+  it('rejects an object signal condition (wrong kind)', () => {
+    const o = obj({ x: 1 })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.form', name: 'class', value: 'positive' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('class')).toBeNull()
+  })
+})
+
+describe('wireSetAttribute — dynamic value-signal kinds', () => {
+  it('accepts a computed value signal', () => {
+    const flag = Object.assign(signal(true), { __id: 'home.isPos' } as const)
+    const src = signal('initial')
+    const val = Object.assign(computed(() => src.get()), { __id: 'home.title' } as const)
+    register({ isPos: flag, title: val })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.isPos', name: 'title', valueSignal: 'home.title' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('title')).toBe('initial')
+    src.set('updated')
+    expect(el.getAttribute('title')).toBe('updated')
+  })
+
+  it('accepts a propSignal value signal', () => {
+    const flag = Object.assign(signal(true), { __id: 'home.isPos' } as const)
+    const o = obj({ title: 'initial' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ isPos: flag, form: o })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.isPos', name: 'title', valueSignal: 'home.form.title' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('title')).toBe('initial')
+    o.setProp('title', 'updated')
+    expect(el.getAttribute('title')).toBe('updated')
+  })
+
+  it('rejects an array signal value signal', () => {
+    const flag = Object.assign(signal(true), { __id: 'home.isPos' } as const)
+    const a = arr<number>([1])
+    Object.assign(a, { __id: 'home.items' })
+    register({ isPos: flag, items: a })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.isPos', name: 'title', valueSignal: 'home.items' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('title')).toBeNull()
+  })
+})
+
+describe('wireSetAttribute — dynamic condition kinds', () => {
+  it('accepts a computed condition', () => {
+    const src = signal(true)
+    const cond = Object.assign(computed(() => src.get()), { __id: 'home.isPos' } as const)
+    const val = Object.assign(signal('initial'), { __id: 'home.title' } as const)
+    register({ isPos: cond, title: val })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.isPos', name: 'title', valueSignal: 'home.title' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('title')).toBe('initial')
+    src.set(false)
+    expect(el.getAttribute('title')).toBeNull()
+  })
+
+  it('accepts a propSignal condition', () => {
+    const o = obj({ active: true })
+    Object.assign(o, { __id: 'home.form' })
+    const val = Object.assign(signal('initial'), { __id: 'home.title' } as const)
+    register({ form: o, title: val })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.form.active', name: 'title', valueSignal: 'home.title' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('title')).toBe('initial')
+    o.setProp('active', false)
+    expect(el.getAttribute('title')).toBeNull()
+  })
+
+  it('rejects an array signal condition', () => {
+    const a = arr<number>([1])
+    Object.assign(a, { __id: 'home.items' })
+    const val = Object.assign(signal('initial'), { __id: 'home.title' } as const)
+    register({ items: a, title: val })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'home.items', name: 'title', valueSignal: 'home.title' }),
+    )
+    wireSetAttribute(el)
+
+    expect(el.getAttribute('title')).toBeNull()
   })
 })

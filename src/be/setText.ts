@@ -1,16 +1,10 @@
 // src/be/setText.ts
-//
-// Binds `textContent` to a signal or computed. The client runtime subscribes
-// to the source and sets `el.textContent = String(value)` on every change.
-//
-// Accepts Signal<T> | Computed<T> for any T — the runtime stringifies. This
-// is the simplest binding for displaying a value.
 
-import type { Signal, Computed, EachField } from '../types.ts'
 import { getId } from './ids.ts'
+import type { Signal, Computed, EachField, PropSignal } from '../types.ts'
 
 export function setText<T>(
-  source: Signal<T> | Computed<T> | EachField<T>,
+  source: Signal<T> | Computed<T> | EachField<T> | PropSignal<T>,
 ): { 'data-state-text': string } {
   return { 'data-state-text': getId(source, 'setText') }
 }

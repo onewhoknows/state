@@ -7,6 +7,8 @@ import { register, clearRegistry } from './registry.ts'
 import { signal } from '../fe/signal.ts'
 import { arr } from '../fe/arr/arr.ts'
 import { computed } from '../fe/computed.ts'
+import { obj } from '../fe/obj/obj.ts'
+
 
 beforeEach(() => {
   clearRegistry()
@@ -108,5 +110,17 @@ describe('hydrate — dispatch by kind', () => {
 
     expect(s.get()).toBe('b')
     expect(a.get()).toEqual([1, 2, 3])
+  })
+
+  it('hydrates an object signal', () => {
+    // Covers hydrate.ts:35-36 — the `else if (source.__kind === 'object')` branch.
+    const o = obj<{ a: number; b: number }>({ a: 0, b: 0 })
+    Object.assign(o, { __id: 'test.obj' })
+    register({ obj: o })
+    setStateScript({ 'test.obj': { a: 1, b: 2 } })
+
+    hydrate()
+
+    expect(o.get()).toEqual({ a: 1, b: 2 })
   })
 })

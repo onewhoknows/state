@@ -1,6 +1,6 @@
 // src/runtime/wire/wireHtml.ts
 
-import { lookup } from '../registry.ts'
+import { resolveSource } from '../resolveSource.ts'
 import { wireElement } from './wireElement.ts'
 
 const HTML_ATTR = 'data-state-html'
@@ -9,8 +9,9 @@ export function wireHtml(el: Element): void {
   const id = el.getAttribute(HTML_ATTR)
   if (!id) return
 
-  const source = lookup(id)
-  if (!source || (source.__kind !== 'signal' && source.__kind !== 'computed')) return
+  const source = resolveSource(id)
+  if (!source) return
+  if (source.__kind !== 'signal' && source.__kind !== 'computed' && source.__kind !== 'propSignal') return
 
   const elRef = new WeakRef(el)
   let unsub: (() => void) | null = null
@@ -28,7 +29,6 @@ export function wireHtml(el: Element): void {
       }
     }
   }
-  // subscribe fires immediately — runs the initial apply
   unsub = source.subscribe(apply)
 }
 

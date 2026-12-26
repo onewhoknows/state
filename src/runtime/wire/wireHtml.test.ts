@@ -3,7 +3,10 @@
 // src/runtime/wireHtml.test.ts
 
 import { wireHtml } from './wireHtml.ts'
+import { arr } from '../../fe/arr/arr.ts'
+import { obj } from '../../fe/obj/obj.ts'
 import { signal } from '../../fe/signal.ts'
+import { computed } from '../../fe/computed.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -118,5 +121,59 @@ describe('wireHtml — WeakRef self-unsubscribe', () => {
     }
 
     expect(getSubscribers(html).size).toBe(0)
+  })
+})
+
+describe('wireHtml — source kinds', () => {
+  it('wires innerHTML to a computed', () => {
+    const src = signal('a')
+    const comp = Object.assign(computed(() => `<b>${src.get()}</b>`), { __id: 'home.h' } as const)
+    register({ h: comp })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.h')
+    wireHtml(el)
+
+    expect(el.innerHTML).toBe('<b>a</b>')
+    src.set('z')
+    expect(el.innerHTML).toBe('<b>z</b>')
+  })
+
+  it('wires innerHTML to a propSignal', () => {
+    const o = obj({ content: '<b>hi</b>' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.form.content')
+    wireHtml(el)
+
+    expect(el.innerHTML).toBe('<b>hi</b>')
+    o.setProp('content', '<i>bye</i>')
+    expect(el.innerHTML).toBe('<i>bye</i>')
+  })
+
+  it('rejects an array signal source (wrong kind)', () => {
+    const a = arr<string>(['<b>x</b>'])
+    Object.assign(a, { __id: 'home.items' })
+    register({ items: a })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.items')
+    wireHtml(el)
+
+    expect(el.innerHTML).toBe('')
+  })
+
+  it('rejects an object signal source (wrong kind)', () => {
+    const o = obj({ x: '<b>x</b>' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const el = document.createElement('div')
+    el.setAttribute('data-state-html', 'home.form')
+    wireHtml(el)
+
+    expect(el.innerHTML).toBe('')
   })
 })

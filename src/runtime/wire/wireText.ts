@@ -1,8 +1,8 @@
-// src/runtime/wireText.ts
+// src/runtime/wire/wireText.ts
 
-import { lookup } from '../registry.ts'
 import { getEachState, registerEachBinding } from '../eachState.ts'
 import { parseEachFieldId } from '../../be/parseEachFieldId.ts'
+import { resolveSource } from '../resolveSource.ts'
 
 const TEXT_ATTR = 'data-state-text'
 
@@ -23,8 +23,9 @@ export function wireText(el: Element): void {
     return
   }
 
-  const source = lookup(id)
-  if (!source || (source.__kind !== 'signal' && source.__kind !== 'computed')) return
+  const source = resolveSource(id)
+  if (!source) return
+  if (source.__kind !== 'signal' && source.__kind !== 'computed' && source.__kind !== 'propSignal') return
 
   const elRef = new WeakRef(el)
   let unsub: (() => void) | null = null

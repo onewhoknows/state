@@ -41,6 +41,7 @@ describe('fe/index — public API surface', () => {
         'createSignals',
         'eventListener',
         'mountListener',
+        'obj',
         'register',
         'rewireChangeListeners',
         'runOnDemand',

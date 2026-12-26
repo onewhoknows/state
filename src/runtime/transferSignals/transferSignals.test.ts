@@ -12,6 +12,8 @@ import { transferSignal } from './transferSignal.ts'
 import { transferComputed } from './transferComputed.ts'
 import { transferArray } from './transferArray.ts'
 import { handleRemovedKey } from './handleRemovedKey.ts'
+import { obj } from '../../fe/obj/obj.ts'
+
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -99,5 +101,29 @@ describe('transferSignals — ordering', () => {
     const sigOrder = vi.mocked(transferSignal).mock.invocationCallOrder[0]!
     const arrOrder = vi.mocked(transferArray).mock.invocationCallOrder[0]!
     expect(sigOrder).toBeLessThan(arrOrder)
+  })
+})
+
+describe('transferSignals — object dispatch', () => {
+  it('transfers object signals via transferObj', () => {
+    const oldObj = obj({ a: 1, b: 2 })
+    const newObj = obj({ a: 0, b: 0 })
+
+    transferSignals({ form: oldObj }, { form: newObj })
+
+    expect(newObj.get()).toEqual({ a: 1, b: 2 })
+  })
+
+  it('transfers object subscribers on HMR', () => {
+    const oldObj = obj({ a: 1 })
+    const newObj = obj({ a: 0 })
+    const calls: Array<{ a: number }> = []
+    oldObj.subscribe((v) => calls.push({ ...v }))
+
+    transferSignals({ form: oldObj }, { form: newObj })
+    calls.length = 0
+    newObj.setProp('a', 99)
+
+    expect(calls).toEqual([{ a: 99 }])
   })
 })

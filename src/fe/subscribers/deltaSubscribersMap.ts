@@ -1,8 +1,8 @@
 // src/fe/subscribers/deltaSubscribersMap.ts
 
-import type { ArrayDelta, ArraySignal } from '../../types.ts'
+import type { Source } from '../../types.ts'
 
-export type DeltaSub<T> = (delta: ArrayDelta<T>) => void
+export type DeltaSub<T = any> = (delta: T) => void
 
-export const DELTA_SUBSCRIBERS = new WeakMap<ArraySignal<any>, Set<DeltaSub<any>>>()
-export const EMPTY_DELTA_SET: ReadonlySet<DeltaSub<any>> = new Set()
+export const DELTA_SUBSCRIBERS = new WeakMap<Source, Set<DeltaSub>>()
+export const EMPTY_DELTA_SET: ReadonlySet<DeltaSub> = new Set()
