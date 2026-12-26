@@ -8,7 +8,7 @@ import { register, clearRegistry } from '../registry.ts'
 import { signal } from '../../fe/signal.ts'
 import { computed } from '../../fe/computed.ts'
 import { getEachState, setEachState } from '../eachState.ts'
-import { getSubscribers } from '../../fe/subscribers.ts'
+import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
 
 beforeEach(() => {
   clearRegistry()

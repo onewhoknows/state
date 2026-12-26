@@ -8,9 +8,9 @@
 // (deferred signals during flush go to the next batch) without per-iteration
 // array allocation. For a 1000-signal batch that's 1000 allocations saved.
 
-import { getSubscribers } from './subscribers.ts'
 import { flushScheduler } from './scheduler.ts'
 import type { Signal } from '../types.ts'
+import { getSubscribers } from './subscribers/getSubscribers.ts'
 
 let batchDepth = 0
 let flushing = false

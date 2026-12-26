@@ -3,10 +3,9 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('./reconcileEachItems.ts', () => ({ reconcileEachItems: vi.fn() }))
+vi.mock('./reconcileEachItems/reconcileEachItems.ts', () => ({ reconcileEachItems: vi.fn() }))
 vi.mock('./reorderEachItems.ts', () => ({ reorderEachItems: vi.fn() }))
 
-import { reconcileEachItems } from './reconcileEachItems.ts'
 import { reorderEachItems } from './reorderEachItems.ts'
 import { diff } from './diff.ts'
 import { register, clearRegistry } from '../../registry.ts'
@@ -14,12 +13,12 @@ import { signal } from '../../../fe/signal.ts'
 import { computed } from '../../../fe/computed.ts'
 import { eventListener } from '../../../fe/eventListener.ts'
 import type { EachState } from '../../eachState.ts'
+import { reconcileEachItems } from './reconcileEachItems/reconcileEachItems.ts'
 
 beforeEach(() => {
   clearRegistry()
   vi.clearAllMocks()
   vi.mocked(reconcileEachItems).mockReturnValue({ orderChanged: false })
-
 })
 
 function freshState(listId = 'test.list'): EachState {

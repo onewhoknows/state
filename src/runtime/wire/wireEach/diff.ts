@@ -3,8 +3,8 @@
 import { lookup } from '../../registry.ts'
 import type { EachState } from '../../eachState.ts'
 import type { Signal } from '../../../types.ts'
-import { reconcileEachItems } from './reconcileEachItems.ts'
 import { reorderEachItems } from './reorderEachItems.ts'
+import { reconcileEachItems } from './reconcileEachItems/reconcileEachItems.ts'
 
 export function diff(wrapper: Element, state: EachState): void {
   const currentList = lookup(state.listId)

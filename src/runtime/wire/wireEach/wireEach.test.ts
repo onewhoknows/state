@@ -2,15 +2,21 @@
 // src/runtime/wire/wireEach/wireEach.test.ts
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('./wireEachFromArray.ts', () => ({ wireEachFromArray: vi.fn() }))
+
 import { wireEach } from './wireEach.ts'
+import { wireEachFromArray } from './wireEachFromArray.ts'
 import { register, clearRegistry } from '../../registry.ts'
 import { getEachState } from '../../eachState.ts'
 import { signal } from '../../../fe/signal.ts'
 import { computed } from '../../../fe/computed.ts'
+import { arr } from '../../../fe/arr/arr.ts'
 
 beforeEach(() => {
   clearRegistry()
   document.body.innerHTML = ''
+  vi.clearAllMocks()
 })
 
 // ─── helpers ─────────────────────────────────────────────────────────
@@ -236,6 +242,82 @@ describe('wireEach — early returns', () => {
 
     expect(() => wireEach(wrapper)).not.toThrow()
     expect(getEachState(wrapper)).toBeUndefined()
+  })
+})
+
+// ─── array signal delegation (covers lines 45-46) ───────────────────
+
+describe('wireEach — array signal delegation', () => {
+  it('delegates to wireEachFromArray when the source is an array signal', () => {
+    const list = arr([{ id: 'a', name: 'Alice' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    expect(wireEachFromArray).toHaveBeenCalledTimes(1)
+    expect(wireEachFromArray).toHaveBeenCalledWith(wrapper, list, 'test.list', 'id')
+  })
+
+  it('returns after delegation without creating an EachState itself', () => {
+    // wireEach hands off and returns — the array path (wireEachFromArray)
+    // is responsible for state setup. Because it's mocked here, no state
+    // gets registered by wireEach itself.
+    const list = arr([{ id: 'a' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    expect(wireEachFromArray).toHaveBeenCalledTimes(1)
+    expect(getEachState(wrapper)).toBeUndefined()
+  })
+
+  it('does not tear down previous state before array delegation', () => {
+    // Order of operations check: the `if (listSignal.__kind === 'array')`
+    // check happens BEFORE the `prev?.cleanup?.()` block. Array-signal
+    // delegation is responsible for its own cleanup inside
+    // wireEachFromArray — wireEach must not double-clean here.
+    const list = arr([{ id: 'a' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = setupWrapper(['a'])
+
+    // Seed a previous (signal-based) state and stub its cleanup
+    const fakeCleanup = vi.fn()
+    const fakeState: any = {
+      listId: 'test.list',
+      keyField: 'id',
+      template: null,
+      feEachItems: new Map(),
+      feEachItemOrder: ['a'],
+      bindings: new Map(),
+      lastItems: new Map(),
+      itemsByKey: new Map(),
+      cleanup: fakeCleanup,
+    }
+    // Use a signal-based wireEach first to register real state, then swap
+    // in our fake cleanup. Simplest way to test that wireEach does NOT
+    // call cleanup before the array delegation.
+    const realList = setupList([{ id: 'a' }])
+    void realList
+    wireEach(wrapper)
+    const prevState = getEachState(wrapper)!
+    prevState.cleanup = fakeCleanup
+    fakeCleanup.mockClear()
+
+    // Swap the registered list to an array signal — now re-wire
+    clearRegistry()
+    register({ list })
+    wireEach(wrapper)
+
+    expect(wireEachFromArray).toHaveBeenCalledTimes(1)
+    // Cleanup of the previous state is the array path's responsibility,
+    // not wireEach's — since wireEachFromArray is mocked, no cleanup fires.
+    expect(fakeCleanup).not.toHaveBeenCalled()
   })
 })
 

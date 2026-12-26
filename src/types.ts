@@ -13,6 +13,7 @@
 
 import type { Child } from 'hono/jsx'
 
+
 // ─── Signals ─────────────────────────────────────────────────────────
 
 export type Signal<T> = {
@@ -27,6 +28,7 @@ export type Signal<T> = {
   untrack(): T
 }
 
+
 export type Computed<T> = {
   readonly __kind: 'computed'
   get(): T
@@ -35,8 +37,56 @@ export type Computed<T> = {
   untrack(): T
 }
 
-/** What `computed` tracks: a signal OR another computed. */
-export type Source = Signal<any> | Computed<any>
+
+export type ArrayDelta<T> =
+  | { kind: 'add'; index: number; item: T }
+  | { kind: 'remove'; index: number }
+  | { kind: 'update'; index: number; item: T }
+  | { kind: 'move'; from: number; to: number }
+  | { kind: 'set'; list: readonly T[] }
+
+
+export type ArraySignal<T> = {
+  readonly __kind: 'array'
+  get(): readonly T[]
+  at(index: number): T | undefined
+  find(predicate: (item: T) => boolean): T | undefined
+  findIndex(predicate: (item: T) => boolean): number
+  length(): number
+
+  push(...items: T[]): void
+  pop(): T | undefined
+  updateAt(index: number, fn: (current: T) => T): void
+  unshift(...items: T[]): void
+  shift(): T | undefined
+  insertAt(index: number, item: T): void
+  removeAt(index: number): void
+  removeWhere(predicate: (item: T) => boolean): void
+  upsert(keyFn: (item: T) => string | number, item: T): void
+  move(from: number, to: number): void
+  set(list: T[]): void
+
+  subscribe(fn: (list: readonly T[]) => void): () => void
+  subscribeDelta(fn: (delta: ArrayDelta<T>) => void): () => void
+  untrack(): readonly T[]
+}
+
+
+export type ArrState<T> = {
+  items: T[]
+  listSubscribers: Set<(list: readonly T[]) => void>
+  deltaSubscribers: Set<(delta: ArrayDelta<T>) => void>
+  persistWrite: () => void
+  emit: (delta: ArrayDelta<T>) => void
+  signalRef: { current: ArraySignal<T> | undefined }
+}
+
+
+export type Source = Signal<any> | Computed<any> | ArraySignal<any>
+
+
+export type StateValue = Signal<any> | Computed<any> | Action<any> | ArraySignal<any>
+
 
 export type SignalOptions =
   | { localStorage: string }
@@ -49,12 +99,6 @@ export type Action<A extends any[] = any[], R = void> = {
   readonly __kind: 'action'
   (...args: A): R
 }
-
-
-// ─── Aggregate ─────────────────────────────────────────────────────────
-
-export type StateValue = Signal<any> | Computed<any> | Action<any>
-
 
 
 // ─── Events ──────────────────────────────────────────────────────────

@@ -13,12 +13,11 @@ function assign(sig, partial) {
   });
 }
 
-// src/fe/subscribers.ts
+// src/fe/subscribers/subscribersMap.ts
 var SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
 var EMPTY_SET = /* @__PURE__ */ new Set();
-function attachSubscribers(source, set) {
-  SUBSCRIBERS.set(source, set);
-}
+
+// src/fe/subscribers/getSubscribers.ts
 function getSubscribers(source) {
   return SUBSCRIBERS.get(source) ?? EMPTY_SET;
 }
@@ -171,6 +170,11 @@ function changeListener(fn) {
   return Object.assign(wrapped, { __kind: "action" });
 }
 
+// src/fe/subscribers/attachSubscribers.ts
+function attachSubscribers(source, set) {
+  SUBSCRIBERS.set(source, set);
+}
+
 // src/fe/computed.ts
 function computed(fn) {
   let value;
@@ -194,7 +198,7 @@ function computed(fn) {
     if (deps.length === 0) {
       let maxDepDepth = 0;
       for (const dep of tracked) {
-        const depDepth = dep.__kind === "signal" ? 0 : dep._depth;
+        const depDepth = dep.__kind === "signal" || dep.__kind === "array" ? 0 : dep._depth;
         if (depDepth > maxDepDepth) maxDepDepth = depDepth;
       }
       depth = maxDepDepth + 1;
@@ -286,7 +290,7 @@ function lookup(id) {
 }
 function unregister(id) {
   const val = registry.get(id);
-  if (val && val.__kind === "signal") {
+  if (val && (val.__kind === "signal" || val.__kind === "array")) {
     removePersistSignal(val);
   }
   registry.delete(id);
@@ -801,30 +805,28 @@ function wireOnMount(el) {
   action(ctx);
 }
 
-// src/runtime/wire/wireEach/substituteKey.ts
-function substituteKey(el, keyValue) {
-  for (const attrName of el.getAttributeNames()) {
-    const attrValue = el.getAttribute(attrName);
-    if (!attrValue || !attrValue.includes("__KEY__")) continue;
-    el.setAttribute(attrName, attrValue.replace(/__KEY__/g, keyValue));
+// src/runtime/wire/wireEach/reorderEachItems.ts
+function reorderEachItems(wrapper, state, newList) {
+  if (!state.template) return;
+  const template = state.template;
+  const expected = [];
+  for (const item of newList) {
+    const keyValue = String(item[state.keyField]);
+    const elements = state.feEachItems.get(keyValue);
+    if (!elements) continue;
+    expected.push(...elements);
   }
-}
-
-// src/runtime/wire/wireEach/cloneTemplateEachItem.ts
-function cloneTemplateEachItem(template, keyValue) {
-  const fragment = template.content.cloneNode(true);
-  const elements = Array.from(fragment.children);
-  for (const el of elements) {
-    substituteKey(el, keyValue);
-    for (const desc of Array.from(el.querySelectorAll("*"))) {
-      substituteKey(desc, keyValue);
+  for (let i = expected.length - 1; i >= 0; i--) {
+    const el = expected[i];
+    const expectedNext = i === expected.length - 1 ? template : expected[i + 1];
+    if (el.nextElementSibling !== expectedNext) {
+      wrapper.insertBefore(el, expectedNext);
     }
   }
-  return elements;
 }
 
-// src/runtime/wire/wireEach/reconcileEachItems.ts
-function reconcileEachItems(wrapper, state, newList) {
+// src/runtime/wire/wireEach/reconcileEachItems/scanAndUpdate.ts
+function scanAndUpdate(state, newList) {
   const newKeys = /* @__PURE__ */ new Set();
   const toAdd = [];
   let matched = 0;
@@ -847,24 +849,54 @@ function reconcileEachItems(wrapper, state, newList) {
       toAdd.push(item);
     }
   }
-  if (matched < state.feEachItems.size) {
-    for (const [keyValue, elements] of state.feEachItems) {
-      if (newKeys.has(keyValue)) continue;
-      for (const el of elements) {
-        if (el.childElementCount > 0) {
-          for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
-            const nestedState = getEachState(nested);
-            if (nestedState?.cleanup) nestedState.cleanup();
-          }
+  return { newKeys, toAdd, matched };
+}
+
+// src/runtime/wire/wireEach/reconcileEachItems/removeOrphans.ts
+function removeOrphans(state, newKeys, matched) {
+  if (matched >= state.feEachItems.size) return;
+  for (const [keyValue, elements] of state.feEachItems) {
+    if (newKeys.has(keyValue)) continue;
+    for (const el of elements) {
+      if (el.childElementCount > 0) {
+        for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
+          const nestedState = getEachState(nested);
+          if (nestedState?.cleanup) nestedState.cleanup();
         }
-        el.remove();
       }
-      state.feEachItems.delete(keyValue);
-      state.bindings.delete(keyValue);
-      state.lastItems.delete(keyValue);
-      state.itemsByKey?.delete(keyValue);
+      el.remove();
+    }
+    state.feEachItems.delete(keyValue);
+    state.bindings.delete(keyValue);
+    state.lastItems.delete(keyValue);
+    state.itemsByKey?.delete(keyValue);
+  }
+}
+
+// src/runtime/wire/wireEach/substituteKey.ts
+function substituteKey(el, keyValue) {
+  for (const attrName of el.getAttributeNames()) {
+    const attrValue = el.getAttribute(attrName);
+    if (!attrValue || !attrValue.includes("__KEY__")) continue;
+    el.setAttribute(attrName, attrValue.replace(/__KEY__/g, keyValue));
+  }
+}
+
+// src/runtime/wire/wireEach/cloneTemplateEachItem.ts
+function cloneTemplateEachItem(template, keyValue) {
+  const fragment = template.content.cloneNode(true);
+  const elements = Array.from(fragment.children);
+  for (const el of elements) {
+    substituteKey(el, keyValue);
+    for (const desc of Array.from(el.querySelectorAll("*"))) {
+      substituteKey(desc, keyValue);
     }
   }
+  return elements;
+}
+
+// src/runtime/wire/wireEach/reconcileEachItems/addNew.ts
+function addNew(wrapper, state, toAdd) {
   for (const item of toAdd) {
     const keyValue = String(item[state.keyField]);
     if (!state.template) continue;
@@ -885,41 +917,31 @@ function reconcileEachItems(wrapper, state, newList) {
       }
     }
   }
-  const newOrder = [];
-  for (const item of newList) {
-    newOrder.push(String(item[state.keyField]));
-  }
-  const currentOrder = Array.from(state.feEachItems.keys());
-  let orderChanged = currentOrder.length !== newOrder.length;
-  if (!orderChanged) {
-    for (let i = 0; i < currentOrder.length; i++) {
-      if (currentOrder[i] !== newOrder[i]) {
-        orderChanged = true;
-        break;
-      }
-    }
-  }
-  return { orderChanged };
 }
 
-// src/runtime/wire/wireEach/reorderEachItems.ts
-function reorderEachItems(wrapper, state, newList) {
-  if (!state.template) return;
-  const template = state.template;
-  const expected = [];
-  for (const item of newList) {
-    const keyValue = String(item[state.keyField]);
-    const elements = state.feEachItems.get(keyValue);
-    if (!elements) continue;
-    expected.push(...elements);
+// src/runtime/wire/wireEach/reconcileEachItems/checkOrderChanged.ts
+function checkOrderChanged(state, newList) {
+  const currentOrder = state.feEachItemOrder ?? Array.from(state.feEachItems.keys());
+  if (currentOrder.length !== newList.length) return true;
+  for (let i = 0; i < newList.length; i++) {
+    if (currentOrder[i] !== String(newList[i][state.keyField])) return true;
   }
-  for (let i = expected.length - 1; i >= 0; i--) {
-    const el = expected[i];
-    const expectedNext = i === expected.length - 1 ? template : expected[i + 1];
-    if (el.nextElementSibling !== expectedNext) {
-      wrapper.insertBefore(el, expectedNext);
+  return false;
+}
+
+// src/runtime/wire/wireEach/reconcileEachItems/reconcileEachItems.ts
+function reconcileEachItems(wrapper, state, newList) {
+  const { newKeys, toAdd, matched } = scanAndUpdate(state, newList);
+  removeOrphans(state, newKeys, matched);
+  addNew(wrapper, state, toAdd);
+  if (state.feEachItemOrder) {
+    state.feEachItemOrder.length = 0;
+    for (const item of newList) {
+      state.feEachItemOrder.push(String(item[state.keyField]));
     }
   }
+  const orderChanged = checkOrderChanged(state, newList);
+  return { orderChanged };
 }
 
 // src/runtime/wire/wireEach/diff.ts
@@ -983,6 +1005,148 @@ function findTemplateInChildren(wrapper) {
   return null;
 }
 
+// src/runtime/wire/wireEach/addOneEachItem.ts
+function addOneEachItem(wrapper, state, item, index, keyValue) {
+  const order = state.feEachItemOrder;
+  if (!order || !state.template) return;
+  const template = state.template;
+  const elements = cloneTemplateEachItem(template, keyValue);
+  if (elements.length === 0) return;
+  const existingKey = order[index];
+  const referenceEl = existingKey ? state.feEachItems.get(existingKey)?.[0] ?? template : template;
+  for (const el of elements) {
+    wrapper.insertBefore(el, referenceEl);
+  }
+  order.splice(index, 0, keyValue);
+  state.feEachItems.set(keyValue, elements);
+  state.lastItems.set(keyValue, item);
+  state.itemsByKey?.set(keyValue, item);
+  for (const el of elements) wireTree(el);
+  const bindings = state.bindings.get(keyValue);
+  if (bindings) {
+    for (const binding of bindings) {
+      binding.apply(item[binding.field]);
+    }
+  }
+}
+
+// src/runtime/wire/wireEach/removeOneEachItem.ts
+function removeOneEachItem(state, index, keyValue) {
+  const order = state.feEachItemOrder;
+  if (!order) return;
+  const elements = state.feEachItems.get(keyValue);
+  if (!elements) return;
+  for (const el of elements) {
+    if (el.childElementCount > 0) {
+      for (const nested of Array.from(el.querySelectorAll("[data-state-each]"))) {
+        const nestedState = getEachState(nested);
+        if (nestedState?.cleanup) nestedState.cleanup();
+      }
+    }
+    el.remove();
+  }
+  order.splice(index, 1);
+  state.feEachItems.delete(keyValue);
+  state.bindings.delete(keyValue);
+  state.lastItems.delete(keyValue);
+  state.itemsByKey?.delete(keyValue);
+}
+
+// src/runtime/wire/wireEach/updateOneEachItem.ts
+function updateOneEachItem(state, keyValue, item) {
+  const oldItem = state.lastItems.get(keyValue);
+  if (Object.is(oldItem, item)) return;
+  const bindings = state.bindings.get(keyValue);
+  if (bindings) {
+    for (const binding of bindings) {
+      binding.apply(item[binding.field]);
+    }
+  }
+  state.lastItems.set(keyValue, item);
+  state.itemsByKey?.set(keyValue, item);
+}
+
+// src/runtime/wire/wireEach/moveOneEachItem.ts
+function moveOneEachItem(wrapper, state, from, to, keyValue) {
+  const order = state.feEachItemOrder;
+  if (!order) return;
+  const elements = state.feEachItems.get(keyValue);
+  if (!elements) return;
+  order.splice(from, 1);
+  order.splice(to, 0, keyValue);
+  const referenceKey = order[to + 1];
+  const referenceEl = referenceKey ? state.feEachItems.get(referenceKey)?.[0] ?? state.template : state.template;
+  for (const el of elements) {
+    wrapper.insertBefore(el, referenceEl ?? null);
+  }
+}
+
+// src/runtime/wire/wireEach/handleArrayDelta.ts
+function handleArrayDelta(wrapper, state, delta) {
+  const order = state.feEachItemOrder;
+  if (!order) return;
+  switch (delta.kind) {
+    case "add": {
+      const keyValue = String(delta.item[state.keyField]);
+      addOneEachItem(wrapper, state, delta.item, delta.index, keyValue);
+      break;
+    }
+    case "remove": {
+      const keyValue = order[delta.index];
+      if (!keyValue) return;
+      removeOneEachItem(state, delta.index, keyValue);
+      break;
+    }
+    case "update": {
+      const keyValue = order[delta.index];
+      if (!keyValue) return;
+      updateOneEachItem(state, keyValue, delta.item);
+      break;
+    }
+    case "move": {
+      const keyValue = order[delta.from];
+      if (!keyValue) return;
+      moveOneEachItem(wrapper, state, delta.from, delta.to, keyValue);
+      break;
+    }
+    case "set": {
+      reconcileEachItems(wrapper, state, delta.list);
+      break;
+    }
+  }
+}
+
+// src/runtime/wire/wireEach/wireEachFromArray.ts
+function wireEachFromArray(wrapper, listSignal, listId, keyField) {
+  const prev = getEachState(wrapper);
+  prev?.cleanup?.();
+  const template = findTemplateInChildren(wrapper);
+  const feEachItems = collectEachItems(wrapper);
+  const feEachItemOrder = Array.from(feEachItems.keys());
+  const state = {
+    listId,
+    keyField,
+    template,
+    feEachItems,
+    feEachItemOrder,
+    bindings: /* @__PURE__ */ new Map(),
+    lastItems: /* @__PURE__ */ new Map(),
+    itemsByKey: /* @__PURE__ */ new Map()
+  };
+  setEachState(wrapper, state);
+  for (const elements of feEachItems.values()) {
+    for (const el of elements) wireTree(el);
+  }
+  const initialList = listSignal.get();
+  primeEachStateFromList(state, initialList);
+  if (feEachItems.size !== initialList.length) {
+    reconcileEachItems(wrapper, state, initialList);
+  }
+  state.cleanup = listSignal.subscribeDelta((delta) => {
+    handleArrayDelta(wrapper, state, delta);
+  });
+}
+
 // src/runtime/wire/wireEach/wireEach.ts
 var EACH_ATTR = "data-state-each";
 var KEY_ATTR = "data-state-key";
@@ -991,7 +1155,12 @@ function wireEach(wrapper) {
   const keyField = wrapper.getAttribute(KEY_ATTR);
   if (!listId || !keyField) return;
   const listSignal = lookup(listId);
-  if (!listSignal || listSignal.__kind !== "signal") return;
+  if (!listSignal) return;
+  if (listSignal.__kind === "array") {
+    wireEachFromArray(wrapper, listSignal, listId, keyField);
+    return;
+  }
+  if (listSignal.__kind !== "signal") return;
   const prev = getEachState(wrapper);
   prev?.cleanup?.();
   const template = findTemplateInChildren(wrapper);
@@ -1069,7 +1238,10 @@ function hydrate() {
   }
   for (const [id, value] of Object.entries(data)) {
     const source = lookup(id);
-    if (source && source.__kind === "signal") {
+    if (!source) continue;
+    if (source.__kind === "signal") {
+      source.set(value);
+    } else if (source.__kind === "array") {
       source.set(value);
     }
   }
@@ -1254,40 +1426,80 @@ function signal(initial, options) {
   return s;
 }
 
-// src/runtime/transferSignals.ts
+// src/runtime/transferSignals/sortKeysByKind.ts
 function kindOrder(v) {
   const kind = v?.__kind;
   if (kind === "signal") return 0;
   if (kind === "computed") return 1;
-  return 2;
+  if (kind === "array") return 2;
+  return 3;
 }
+function sortKeysByKind(keys, proxy) {
+  return [...keys].sort((a, b) => kindOrder(proxy[a]) - kindOrder(proxy[b]));
+}
+
+// src/runtime/transferSignals/transferSignal.ts
+function transferSignal(oldSig, newSig) {
+  newSig.set(oldSig.get());
+  for (const sub of getSubscribers(oldSig)) {
+    newSig.subscribe(sub);
+  }
+  removePersistSignal(oldSig);
+}
+
+// src/runtime/transferSignals/transferComputed.ts
+function transferComputed(oldComp, newComp) {
+  for (const sub of getSubscribers(oldComp)) {
+    newComp.subscribe(sub);
+  }
+}
+
+// src/fe/subscribers/deltaSubscribersMap.ts
+var DELTA_SUBSCRIBERS = /* @__PURE__ */ new WeakMap();
+var EMPTY_DELTA_SET = /* @__PURE__ */ new Set();
+
+// src/fe/subscribers/getDeltaSubscribers.ts
+function getDeltaSubscribers(arr) {
+  return DELTA_SUBSCRIBERS.get(arr) ?? EMPTY_DELTA_SET;
+}
+
+// src/runtime/transferSignals/transferArray.ts
+function transferArray(oldArr, newArr) {
+  newArr.set([...oldArr.get()]);
+  for (const sub of getSubscribers(oldArr)) {
+    newArr.subscribe(sub);
+  }
+  for (const sub of getDeltaSubscribers(oldArr)) {
+    newArr.subscribeDelta(sub);
+  }
+  removePersistSignal(oldArr);
+}
+
+// src/runtime/transferSignals/handleRemovedKey.ts
+function handleRemovedKey(oldVal) {
+  if (oldVal?.__id) unregister(oldVal.__id);
+  if (oldVal?.__kind === "signal" || oldVal?.__kind === "array") {
+    removePersistSignal(oldVal);
+  }
+}
+
+// src/runtime/transferSignals/transferSignals.ts
 function transferSignals(oldProxy, newProxy) {
-  const keys = Object.keys(oldProxy).sort(
-    (a, b) => kindOrder(oldProxy[a]) - kindOrder(oldProxy[b])
-  );
+  const keys = sortKeysByKind(Object.keys(oldProxy), oldProxy);
   for (const key of keys) {
     const oldVal = oldProxy[key];
     const newVal = newProxy[key];
     if (!newVal) {
-      if (oldVal?.__id) unregister(oldVal.__id);
-      if (oldVal?.__kind === "signal") removePersistSignal(oldVal);
+      handleRemovedKey(oldVal);
       continue;
     }
     if (!oldVal) continue;
     if (oldVal.__kind === "signal" && newVal.__kind === "signal") {
-      const oldSig = oldVal;
-      const newSig = newVal;
-      newSig.set(oldSig.get());
-      for (const sub of getSubscribers(oldSig)) {
-        newSig.subscribe(sub);
-      }
-      removePersistSignal(oldSig);
+      transferSignal(oldVal, newVal);
     } else if (oldVal.__kind === "computed" && newVal.__kind === "computed") {
-      const oldComp = oldVal;
-      const newComp = newVal;
-      for (const sub of getSubscribers(oldComp)) {
-        newComp.subscribe(sub);
-      }
+      transferComputed(oldVal, newVal);
+    } else if (oldVal.__kind === "array" && newVal.__kind === "array") {
+      transferArray(oldVal, newVal);
     }
   }
 }

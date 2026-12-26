@@ -4,10 +4,10 @@
 
 import { wireHtml } from './wireHtml.ts'
 import { signal } from '../../fe/signal.ts'
-import { getSubscribers } from '../../fe/subscribers.ts'
 import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
 
 
 beforeEach(() => {

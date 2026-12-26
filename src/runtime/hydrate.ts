@@ -26,8 +26,11 @@ export function hydrate(): void {
 
   for (const [id, value] of Object.entries(data)) {
     const source = lookup(id)
-    if (source && source.__kind === 'signal') {
+    if (!source) continue
+    if (source.__kind === 'signal') {
       source.set(value)
+    } else if (source.__kind === 'array') {
+      source.set(value as unknown[])
     }
   }
 }

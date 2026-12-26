@@ -20,6 +20,7 @@ import { subscribeSkipFirst } from './subscribeSkipFirst.ts'
 import { primeEachStateFromList } from './primeEachStateFromList.ts'
 import { findTemplateInChildren } from './findTemplateInChildren.ts'
 import { setEachState, getEachState, type EachState } from '../../eachState.ts'
+import { wireEachFromArray } from './wireEachFromArray.ts'
 
 const EACH_ATTR = 'data-state-each'
 const KEY_ATTR = 'data-state-key'
@@ -38,7 +39,13 @@ export function wireEach(wrapper: Element): void {
   if (!listId || !keyField) return
 
   const listSignal = lookup(listId)
-  if (!listSignal || listSignal.__kind !== 'signal') return
+  if (!listSignal) return
+
+  if (listSignal.__kind === 'array') {
+    wireEachFromArray(wrapper, listSignal, listId, keyField)
+    return
+  }
+  if (listSignal.__kind !== 'signal') return
 
   // ── CLEANUP PREVIOUS STATE ─────────────────────────────────────────
   // Valid re-wire — the old state's subscription must be torn down before

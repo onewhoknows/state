@@ -2,8 +2,8 @@
 
 import { signal } from './signal.ts'
 import { computed } from './computed.ts'
-import { getSubscribers } from './subscribers.ts'
 import { describe, it, expect, vi } from 'vitest'
+import { getSubscribers } from './subscribers/getSubscribers.ts'
 
 describe('computed — basics', () => {
   it('returns an object with __kind "computed"', () => {

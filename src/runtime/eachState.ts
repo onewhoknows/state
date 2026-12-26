@@ -19,6 +19,8 @@ export type EachState = {
   template: HTMLTemplateElement | null
   /** keyValue → top-level row elements */
   feEachItems: Map<string, Element[]>
+  /* array delta path only — keyValue at each index */
+  feEachItemOrder?: string[]
   /** keyValue → bindings registered by bindings inside the row */
   bindings: Map<string, EachBinding[]>
   /** keyValue → last-seen item reference (for change detection) */

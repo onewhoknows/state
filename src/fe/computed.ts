@@ -18,10 +18,10 @@
 //      the dep callback otherwise).
 
 import { track, withTracking } from './tracking.ts'
-import { attachSubscribers } from './subscribers.ts'
 import { makeDomContext } from './makeDomContext.ts'
 import { scheduleRecompute, type ComputedInternal } from './scheduler.ts'
 import type { Computed, Source, DomContext } from '../types.ts'
+import { attachSubscribers } from './subscribers/attachSubscribers.ts'
 
 export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
   let value!: T
@@ -48,11 +48,12 @@ export function computed<T>(fn: (ctx: DomContext) => T): Computed<T> {
     if (deps.length === 0) {
       let maxDepDepth = 0
       for (const dep of tracked) {
-        const depDepth = dep.__kind === 'signal'
+        const depDepth = dep.__kind === 'signal' || dep.__kind === 'array'
           ? 0
           : ((dep as unknown as ComputedInternal)._depth)
         if (depDepth > maxDepDepth) maxDepDepth = depDepth
       }
+
       depth = maxDepDepth + 1
       const derefed = cRef?.deref()
       if (derefed) (derefed as any)._depth = depth

@@ -23,9 +23,9 @@
 // `dispose()` clears subscribers on all signals/computeds — call in
 // `afterEach` when the signals are subscribed to something long-lived.
 
-import { getSubscribers } from './subscribers.ts'
 import { register } from '../runtime/registry.ts'
 import type { CreateSignalsOptions, Source } from '../types.ts'
+import { getSubscribers } from './subscribers/getSubscribers.ts'
 
 
 export function createSignals<T extends Record<string, unknown>>(

@@ -1,10 +1,11 @@
 // src/fe/subscribers.test.ts
 
 import { describe, it, expect } from 'vitest'
-import { attachSubscribers, getSubscribers } from './subscribers.ts'
 import { signal } from './signal.ts'
 import { computed } from './computed.ts'
-import type { Signal, Computed } from './types.ts'
+import { getSubscribers } from './subscribers/getSubscribers.ts'
+import { Computed, Signal } from '../types.ts'
+import { attachSubscribers } from './subscribers/attachSubscribers.ts'
 
 describe('attachSubscribers / getSubscribers', () => {
   it('signal() attaches a subscriber set retrievable via getSubscribers', () => {

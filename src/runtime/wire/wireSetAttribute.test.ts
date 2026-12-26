@@ -8,6 +8,7 @@ import { register, clearRegistry } from '../registry.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 import { getEachState, setEachState } from '../eachState.ts'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { getSubscribers } from '../../fe/subscribers/getSubscribers.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -285,8 +286,6 @@ describe('wireSetAttribute — invalid payloads', () => {
     expect(el.getAttribute('class')).toBeNull()
   })
 })
-
-import { getSubscribers } from '../../fe/subscribers.ts'
 
 describe('wireSetAttribute — WeakRef self-unsubscribe', () => {
   it('self-unsubscribes (static path) when el is GC\'d', () => {

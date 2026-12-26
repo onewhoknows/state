@@ -19,8 +19,8 @@
 // Depth: computed._depth = 1 + max(dep depths). Signals conceptually have
 // depth 0. Every computed has depth ≥ 1.
 
-import { getSubscribers } from './subscribers.ts'
 import type { Source } from '../types.ts'
+import { getSubscribers } from './subscribers/getSubscribers.ts'
 
 export type ComputedInternal = {
   __kind: 'computed'
