@@ -20,20 +20,24 @@ function mockAction<E extends Element, A extends Record<string, unknown> = Recor
   >
 }
 
-function mockRowAction<
+/**
+ * Mock an action whose `feEachItem` context is `EachItemAccessor<T>` — the
+ * shape real `eventListener<{ feEachItem: T }>` produces after auto-wrap.
+ */
+function mockChildAction<
   E extends Element,
   T,
   A extends Record<string, unknown> = Record<string, unknown>,
 >(
   id: string,
-): Action<[EventContext<E, T, A>], void> {
+): Action<[EventContext<E, EachItemAccessor<T>, A>], void> {
   return { __kind: 'action', __id: id } as unknown as Action<
-    [EventContext<E, T, A>],
+    [EventContext<E, EachItemAccessor<T>, A>],
     void
   >
 }
 
-function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
+function mockFeEachItem<T>(key: string, index = 0): EachItemAccessor<T> {
   const feEachItem = ((field?: keyof T): unknown => {
     if (field === undefined) return undefined
     return {
@@ -41,11 +45,16 @@ function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
       __id: `__each-item__:${key}:${String(field)}`,
       __eachItemKey: key,
       __field: String(field),
+      __index: index,
       get: () => undefined,
       subscribe: () => () => { },
     }
   }) as unknown as EachItemAccessor<T>
-  Object.assign(feEachItem, { __kind: 'onEvent', __eachItemKey: key })
+  Object.assign(feEachItem, {
+    __kind: 'eachItem' as const,
+    __eachItemKey: key,
+    __index: index,
+  })
   return feEachItem
 }
 
@@ -213,7 +222,7 @@ describe('onEvent — listener options', () => {
 
 describe('onEvent — feEachItem support', () => {
   it('emits feEachItem: true when feEachItem is provided', () => {
-    const act = mockRowAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
+    const act = mockChildAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
     const result = onEvent('click', act, { feEachItem })
     const payload = JSON.parse(
@@ -225,7 +234,7 @@ describe('onEvent — feEachItem support', () => {
   })
 
   it('emits feEachItem: true alongside beArgs object', () => {
-    const act = mockRowAction<HTMLButtonElement, { id: string }, { extra: string }>(
+    const act = mockChildAction<HTMLButtonElement, { id: string }, { extra: string }>(
       'home.deleteTodo',
     )
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
@@ -238,7 +247,7 @@ describe('onEvent — feEachItem support', () => {
   })
 
   it('emits feEachItem: true alongside options', () => {
-    const act = mockRowAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
+    const act = mockChildAction<HTMLButtonElement, { id: string }>('home.deleteTodo')
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
     const result = onEvent('click', act, { feEachItem, options: { once: true } })
     const payload = JSON.parse(
@@ -249,7 +258,7 @@ describe('onEvent — feEachItem support', () => {
   })
 
   it('emits feEachItem: true alongside beArgs and options together', () => {
-    const act = mockRowAction<HTMLButtonElement, { id: string }, { extra: string }>(
+    const act = mockChildAction<HTMLButtonElement, { id: string }, { extra: string }>(
       'home.deleteTodo',
     )
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
@@ -266,33 +275,46 @@ describe('onEvent — feEachItem support', () => {
     expect(payload.options).toEqual({ once: true })
   })
 
-  it('rejects zero-arg action when feEachItem is provided (compile-time)', () => {
+  it('accepts action with unknown feEachItem type when feEachItem provided (compile-time)', () => {
     const act = mockAction<HTMLButtonElement>('home.noop')
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
     expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
   it('rejects action with mismatched feEachItem type (compile-time)', () => {
-    const act = mockRowAction<HTMLButtonElement, { wrong: number }>('home.wrong')
+    const act = mockChildAction<HTMLButtonElement, { wrong: number }>('home.wrong')
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
-    // @ts-expect-error — T = { id: string } but action expects { wrong: number }
+    // @ts-expect-error — action expects EachItemAccessor<{ wrong: number }>,
+    // but feEachItem is EachItemAccessor<{ id: string }>
     expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
-  it('rejects eventListener without feEachItem spec when feEachItem is provided (compile-time)', () => {
+  it('accepts eventListener without feEachItem spec when feEachItem provided (compile-time)', () => {
     const act = Object.assign(eventListener(() => { }), { __id: 'home.noop' } as const)
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    // Empty spec → ResolveSpecFeEachItem = unknown → accepts any feEachItem
     expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts eventListener with matching feEachItem spec', () => {
+  it('accepts eventListener with matching feEachItem spec (auto-wrap)', () => {
     const act = Object.assign(
       eventListener<{ feEachItem: { id: string } }>(({ feEachItem }) => {
-        void feEachItem.id
+        void feEachItem('id')
       }),
       { __id: 'home.feEachItem' } as const,
     )
-    const feEachItem = mockFeEachItem <{ id: string }>('abc')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
+  })
+
+  it('accepts eventListener with explicit EachItemAccessor in spec (marker-kept)', () => {
+    const act = Object.assign(
+      eventListener<{ feEachItem: EachItemAccessor<{ id: string }> }>(({ feEachItem }) => {
+        void feEachItem('id')
+      }),
+      { __id: 'home.feEachItem' } as const,
+    )
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
     expect(() => onEvent('click', act, { feEachItem })).not.toThrow()
   })
 
@@ -300,7 +322,7 @@ describe('onEvent — feEachItem support', () => {
     const act = Object.assign(
       eventListener<{ feEachItem: { id: string }; beArgs: { extra: string } }>(
         ({ feEachItem, beArgs }) => {
-          void feEachItem.id
+          void feEachItem('id')
           void beArgs.extra
         },
       ),

@@ -29,11 +29,11 @@ export function wireOnMount(el: Element): void {
     ? (payload.beArgs as Record<string, unknown>)
     : {}
 
-  const hasRow = payload.feEachItem === true
+  const hasChild = payload.feEachItem === true
 
   let feEachItem: unknown = undefined
 
-  if (hasRow) {
+  if (hasChild) {
     feEachItem = getAnEachItem(el)
     if (feEachItem === undefined) return
   }

@@ -15,6 +15,11 @@ export function onEvent<
 ): { [K in `data-state-on-${N}`]: string }
 
 // Overload 2: with feEachItem
+//
+// `T` binds to the action's `R` (context.feEachItem) — after
+// ResolveSpecFeEachItem auto-wraps, this is `EachItemAccessor<Item>`.
+// The config's `feEachItem` must be the same accessor type, so both
+// inference sites agree.
 export function onEvent<
   E extends Element,
   N extends KnownEventName | (string & {}),
@@ -23,7 +28,7 @@ export function onEvent<
 >(
   eventName: N,
   action: Action<[EventContext<E, T, A>], void>,
-  config: { feEachItem: EachItemAccessor<T>; beArgs?: A; options?: ListenerOptions | boolean },
+  config: { feEachItem: T; beArgs?: A; options?: ListenerOptions | boolean },
 ): { [K in `data-state-on-${N}`]: string }
 
 // Implementation

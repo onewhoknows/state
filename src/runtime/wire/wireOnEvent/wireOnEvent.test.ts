@@ -14,7 +14,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-function setupRow(button: HTMLButtonElement, keyValue: string): Element {
+function setupChild(button: HTMLButtonElement, keyValue: string): Element {
   const wrapper = document.createElement('div')
   wrapper.setAttribute('data-state-each', 'test.list')
   wrapper.setAttribute('data-state-key', 'id')
@@ -276,7 +276,7 @@ describe('wireOnEvent — feEachItem support', () => {
       'data-state-on-click',
       JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
-    setupRow(button, 'a')
+    setupChild(button, 'a')
 
     wireOnEvent(button)
     button.click()
@@ -300,7 +300,7 @@ describe('wireOnEvent — feEachItem support', () => {
       'data-state-on-click',
       JSON.stringify({ id: 'test.delete', beArgs: { extra: 'x' }, feEachItem: true }),
     )
-    setupRow(button, 'a')
+    setupChild(button, 'a')
 
     wireOnEvent(button)
     button.click()
@@ -325,7 +325,7 @@ describe('wireOnEvent — feEachItem support', () => {
       'data-state-on-click',
       JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
-    setupRow(button, 'a')
+    setupChild(button, 'a')
 
     wireOnEvent(button)
     list.set([{ id: 'a', name: 'Alicia' }])
@@ -350,7 +350,7 @@ describe('wireOnEvent — feEachItem support', () => {
       'data-state-on-click',
       JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
     )
-    setupRow(button, 'a')
+    setupChild(button, 'a')
 
     wireOnEvent(button)
     list.set([])

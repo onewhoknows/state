@@ -278,7 +278,7 @@ function setText(source) {
 export {
   EACH_FIELD_PREFIX,
   each,
-  isEachItemFieldId as isRowFieldId,
+  isEachItemFieldId,
   model,
   onChange,
   onEvent,

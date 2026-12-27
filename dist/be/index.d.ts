@@ -1,6 +1,6 @@
 export { EACH_FIELD_PREFIX } from './parseEachFieldId.ts';
 export { each } from './each/each.tsx';
-export { isEachItemFieldId as isRowFieldId } from './parseEachFieldId.ts';
+export { isEachItemFieldId } from './parseEachFieldId.ts';
 export { model } from './model.ts';
 export { onChange } from './onChange.ts';
 export { onEvent } from './onEvent.ts';

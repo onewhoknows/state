@@ -144,9 +144,9 @@ describe('wireEach — setup', () => {
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
 
-    const fakeTemplateRow = document.createElement('div')
-    fakeTemplateRow.setAttribute('data-each-item', '__KEY__')
-    wrapper.appendChild(fakeTemplateRow)
+    const fakeTemplateChild = document.createElement('div')
+    fakeTemplateChild.setAttribute('data-each-item', '__KEY__')
+    wrapper.appendChild(fakeTemplateChild)
 
     const childA = document.createElement('div')
     childA.setAttribute('data-each-item', 'a')
@@ -570,9 +570,9 @@ describe('wireEach — nested each', () => {
 
     folders.set([{ id: 'f1', name: 'Folder 1' }, { id: 'f2', name: 'Folder 2' }])
 
-    const newFolderRow = outerWrapper.querySelector('[data-each-item="f2"]')!
-    expect(newFolderRow).not.toBeNull()
-    const newInnerWrapper = newFolderRow.querySelector('[data-state-each="test.files"]')!
+    const newFolderChild = outerWrapper.querySelector('[data-each-item="f2"]')!
+    expect(newFolderChild).not.toBeNull()
+    const newInnerWrapper = newFolderChild.querySelector('[data-state-each="test.files"]')!
     expect(getEachState(newInnerWrapper)?.listId).toBe('test.files')
   })
 
@@ -599,16 +599,16 @@ describe('wireEach — nested each', () => {
     outerWrapper.setAttribute('data-state-each', 'test.folders')
     outerWrapper.setAttribute('data-state-key', 'id')
 
-    const folderRow = document.createElement('div')
-    folderRow.setAttribute('data-each-item', 'f1')
+    const folderChild = document.createElement('div')
+    folderChild.setAttribute('data-each-item', 'f1')
 
     // Nested wrapper that has no EachState (e.g. inner list signal missing)
     const fakeInnerWrapper = document.createElement('div')
     fakeInnerWrapper.setAttribute('data-state-each', 'missing.list')
     fakeInnerWrapper.setAttribute('data-state-key', 'id')
-    folderRow.appendChild(fakeInnerWrapper)
+    folderChild.appendChild(fakeInnerWrapper)
 
-    outerWrapper.appendChild(folderRow)
+    outerWrapper.appendChild(folderChild)
     const outerTemplate = document.createElement('template')
     outerTemplate.setAttribute('data-each-template', '')
     outerTemplate.innerHTML = `<div data-each-item="__KEY__"></div>`

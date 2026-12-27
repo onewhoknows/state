@@ -57,9 +57,9 @@ describe('collectEachItems', () => {
 
   it('skips template children (data-each-item="__KEY__")', () => {
     const wrapper = document.createElement('div')
-    const templateRow = document.createElement('div')
-    templateRow.setAttribute('data-each-item', '__KEY__')
-    wrapper.appendChild(templateRow)
+    const templateChild = document.createElement('div')
+    templateChild.setAttribute('data-each-item', '__KEY__')
+    wrapper.appendChild(templateChild)
 
     expect(collectEachItems(wrapper).size).toBe(0)
   })

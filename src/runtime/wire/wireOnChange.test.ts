@@ -15,7 +15,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-function setupRow(el: Element, keyValue: string): Element {
+function setupChild(el: Element, keyValue: string): Element {
   const wrapper = document.createElement('div')
   wrapper.setAttribute('data-state-each', 'test.list')
   wrapper.setAttribute('data-state-key', 'id')
@@ -167,7 +167,7 @@ describe('wireOnChange — feEachItem support', () => {
 
     const el = document.createElement('div')
     el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', feEachItem: true }))
-    setupRow(el, 'a')
+    setupChild(el, 'a')
 
     wireOnChange(el)
 
@@ -187,7 +187,7 @@ describe('wireOnChange — feEachItem support', () => {
 
     const el = document.createElement('div')
     el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', feEachItem: true, beArgs: { prefix: 'Hi' } }))
-    setupRow(el, 'a')
+    setupChild(el, 'a')
 
     wireOnChange(el)
 

@@ -1435,9 +1435,9 @@ function wireOnMount(el) {
   const action = lookup(payload.id);
   if (!action || action.__kind !== "action") return;
   const actionArgs = payload.beArgs && typeof payload.beArgs === "object" && !Array.isArray(payload.beArgs) ? payload.beArgs : {};
-  const hasRow = payload.feEachItem === true;
+  const hasChild = payload.feEachItem === true;
   let feEachItem = void 0;
-  if (hasRow) {
+  if (hasChild) {
     feEachItem = getAnEachItem(el);
     if (feEachItem === void 0) return;
   }

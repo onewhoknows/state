@@ -19,7 +19,7 @@ describe('be/index — public API surface', () => {
       [
         'EACH_FIELD_PREFIX',
         'each',
-        'isRowFieldId',
+        'isEachItemFieldId',
         'model',
         'onChange',
         'onEvent',

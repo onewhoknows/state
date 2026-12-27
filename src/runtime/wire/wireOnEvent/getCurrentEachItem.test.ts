@@ -216,7 +216,7 @@ describe('getCurrentEachItem — happy path', () => {
       bindings: new Map(), lastItems: new Map(),
     })
 
-    // closest('[data-each-item]') from button → fileRow (innermost)
+    // closest('[data-each-item]') from button → fileChild (innermost)
     // closest('[data-state-each]') from button → innerWrapper (innermost)
     const result = getCurrentEachItem(makeEvent(button, button))
     expect(result).toEqual({ id: 'x', name: 'File X' })
