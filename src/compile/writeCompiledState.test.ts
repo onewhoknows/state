@@ -79,9 +79,19 @@ describe('writeCompiledState — runtime (.js)', () => {
     })
     const content = fs.readFileSync(result.jsPath, 'utf8')
     expect(content).toContain('if (import.meta.hot) {')
-    expect(content).toContain('transferSignals(home, newModule.home as typeof home)')
-    expect(content).toContain('register(newModule.home as typeof home)')
+    expect(content).toContain('transferSignals(home, newModule.home)')
+    expect(content).toContain('register(newModule.home)')
     expect(content).toContain('rewireChangeListeners()')
+  })
+
+  it('does NOT emit TypeScript type assertions in the .js output', () => {
+    const result = writeCompiledState(fixture(), {
+      outDir: path.join(tmpDir, '.state'),
+      srcDir: path.join(tmpDir, 'src'),
+    })
+    const content = fs.readFileSync(result.jsPath, 'utf8')
+    expect(content).not.toContain(' as typeof ')
+    expect(content).not.toMatch(/\bas\s+[A-Za-z_$]/)
   })
 
   it('imports unregister from the fe barrel', () => {

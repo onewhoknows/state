@@ -158,8 +158,8 @@ function writeCompiledState(compiled, options) {
   jsLines.push(`  })`);
   jsLines.push(`  import.meta.hot.accept((newModule) => {`);
   jsLines.push(`    if (newModule && newModule.${compiled.fileBase}) {`);
-  jsLines.push(`      transferSignals(${compiled.fileBase}, newModule.${compiled.fileBase} as typeof ${compiled.fileBase})`);
-  jsLines.push(`      register(newModule.${compiled.fileBase} as typeof ${compiled.fileBase})`);
+  jsLines.push(`      transferSignals(${compiled.fileBase}, newModule.${compiled.fileBase})`);
+  jsLines.push(`      register(newModule.${compiled.fileBase})`);
   jsLines.push(`      rewireChangeListeners()`);
   jsLines.push(`    }`);
   jsLines.push(`  })`);
