@@ -326,8 +326,11 @@ export type EachOptions<T> = {
   /**
    * Render one feEachItem. Returns an element or fragment (multiple top-level elements).
    * All top-level elements get `data-each-item="<keyValue>"`.
+   *
+   * `feIndex` is the row's 0-based position in `list` — pass it to `move()`
+   * for reorder buttons. The template row runs with `feIndex = -1` (sentinel).
    */
-  render: (feEachItem: EachItemAccessor<T>) => Child
+  render: (feEachItem: EachItemAccessor<T>, feIndex: number) => Child
   /**
    * Wrapper element. Cloned with `data-state-each` + `data-state-key` + children.
    * Must be an element — fragments/text throw at runtime.
@@ -445,8 +448,11 @@ export type EachConfig<T> = {
   /**
    * Render one row. Returns an element or fragment (multiple top-level
    * elements). All top-level elements get `data-each-item="<keyValue>"`.
+   *
+   * `feIndex` is the row's 0-based position in `list` — pass it to `move()`
+   * for reorder buttons. The template row runs with `feIndex = -1` (sentinel).
    */
-  render: (row: EachItemAccessor<T>) => Child
+  render: (row: EachItemAccessor<T>, feIndex: number) => Child
   /**
    * Wrapper element. Cloned with `data-state-each` + `data-state-key` +
    * children (rows + template). If omitted, defaults to `<div />`.

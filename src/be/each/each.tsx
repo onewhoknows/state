@@ -2,7 +2,7 @@
 //
 // Server-side render for `each()`. Orchestrates:
 // 1. Validate keys (unique, non-null)
-// 2. Render each row with data-each-item attribute
+// 2. Render each row with data-each-item attribute + feIndex
 // 3. Render the template row (key = __KEY__ placeholder) in a <template>
 // 4. Build the wrapper with rows + template as children
 
@@ -20,15 +20,18 @@ export function each<T>(config: EachConfig<T>): Child {
   const keyField = String(key)
 
   const items = list.get()
- 
+
   validateKeys(items as Array<Record<string, unknown>>, keyField)
 
-  const eachItems: Child[] = items.map((item) => {
+  const eachItems: Child[] = items.map((item, feIndex) => {
     const keyValue = (item as Record<string, unknown>)[keyField] as string | number
-    return renderEachItem(render, makeEachItem(keyValue, item), String(keyValue))
+    return renderEachItem(render, makeEachItem(keyValue, item), String(keyValue), feIndex)
   })
 
-  const templateContent = renderEachItem(render, makeTemplateEachItem<T>(), '__KEY__')
+  // Template row uses feIndex = -1 (sentinel). The template is a blueprint;
+  // any `move(feIndex, …)` call inside it should be a loud no-op rather than
+  // silently reordering row 0.
+  const templateContent = renderEachItem(render, makeTemplateEachItem<T>(), '__KEY__', -1)
 
   const template = (
     <template data-each-template="">

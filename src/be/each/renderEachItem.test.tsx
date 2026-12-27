@@ -22,6 +22,7 @@ describe('renderEachItem — element rows', () => {
       (row) => <div>{row('name').get()}</div>,
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     ) as any
     expect(vnode.props['data-each-item']).toBe('a')
   })
@@ -32,6 +33,7 @@ describe('renderEachItem — element rows', () => {
       (row) => { received = row; return <div /> },
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     )
     expect(received.__kind).toBe('row')
     expect(received.__eachItemKey).toBe('a')
@@ -49,6 +51,7 @@ describe('renderEachItem — fragment rows', () => {
       ),
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     ) as any
     expect(vnode.tag).toBe(Fragment)
     expect(vnode.children[0].props['data-each-item']).toBe('a')
@@ -67,6 +70,7 @@ describe('renderEachItem — fragment rows', () => {
       ),
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     )
     const elements = collectElements(vnode)
     expect(elements).toHaveLength(2)
@@ -81,8 +85,54 @@ describe('renderEachItem — template placeholder', () => {
       (row) => <div>{row('name').get()}</div>,
       makeTemplateEachItem<Item>(),
       '__KEY__',
+      -1,
     ) as any
     expect(vnode.props['data-each-item']).toBe('__KEY__')
+  })
+})
+
+describe('renderEachItem — feIndex', () => {
+  it('forwards feIndex to render callback as 2nd arg', () => {
+    let received: number | undefined
+    renderEachItem<Item>(
+      (_row, feIndex) => { received = feIndex; return <div /> },
+      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      'a',
+      0,
+    )
+    expect(received).toBe(0)
+  })
+
+  it('forwards arbitrary positive index (e.g. 42)', () => {
+    let received: number | undefined
+    renderEachItem<Item>(
+      (_row, feIndex) => { received = feIndex; return <div /> },
+      makeEachItem('z', { id: 'z', name: 'Zed' }),
+      'z',
+      42,
+    )
+    expect(received).toBe(42)
+  })
+
+  it('forwards -1 sentinel for template rows', () => {
+    let received: number | undefined
+    renderEachItem<Item>(
+      (_row, feIndex) => { received = feIndex; return <div /> },
+      makeTemplateEachItem<Item>(),
+      '__KEY__',
+      -1,
+    )
+    expect(received).toBe(-1)
+  })
+
+  it('a 1-arg render callback (ignoring feIndex) still works', () => {
+    const vnode = renderEachItem<Item>(
+      (row) => <div>{row('name').get()}</div>,
+      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      'a',
+      0,
+    ) as any
+    expect(vnode.props['data-each-item']).toBe('a')
   })
 })
 
@@ -92,6 +142,7 @@ describe('renderEachItem — errors', () => {
       () => 'text' as any,
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     )).toThrow(/render must return an element or fragment/)
   })
 
@@ -100,6 +151,7 @@ describe('renderEachItem — errors', () => {
       () => null as any,
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     )).toThrow(/render must return an element or fragment/)
   })
 
@@ -108,6 +160,7 @@ describe('renderEachItem — errors', () => {
       () => 42 as any,
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     )).toThrow(/render must return an element or fragment/)
   })
 
@@ -116,6 +169,7 @@ describe('renderEachItem — errors', () => {
       () => <>text</>,
       makeEachItem('a', { id: 'a', name: 'Alice' }),
       'a',
+      0,
     )).toThrow(/render must return an element or fragment/)
   })
 })

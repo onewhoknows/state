@@ -6,7 +6,7 @@ import { Fragment } from 'hono/jsx'
 import { each } from './each.tsx'
 import { signal } from '../../fe/signal.ts'
 import { walkTopLevelElements } from '../walkVnode.ts'
-import type { Signal } from '../../fe/types.ts'
+import type { Signal } from '../../types.ts'
 
 type Item = { id: string; name: string; count: number }
 
@@ -343,5 +343,92 @@ describe('each — error propagation', () => {
       wrapper: 'text' as any,
       render: (row) => <div />,
     })).toThrow(/wrapper must be an element/)
+  })
+})
+
+// ─── feIndex — 0-based position passed to render ─────────────────────
+
+describe('each — feIndex', () => {
+  it('passes 0-based index for each real row, -1 for template', () => {
+    const list = setupList([
+      { id: 'a', name: 'Alice', count: 1 },
+      { id: 'b', name: 'Bob', count: 2 },
+      { id: 'c', name: 'Carol', count: 3 },
+    ])
+    const indices: number[] = []
+    each({
+      list,
+      key: 'id',
+      render: (row, feIndex) => {
+        indices.push(feIndex)
+        return <div>{row('name').get()}</div>
+      },
+    })
+    // 3 real rows → [0, 1, 2]; template runs last → -1
+    expect(indices).toEqual([0, 1, 2, -1])
+  })
+
+  it('feIndex matches array position at render time', () => {
+    const list = setupList([
+      { id: 'first', name: 'A', count: 1 },
+      { id: 'second', name: 'B', count: 2 },
+      { id: 'third', name: 'C', count: 3 },
+    ])
+    const vnode = each({
+      list,
+      key: 'id',
+      render: (row, feIndex) => <div data-idx={feIndex}>{row('name').get()}</div>,
+    }) as any
+
+    const rows = vnode.children.slice(0, -1)
+    expect(rows[0].props['data-idx']).toBe(0)
+    expect(rows[1].props['data-idx']).toBe(1)
+    expect(rows[2].props['data-idx']).toBe(2)
+  })
+
+  it('feIndex supports move() usage — up-button disabled for row 0', () => {
+    const list = setupList([
+      { id: 'a', name: 'Alice', count: 1 },
+      { id: 'b', name: 'Bob', count: 2 },
+    ])
+    const vnode = each({
+      list,
+      key: 'id',
+      render: (row, feIndex) => (
+        <div>
+          <button disabled={feIndex === 0} data-move-up={feIndex}>↑</button>
+        </div>
+      ),
+    }) as any
+
+    const rows = vnode.children.slice(0, -1)
+    expect(rows[0].props.children.props.disabled).toBe(true)
+    expect(rows[1].props.children.props.disabled).toBe(false)
+    expect(rows[0].props.children.props['data-move-up']).toBe(0)
+    expect(rows[1].props.children.props['data-move-up']).toBe(1)
+  })
+
+  it('empty list still passes -1 to the template row', () => {
+    const list = setupList([])
+    const indices: number[] = []
+    each({
+      list,
+      key: 'id',
+      render: (row, feIndex) => {
+        indices.push(feIndex)
+        return <div />
+      },
+    })
+    expect(indices).toEqual([-1])
+  })
+
+  it('1-arg render callbacks remain assignable (backwards-compat)', () => {
+    const list = setupList([{ id: 'a', name: 'Alice', count: 1 }])
+    const vnode = each({
+      list,
+      key: 'id',
+      render: (row) => <div>{row('name').get()}</div>,
+    }) as any
+    expect(vnode.children[0].props['data-each-item']).toBe('a')
   })
 })

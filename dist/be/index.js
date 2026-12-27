@@ -130,8 +130,8 @@ function walkTopLevelElements(vnode, fn) {
 }
 
 // src/be/each/renderEachItem.ts
-function renderEachItem(render, rowAccessor, rowKeyValue) {
-  const vnode = render(rowAccessor);
+function renderEachItem(render, rowAccessor, rowKeyValue, feIndex) {
+  const vnode = render(rowAccessor, feIndex);
   let hasElement = false;
   walkTopLevelElements(vnode, (el) => {
     hasElement = true;
@@ -176,11 +176,11 @@ function each(config) {
   const keyField = String(key);
   const items = list.get();
   validateKeys(items, keyField);
-  const eachItems = items.map((item) => {
+  const eachItems = items.map((item, feIndex) => {
     const keyValue = item[keyField];
-    return renderEachItem(render, makeEachItem(keyValue, item), String(keyValue));
+    return renderEachItem(render, makeEachItem(keyValue, item), String(keyValue), feIndex);
   });
-  const templateContent = renderEachItem(render, makeTemplateEachItem(), "__KEY__");
+  const templateContent = renderEachItem(render, makeTemplateEachItem(), "__KEY__", -1);
   const template = /* @__PURE__ */ jsx2("template", { "data-each-template": "", children: templateContent });
   return buildWrapper(wrapper, listId, keyField, eachItems, template);
 }
