@@ -7,5 +7,7 @@ export type ComputedInternal = {
 export declare const state: {
     pendingComputeds: Set<ComputedInternal>;
     isFlushing: boolean;
+    /** Resolvers for domSettled() promises waiting for the scheduler to idle. */
+    settledResolvers: Array<() => void>;
 };
 //# sourceMappingURL=state.d.ts.map

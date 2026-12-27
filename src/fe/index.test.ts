@@ -44,6 +44,7 @@ describe('fe/index — public API surface', () => {
         'changeListener',
         'computed',
         'createSignals',
+        'domSettled',
         'eventListener',
         'mountListener',
         'num',

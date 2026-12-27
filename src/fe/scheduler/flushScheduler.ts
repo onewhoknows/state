@@ -124,5 +124,12 @@ export function flushScheduler(): void {
     }
   } finally {
     state.isFlushing = false
+    // Resolve any pending domSettled promises — the scheduler is now idle
+    // (pendingComputeds drained by the outer while loop, isFlushing false).
+    if (state.settledResolvers.length > 0) {
+      const resolvers = state.settledResolvers
+      state.settledResolvers = []
+      for (const r of resolvers) r()
+    }
   }
 }

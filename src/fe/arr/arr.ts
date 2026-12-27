@@ -24,6 +24,8 @@ import { removeWhere } from './removeWhere.ts'
 import { upsert } from './upsert.ts'
 import { move } from './move.ts'
 import { set } from './set.ts'
+import { moveUp } from './moveUp.ts'
+import { moveDown } from './moveDown.ts'
 import { subscribe } from './subscribe.ts'
 import { subscribeDelta } from './subscribeDelta.ts'
 import { untrack } from './untrack.ts'
@@ -82,6 +84,8 @@ export function arr<T>(initial: T[], options?: SignalOptions): ArraySignal<T> {
     removeWhere: removeWhere(state),
     upsert: upsert(state),
     move: move(state),
+    moveUp: moveUp(state),
+    moveDown: moveDown(state),
     set: set(state),
     subscribe: subscribe(state),
     subscribeDelta: subscribeDelta(state),

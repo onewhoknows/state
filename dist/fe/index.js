@@ -267,6 +267,32 @@ function set(state2) {
   };
 }
 
+// src/fe/arr/moveUp.ts
+function moveUp(state2) {
+  const moveFn = move(state2);
+  return (subject, by = 1) => {
+    const from = toIndex(subject);
+    const to = Math.max(0, from - by);
+    moveFn(from, to);
+  };
+}
+function toIndex(subject) {
+  return typeof subject === "number" ? subject : subject.__index;
+}
+
+// src/fe/arr/moveDown.ts
+function moveDown(state2) {
+  const moveFn = move(state2);
+  return (subject, by = 1) => {
+    const from = toIndex2(subject);
+    const to = Math.min(state2.items.length - 1, from + by);
+    moveFn(from, to);
+  };
+}
+function toIndex2(subject) {
+  return typeof subject === "number" ? subject : subject.__index;
+}
+
 // src/fe/arr/subscribe.ts
 function subscribe(state2) {
   return (fn) => {
@@ -319,7 +345,9 @@ function getSubscribers(source) {
 // src/fe/scheduler/state.ts
 var state = {
   pendingComputeds: /* @__PURE__ */ new Set(),
-  isFlushing: false
+  isFlushing: false,
+  /** Resolvers for domSettled() promises waiting for the scheduler to idle. */
+  settledResolvers: []
 };
 
 // src/fe/scheduler/flushScheduler.ts
@@ -391,6 +419,11 @@ function flushScheduler() {
     }
   } finally {
     state.isFlushing = false;
+    if (state.settledResolvers.length > 0) {
+      const resolvers = state.settledResolvers;
+      state.settledResolvers = [];
+      for (const r of resolvers) r();
+    }
   }
 }
 
@@ -439,6 +472,8 @@ function arr(initial, options) {
     removeWhere: removeWhere(state2),
     upsert: upsert(state2),
     move: move(state2),
+    moveUp: moveUp(state2),
+    moveDown: moveDown(state2),
     set: set(state2),
     subscribe: subscribe(state2),
     subscribeDelta: subscribeDelta(state2),
@@ -789,6 +824,16 @@ function createSignals(factory, options) {
       }
     }
   };
+}
+
+// src/fe/scheduler/domSettled.ts
+function domSettled() {
+  if (state.pendingComputeds.size === 0 && !state.isFlushing) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    state.settledResolvers.push(resolve);
+  });
 }
 
 // src/fe/eventListener.ts
@@ -2187,6 +2232,7 @@ export {
   changeListener,
   computed,
   createSignals,
+  domSettled,
   eventListener,
   mountListener,
   num,

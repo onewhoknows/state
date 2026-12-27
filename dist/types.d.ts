@@ -53,6 +53,8 @@ export type ArraySignal<T> = {
     removeWhere(predicate: (item: T) => boolean): void;
     upsert(keyFn: (item: T) => string | number, item: T): void;
     move(from: number, to: number): void;
+    moveUp(subject: MoveSubject, by?: number): void;
+    moveDown(subject: MoveSubject, by?: number): void;
     set(list: T[]): void;
     subscribe(fn: (list: readonly T[]) => void): () => void;
     subscribeDelta(fn: (delta: ArrayDelta<T>) => void): () => void;
@@ -291,6 +293,9 @@ export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectEle
 export type ParsedEachField = {
     keyValue: string;
     field: string;
+};
+export type MoveSubject = number | {
+    readonly __index: number;
 };
 export type CreateSignalsOptions = {
     /** Namespace prefix for auto-assigned `__id` values. */

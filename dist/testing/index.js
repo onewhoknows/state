@@ -34,7 +34,9 @@ function resetStorageSync() {
 // src/fe/scheduler/state.ts
 var state = {
   pendingComputeds: /* @__PURE__ */ new Set(),
-  isFlushing: false
+  isFlushing: false,
+  /** Resolvers for domSettled() promises waiting for the scheduler to idle. */
+  settledResolvers: []
 };
 
 // src/fe/batch.ts
@@ -51,6 +53,11 @@ function resetBatch() {
 function resetScheduler() {
   state.pendingComputeds.clear();
   state.isFlushing = false;
+  if (state.settledResolvers.length > 0) {
+    const resolvers = state.settledResolvers;
+    state.settledResolvers = [];
+    for (const r of resolvers) r();
+  }
 }
 
 // src/testing/testState.ts

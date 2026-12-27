@@ -1,7 +1,7 @@
 // src/be/onChange.ts
 
-import type { Action, ChangeContext, EachItemAccessor } from '../types.ts'
 import { getId } from './ids.ts'
+import type { Action, ChangeContext } from '../types.ts'
 
 export function onChange<
   E extends Element,
