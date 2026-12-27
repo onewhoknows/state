@@ -60,13 +60,13 @@ function createPersist(config) {
 var signalsByKey = /* @__PURE__ */ new Map();
 
 // src/fe/persist/registerPersistKey.ts
-function registerPersistKey(key, signal, initial) {
+function registerPersistKey(key, signal2, initial) {
   let arr2 = signalsByKey.get(key);
   if (!arr2) {
     arr2 = [];
     signalsByKey.set(key, arr2);
   }
-  arr2.push({ signal, initial });
+  arr2.push({ signal: signal2, initial });
 }
 
 // src/fe/tracking.ts
@@ -455,6 +455,9 @@ function arr(initial, options) {
 var batchDepth = 0;
 var flushing = false;
 var pendingSignals = /* @__PURE__ */ new Set();
+function deferNotify(sig) {
+  pendingSignals.add(sig);
+}
 function batch(fn) {
   batchDepth++;
   try {
@@ -503,6 +506,95 @@ function makeDomContext(el) {
     html: document.documentElement,
     body: document.body ?? document.documentElement,
     el: el ?? document.documentElement
+  };
+}
+
+// src/fe/scheduler/hasPendingComputeds.ts
+function hasPendingComputeds() {
+  return state.pendingComputeds.size > 0;
+}
+
+// src/fe/signal.ts
+function signal(initial, options) {
+  let value = initial;
+  const subscribers = [];
+  const pendingRemovals = /* @__PURE__ */ new Set();
+  let firing = 0;
+  const persist = options ? createPersist(options) : void 0;
+  if (persist) {
+    const stored = readPersist(persist);
+    if (stored !== void 0) value = stored;
+  }
+  const s = {
+    __kind: "signal",
+    // Inlined `track(s)` — track was a single null-check + add. Removes
+    // a function call per get(). `currentTracker` is a live binding so
+    // reads observe the latest value pushed by withTracking().
+    get: () => {
+      if (currentTracker !== null) currentTracker.add(s);
+      return value;
+    },
+    set: (newValue) => {
+      if (Object.is(newValue, value)) return;
+      value = newValue;
+      if (persist) writePersist(persist, value);
+      if (batchDepth > 0 || flushing) {
+        deferNotify(s);
+        return;
+      }
+      firing++;
+      try {
+        const len = subscribers.length;
+        for (let i = 0; i < len; i++) {
+          subscribers[i](value);
+        }
+      } finally {
+        firing--;
+        if (firing === 0 && pendingRemovals.size > 0) {
+          for (let i = subscribers.length - 1; i >= 0; i--) {
+            if (pendingRemovals.has(subscribers[i])) {
+              subscribers.splice(i, 1);
+            }
+          }
+          pendingRemovals.clear();
+        }
+      }
+      if (hasPendingComputeds()) flushScheduler();
+    },
+    update: (fn) => {
+      const ctx = { ...makeDomContext(), value, __isUpdateContext: true };
+      s.set(fn(ctx));
+    },
+    subscribe: (fn) => {
+      pendingRemovals.delete(fn);
+      if (subscribers.indexOf(fn) === -1) {
+        subscribers.push(fn);
+      }
+      fn(value);
+      return () => {
+        if (firing > 0) {
+          pendingRemovals.add(fn);
+        } else {
+          const i = subscribers.indexOf(fn);
+          if (i !== -1) subscribers.splice(i, 1);
+        }
+      };
+    },
+    untrack: () => value
+  };
+  attachSubscribers(s, subscribers);
+  if (persist) {
+    registerPersistKey(persist.key, s, initial);
+  }
+  return s;
+}
+
+// src/fe/bool/bool.ts
+function bool(initial = false, options) {
+  const sig = signal(initial, options);
+  return {
+    ...sig,
+    flip: () => sig.set(!sig.get())
   };
 }
 
@@ -707,6 +799,19 @@ function eventListener(fn) {
 // src/fe/mountListener.ts
 function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
+}
+
+// src/fe/num/num.ts
+function num(initial = 0, options) {
+  const sig = signal(initial, options);
+  return {
+    ...sig,
+    inc: () => sig.set(sig.get() + 1),
+    dec: () => sig.set(sig.get() - 1),
+    add: (n) => sig.set(sig.get() + n),
+    sub: (n) => sig.set(sig.get() - n),
+    clamp: (min, max) => sig.set(Math.max(min, Math.min(max, sig.get())))
+  };
 }
 
 // src/fe/obj/get.ts
@@ -1519,9 +1624,9 @@ function collectEachItems(wrapper) {
 }
 
 // src/runtime/wire/wireEach/subscribeSkipFirst.ts
-function subscribeSkipFirst(signal, callback) {
+function subscribeSkipFirst(signal2, callback) {
   let isFirst = true;
-  return signal.subscribe((v) => {
+  return signal2.subscribe((v) => {
     if (isFirst) {
       isFirst = false;
       return;
@@ -1801,7 +1906,7 @@ function handleStorageEvent(e) {
   const entries = signalsByKey.get(e.key);
   if (!entries) return;
   if (e.newValue === null) {
-    for (const { signal, initial } of entries) signal.set(initial);
+    for (const { signal: signal2, initial } of entries) signal2.set(initial);
     return;
   }
   let parsed;
@@ -1810,8 +1915,8 @@ function handleStorageEvent(e) {
   } catch {
     return;
   }
-  for (const { signal } of entries) {
-    signal.set(parsed);
+  for (const { signal: signal2 } of entries) {
+    signal2.set(parsed);
   }
 }
 
@@ -1825,12 +1930,12 @@ function handleVisibilityChange() {
   for (const [key, entries] of signalsByKey) {
     const raw = localStorage.getItem(key);
     if (raw === null) {
-      for (const { signal, initial } of entries) signal.set(initial);
+      for (const { signal: signal2, initial } of entries) signal2.set(initial);
       continue;
     }
     try {
       const parsed = JSON.parse(raw);
-      for (const { signal } of entries) signal.set(parsed);
+      for (const { signal: signal2 } of entries) signal2.set(parsed);
     } catch {
     }
   }
@@ -1857,6 +1962,18 @@ async function runOnPageLoad() {
   hydrate();
   wireTree(document);
   startStorageSync();
+}
+
+// src/fe/str/str.ts
+function str(initial = "", options) {
+  const sig = signal(initial, options);
+  return {
+    ...sig,
+    append: (s) => sig.set(sig.get() + s),
+    prepend: (s) => sig.set(s + sig.get()),
+    trim: () => sig.set(sig.get().trim()),
+    clear: () => sig.set("")
+  };
 }
 
 // src/fe/subscribers/getDeltaSubscribers.ts
@@ -1953,16 +2070,19 @@ function transferSignals(oldProxy, newProxy) {
 export {
   arr,
   batch,
+  bool,
   changeListener,
   computed,
   createSignals,
   eventListener,
   mountListener,
+  num,
   obj,
   register,
   rewireChangeListeners,
   runOnDemand,
   runOnPageLoad,
+  str,
   transferSignals,
   unregister
 };
