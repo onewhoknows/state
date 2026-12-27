@@ -14,7 +14,7 @@ function freshState(): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map(),
+    children: new Map(),
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -22,10 +22,10 @@ function freshState(): EachState {
 }
 
 describe('removeOrphans — early return', () => {
-  it('returns early when matched >= feEachItems.size (no orphans)', () => {
+  it('returns early when matched >= children.size (no orphans)', () => {
     const el = document.createElement('div')
     const state = freshState()
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
     const spy = vi.spyOn(el, 'remove')
 
     removeOrphans(state, new Set(['a']), 1)
@@ -44,8 +44,8 @@ describe('removeOrphans — orphan removal', () => {
     document.body.appendChild(wrapper)
 
     const state = freshState()
-    state.feEachItems.set('a', [elA])
-    state.feEachItems.set('b', [elB])
+    state.children.set('a', [elA])
+    state.children.set('b', [elB])
     state.bindings.set('b', [{ field: 'name', apply: vi.fn() }])
     state.lastItems.set('b', { id: 'b' })
     state.itemsByKey!.set('b', { id: 'b' })
@@ -54,7 +54,7 @@ describe('removeOrphans — orphan removal', () => {
 
     expect(elA.parentNode).toBe(wrapper)
     expect(elB.parentNode).toBeNull()
-    expect(state.feEachItems.has('b')).toBe(false)
+    expect(state.children.has('b')).toBe(false)
     expect(state.bindings.has('b')).toBe(false)
     expect(state.lastItems.has('b')).toBe(false)
     expect(state.itemsByKey!.has('b')).toBe(false)
@@ -63,7 +63,7 @@ describe('removeOrphans — orphan removal', () => {
   it('skips querySelectorAll on leaf elements (no children)', () => {
     const el = document.createElement('div')
     const state = freshState()
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
 
     const spy = vi.spyOn(el, 'querySelectorAll')
 
@@ -76,7 +76,7 @@ describe('removeOrphans — orphan removal', () => {
     const el = document.createElement('div')
     el.appendChild(document.createElement('span'))
     const state = freshState()
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
 
     const spy = vi.spyOn(el, 'querySelectorAll')
 
@@ -93,7 +93,7 @@ describe('removeOrphans — orphan removal', () => {
       listId: 'inner.list',
       keyField: 'id',
       template: null,
-      feEachItems: new Map(),
+      children: new Map(),
       bindings: new Map(),
       lastItems: new Map(),
       cleanup: cleanupSpy,
@@ -106,7 +106,7 @@ describe('removeOrphans — orphan removal', () => {
     document.body.appendChild(wrapper)
 
     const state = freshState()
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
 
     removeOrphans(state, new Set(), 0)
 

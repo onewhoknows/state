@@ -16,41 +16,41 @@ function collectElements(vnode: any): any[] {
   return out
 }
 
-describe('renderEachItem — element rows', () => {
+describe('renderEachItem — element children', () => {
   it('applies data-each-item to a single element', () => {
     const vnode = renderEachItem<Item>(
-      (row) => <div>{row('name').get()}</div>,
+      (feEachItem) => <div>{feEachItem('name').get()}</div>,
       makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
     ) as any
     expect(vnode.props['data-each-item']).toBe('a')
   })
 
-  it('passes the row accessor to the render callback', () => {
+  it('passes the feEachItem accessor to the render callback', () => {
     let received: any
     renderEachItem<Item>(
-      (row) => { received = row; return <div /> },
+      (feEachItem) => { received = feEachItem; return <div /> },
       makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
     )
-    expect(received.__kind).toBe('row')
+    expect(received.__kind).toBe('feEachItem')
     expect(received.__eachItemKey).toBe('a')
   })
 
   it('exposes _index to the render callback via the accessor', () => {
     let received: number | undefined
     renderEachItem<Item>(
-      (row) => { received = row._index; return <div /> },
+      (feEachItem) => { received = feEachItem.__index; return <div /> },
       makeEachItem('a', { id: 'a', name: 'Alice' }, 3),
       'a',
     )
     expect(received).toBe(3)
   })
 
-  it('exposes _index to the render callback via row(field)', () => {
+  it('exposes _index to the render callback via feEachItem(field)', () => {
     let received: number | undefined
     renderEachItem<Item>(
-      (row) => { received = row('name')._index; return <div /> },
+      (feEachItem) => { received = feEachItem('name').__index; return <div /> },
       makeEachItem('a', { id: 'a', name: 'Alice' }, 3),
       'a',
     )
@@ -58,15 +58,13 @@ describe('renderEachItem — element rows', () => {
   })
 })
 
-describe('renderEachItem — fragment rows', () => {
+describe('renderEachItem — fragment children', () => {
   it('applies data-each-item to all top-level elements of a fragment', () => {
     const vnode = renderEachItem<Item>(
-      (row) => (
-        <>
-          <dt>{row('name').get()}</dt>
-          <dd>{row('id').get()}</dd>
-        </>
-      ),
+      (feEachItem) => <>
+        <dt>{feEachItem('name').get()}</dt>
+        <dd>{feEachItem('id').get()}</dd>
+      </>,
       makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
     ) as any
@@ -77,14 +75,12 @@ describe('renderEachItem — fragment rows', () => {
 
   it('handles deeply nested fragments', () => {
     const vnode = renderEachItem<Item>(
-      (row) => (
+      (feEachItem) => <>
+        <dt>{feEachItem('name').get()}</dt>
         <>
-          <dt>{row('name').get()}</dt>
-          <>
-            <dd>{row('id').get()}</dd>
-          </>
+          <dd>{feEachItem('id').get()}</dd>
         </>
-      ),
+      </>,
       makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
     )
@@ -96,9 +92,9 @@ describe('renderEachItem — fragment rows', () => {
 })
 
 describe('renderEachItem — template placeholder', () => {
-  it('applies __KEY__ placeholder for template rows', () => {
+  it('applies __KEY__ placeholder for template feEachItems', () => {
     const vnode = renderEachItem<Item>(
-      (row) => <div>{row('name').get()}</div>,
+      (feEachItem) => <div>{feEachItem('name').get()}</div>,
       makeTemplateEachItem<Item>(),
       '__KEY__',
     ) as any
@@ -108,7 +104,7 @@ describe('renderEachItem — template placeholder', () => {
   it('template accessor _index is -1', () => {
     let received: number | undefined
     renderEachItem<Item>(
-      (row) => { received = row._index; return <div /> },
+      (feEachItem) => { received = feEachItem.__index; return <div /> },
       makeTemplateEachItem<Item>(),
       '__KEY__',
     )

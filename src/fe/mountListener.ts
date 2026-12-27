@@ -1,14 +1,4 @@
 // src/fe/mountListener.ts
-//
-// Marks a function as a mount listener — wireOnMount builds the MountContext
-// and calls the action with it. Spec-based generics (identical shape to
-// eventListener).
-//
-// Spec-based generics:
-//   mountListener<{ row: Calculation }>(({ row }) => ...)
-//   mountListener<{ row: Calculation; args: [string] }>(({ row, args }) => ...)
-//   mountListener<{ el: HTMLButtonElement }>(({ el }) => ...)
-//   mountListener((ctx) => ...)
 
 import type {
   Action,

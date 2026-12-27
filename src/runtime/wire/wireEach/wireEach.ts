@@ -16,14 +16,14 @@ import { wireTree } from '../wireTree.ts'
 import { lookup } from '../../registry.ts'
 import type { Signal } from '../../../types.ts'
 import { collectEachItems } from './collectEachItems.ts'
+import { wireEachFromArray } from './wireEachFromArray.ts'
 import { subscribeSkipFirst } from './subscribeSkipFirst.ts'
 import { primeEachStateFromList } from './primeEachStateFromList.ts'
 import { findTemplateInChildren } from './findTemplateInChildren.ts'
 import { setEachState, getEachState, type EachState } from '../../eachState.ts'
-import { wireEachFromArray } from './wireEachFromArray.ts'
 
-const EACH_ATTR = 'data-state-each'
 const KEY_ATTR = 'data-state-key'
+const EACH_ATTR = 'data-state-each'
 
 export function wireEach(wrapper: Element): void {
   // ── VALIDATE FIRST ─────────────────────────────────────────────────
@@ -45,6 +45,7 @@ export function wireEach(wrapper: Element): void {
     wireEachFromArray(wrapper, listSignal, listId, keyField)
     return
   }
+
   if (listSignal.__kind !== 'signal') return
 
   // ── CLEANUP PREVIOUS STATE ─────────────────────────────────────────
@@ -61,7 +62,7 @@ export function wireEach(wrapper: Element): void {
     listId,
     keyField,
     template,
-    feEachItems,
+    children: feEachItems,
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -74,7 +75,9 @@ export function wireEach(wrapper: Element): void {
   // never apply (and lastItems would be populated, so subsequent identical-
   // value diffs would skip them too).
   for (const elements of feEachItems.values()) {
-    for (const rowEl of elements) wireTree(rowEl)
+    for (const el of elements) {
+      wireTree(el)
+    }
   }
 
   const initialList = (listSignal as Signal<unknown[]>).get() as Array<Record<string, unknown>>
@@ -87,6 +90,7 @@ export function wireEach(wrapper: Element): void {
   // server state), so the initial diff would be a no-op verification pass.
   // On mismatch (hydration mismatch), run the initial diff to correct the DOM.
   const ssrMatchesList = feEachItems.size === initialList.length
+
   state.cleanup = ssrMatchesList
     ? subscribeSkipFirst(listSignal as Signal<unknown[]>, diffFn)
     : (listSignal as Signal<unknown[]>).subscribe(diffFn)

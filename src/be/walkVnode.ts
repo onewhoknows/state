@@ -11,9 +11,9 @@
 // `walkTopLevelElements` visits every element that is a *top-level* element
 // within the vnode (i.e. an element at the root, or an element that's a
 // direct child of a fragment). It does NOT recurse into elements — those are
-// children, not top-level. This is exactly what `each` needs: the "row
+// children, not top-level. This is exactly what `each` needs: the "each-item
 // element(s)" returned by `render()` get `data-each-item`, but nested elements
-// inside a row are untouched.
+// inside a each-item are untouched.
 
 import { Fragment } from 'hono/jsx'
 import type { Child } from 'hono/jsx'

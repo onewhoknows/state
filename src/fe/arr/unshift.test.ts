@@ -27,7 +27,7 @@ describe('unshift', () => {
     expect(emitSpy).toHaveBeenNthCalledWith(2, { kind: 'add', index: 1, item: 2 })
   })
 
-  it('is a no-op with no args', () => {
+  it('is a no-op with no beArgs', () => {
     const { state, emitSpy } = makeState([1])
     unshift(state)()
     expect(emitSpy).not.toHaveBeenCalled()

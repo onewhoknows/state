@@ -19,17 +19,17 @@ function makeWrapper(keys: string[]): Element {
   wrapper.setAttribute('data-state-key', 'id')
 
   for (const key of keys) {
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', key)
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', key)
 
     // Mirror the template structure — SSR would have rendered this into
-    // each row. Without it, wireTree has no binding to register and
+    // each child. Without it, wireTree has no binding to register and
     // update deltas have nothing to apply to.
     const span = document.createElement('span')
     span.setAttribute('data-state-text', `__each-item__:${key}:name`)
-    row.appendChild(span)
+    child.appendChild(span)
 
-    wrapper.appendChild(row)
+    wrapper.appendChild(child)
   }
 
   const template = document.createElement('template')
@@ -49,7 +49,7 @@ describe('wireEachFromArray — setup', () => {
     wireEachFromArray(wrapper, list, 'test.list', 'id')
 
     const state = getEachState(wrapper)!
-    expect(state.feEachItemOrder).toEqual(['a'])
+    expect(state.childrenOrder).toEqual(['a'])
     expect(typeof state.cleanup).toBe('function')
   })
 
@@ -65,7 +65,7 @@ describe('wireEachFromArray — setup', () => {
 })
 
 describe('wireEachFromArray — delta handling', () => {
-  it('handles add delta — new row appears', () => {
+  it('handles add delta — new child appears', () => {
     const list = arr([{ id: 'a', name: 'Alice' }])
     const wrapper = makeWrapper(['a'])
     const signal = list as unknown as ArraySignal<unknown>
@@ -77,7 +77,7 @@ describe('wireEachFromArray — delta handling', () => {
     expect(wrapper.querySelector('[data-each-item="b"]')).not.toBeNull()
   })
 
-  it('handles remove delta — row removed', () => {
+  it('handles remove delta — child removed', () => {
     const list = arr([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
     const wrapper = makeWrapper(['a', 'b'])
 

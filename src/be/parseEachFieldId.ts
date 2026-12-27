@@ -2,32 +2,11 @@
 
 import type { ParsedEachField } from '../types'
 
-// Parser for EachField __id references — the format `makeEachItem` and
-// `makeTemplateEachItem` produce for `row('field')` inside `each()`'s render
-// callback.
-//
-// Format: `__each-item__:<keyValue>:<field>`
-//
-// - `keyValue` — the item's key (from `item[keyField]`). May contain `:`
-//   (parsed by the LAST colon — fields are valid JS identifiers, never
-//   contain `:`).
-// - `field` — the field name accessed via `row('field')`
-//
-// Template placeholders: `__KEY__` is used by `makeTemplateEachItem()` — the
-// parser treats `__KEY__` as a valid key value (it's substituted per-row on
-// template clone in Phase 5's `wireEach`).
-//
-// `wireEach` (Phase 5) uses these helpers to:
-// - Detect row-field bindings (prefix check) vs normal signal/computed bindings
-// - Extract keyValue + field to register the binding with the enclosing each
-//   wrapper — so on list change, the wrapper re-reads the current item's
-//   field value and applies it to the bound element.
-
 export const EACH_FIELD_PREFIX = '__each-item__:'
 
 /**
  * Parse an EachField __id into its parts.
- * Returns `null` if the id is not a row-field reference or is malformed.
+ * Returns `null` if the id is not a each-item-field reference or is malformed.
  *
  * Examples:
  *   parseEachFieldId('__each-item__:abc:sum')      → { keyValue: 'abc', field: 'sum' }
@@ -51,6 +30,6 @@ export function parseEachFieldId(id: string): ParsedEachField | null {
  * True if the id starts with the `__each-item__:` prefix (regardless of whether
  * the rest is valid). Use `parseEachFieldId` for full validation.
  */
-export function isRowFieldId(id: string): boolean {
+export function isEachItemFieldId(id: string): boolean {
   return id.startsWith(EACH_FIELD_PREFIX)
 }

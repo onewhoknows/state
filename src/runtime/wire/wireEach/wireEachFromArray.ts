@@ -29,15 +29,15 @@ export function wireEachFromArray(
     listId,
     keyField,
     template,
-    feEachItems,
-    feEachItemOrder,
+    children: feEachItems,
+    childrenOrder: feEachItemOrder,
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
   }
   setEachState(wrapper, state)
 
-  // Wire existing rows — bindings register with each state
+  // Wire existing children — bindings register with each state
   for (const elements of feEachItems.values()) {
     for (const el of elements) wireTree(el)
   }

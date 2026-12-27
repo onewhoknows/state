@@ -70,12 +70,12 @@ describe('wireText', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const text = document.createElement('span')
     text.setAttribute('data-state-text', '__each-item__:a:name')
-    row.appendChild(text)
-    wrapper.appendChild(row)
+    child.appendChild(text)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     const { setEachState } = await import('../eachState.ts')  // dynamic if module-level import isn't in place
@@ -83,7 +83,7 @@ describe('wireText', () => {
     // set up fake state
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -94,7 +94,7 @@ describe('wireText', () => {
     expect(state.bindings.get('a')![0]!.field).toBe('name')
   })
 
-  it('skips row-field registration when there is no enclosing wrapper', () => {
+  it('skips each-item-field registration when there is no enclosing wrapper', () => {
     const text = document.createElement('span')
     text.setAttribute('data-state-text', '__each-item__:a:name')
     document.body.appendChild(text)
@@ -103,15 +103,15 @@ describe('wireText', () => {
     expect(text.textContent).toBe('')
   })
 
-  it('skips row-field registration when the each state has not been set up', () => {
+  it('skips each-item-field registration when the each state has not been set up', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const text = document.createElement('span')
     text.setAttribute('data-state-text', '__each-item__:a:name')
-    row.appendChild(text)
-    wrapper.appendChild(row)
+    child.appendChild(text)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     // No setEachState call — getEachState returns undefined

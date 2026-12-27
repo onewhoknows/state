@@ -28,10 +28,10 @@ export function reconcileEachItems(
   // For the signal path (wireEach), `feEachItemOrder` is undefined and this
   // block is skipped; checkOrderChanged falls back to its other source of
   // truth (feEachItems / lastItems), so reorder detection still works there.
-  if (state.feEachItemOrder) {
-    state.feEachItemOrder.length = 0
+  if (state.childrenOrder) {
+    state.childrenOrder.length = 0
     for (const item of newList) {
-      state.feEachItemOrder.push(String(item[state.keyField]))
+      state.childrenOrder.push(String(item[state.keyField]))
     }
   }
 

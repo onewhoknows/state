@@ -286,7 +286,11 @@ export type ResolveSpecEl<S extends { el?: Element }> =
   S extends { el: infer E extends Element } ? E : Element
 
 export type ResolveSpecFeEachItem<S extends { feEachItem?: unknown }> =
-  S extends { feEachItem: infer R } ? R : unknown
+  S extends { feEachItem: infer T }
+  ? T extends { readonly __kind: 'eachItem' }
+  ? T
+  : EachItemAccessor<T>
+  : unknown
 
 export type ResolveSpecBeArgs<S extends { beArgs?: Record<string, unknown> }> =
   NonNullable<S extends { beArgs: infer A } ? A : Record<string, unknown>>
@@ -298,8 +302,8 @@ export type EachField<V> = {
   readonly __kind: 'eachField'
   readonly __id: string
   readonly __eachItemKey: string | number
-  /** 0-based row index in the enclosing list. `-1` for template rows. */
-  readonly _index: number
+  /** 0-based child index in the enclosing list. `-1` for template children. */
+  readonly __index: number
   readonly __field: string
   get(): V
   subscribe(fn: (v: V) => void): () => void
@@ -318,8 +322,8 @@ export type EachItemAccessor<T> = {
   <K extends keyof T>(key: K): EachField<T[K]>
   readonly __kind: 'eachItem'
   readonly __eachItemKey: string | number
-  /** 0-based row index in the enclosing list. `-1` for template rows. */
-  readonly _index: number
+  /** 0-based child index in the enclosing list. `-1` for template children */
+  readonly __index: number
 }
 
 export type EachOptions<T> = {
@@ -447,13 +451,13 @@ export type EachConfig<T> = {
   /** Field name used to extract unique keys for reconciliation. */
   key: keyof T
   /**
-   * Render one row. Returns an element or fragment (multiple top-level
+   * Render one feEachItem. Returns an element or fragment (multiple top-level
    * elements). All top-level elements get `data-each-item="<keyValue>"`.
    */
-  render: (row: EachItemAccessor<T>) => Child
+  render: (feEachItem: EachItemAccessor<T>) => Child
   /**
    * Wrapper element. Cloned with `data-state-each` + `data-state-key` +
-   * children (rows + template). If omitted, defaults to `<div />`.
+   * children (feEachItems + template). If omitted, defaults to `<div />`.
    * Must be an element — fragments/text throw at runtime.
    */
   wrapper?: Child

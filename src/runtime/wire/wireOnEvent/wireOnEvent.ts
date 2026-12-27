@@ -2,7 +2,7 @@
 
 import { lookup } from '../../registry.ts'
 import { makeDomContext } from '../../../fe/makeDomContext.ts'
-import { resolveCurrentRowItem } from './resolveCurrentRowItem.ts'
+import { getCurrentEachItem } from './getCurrentEachItem.ts'
 import type { EventContext, EventWith } from '../../../types.ts'
 
 const ON_PREFIX = 'data-state-on-'
@@ -46,7 +46,7 @@ export function wireOnEvent(el: Element): void {
       let feEachItem: unknown = undefined
 
       if (hasFeEachItem) {
-        feEachItem = resolveCurrentRowItem(e)
+        feEachItem = getCurrentEachItem(e)
         if (feEachItem === undefined) return
       }
 

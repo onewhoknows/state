@@ -8,7 +8,7 @@ export function onMount<
   A extends Record<string, unknown> = Record<string, unknown>,
 >(
   action: Action<[MountContext<E, unknown, A>], void>,
-  config?: { args?: A; row?: never },
+  config?: { beArgs?: A; feEachItem?: never },
 ): { 'data-state-on-mount': string }
 
 export function onMount<
@@ -17,17 +17,21 @@ export function onMount<
   A extends Record<string, unknown> = Record<string, unknown>,
 >(
   action: Action<[MountContext<E, T, A>], void>,
-  config: { row: EachItemAccessor<T>; args?: A },
+  config: { feEachItem: EachItemAccessor<T>; beArgs?: A },
 ): { 'data-state-on-mount': string }
 
 export function onMount(
   action: Action<[MountContext<any, any, any>], void>,
-  config?: { args?: Record<string, unknown>; row?: EachItemAccessor<unknown> },
+  config?: { beArgs?: Record<string, unknown>; feEachItem?: EachItemAccessor<unknown> },
 ): { 'data-state-on-mount': string } {
   const payload: Record<string, unknown> = {
     id: getId(action, 'onMount'),
-    args: config?.args ?? {},
+    beArgs: config?.beArgs ?? {},
   }
-  if (config?.row !== undefined) payload.row = true
+
+  if (config?.feEachItem !== undefined) {
+    payload.feEachItem = true
+  }
+
   return { 'data-state-on-mount': JSON.stringify(payload) }
 }

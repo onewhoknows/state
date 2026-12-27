@@ -10,7 +10,7 @@ function parseEachFieldId(id) {
   if (!keyValue || !field) return null;
   return { keyValue, field };
 }
-function isRowFieldId(id) {
+function isEachItemFieldId(id) {
   return id.startsWith(EACH_FIELD_PREFIX);
 }
 
@@ -31,14 +31,14 @@ function getId(x, bindingName) {
 
 // src/be/makeEachItem.ts
 function makeEachItem(keyValue, item, index) {
-  const row = (key) => {
+  const feEachItem = (key) => {
     if (key === void 0) return item;
     const field = {
       __kind: "eachField",
       __id: `__each-item__:${keyValue}:${String(key)}`,
       __eachItemKey: keyValue,
       __field: String(key),
-      _index: index,
+      __index: index,
       get: () => item[key],
       untrack: () => item[key],
       subscribe: () => () => {
@@ -46,22 +46,22 @@ function makeEachItem(keyValue, item, index) {
     };
     return field;
   };
-  Object.assign(row, {
-    __kind: "row",
+  Object.assign(feEachItem, {
+    __kind: "feEachItem",
     __eachItemKey: keyValue,
-    _index: index
+    __index: index
   });
-  return row;
+  return feEachItem;
 }
 function makeTemplateEachItem() {
-  const row = (key) => {
+  const feEachItem = (key) => {
     if (key === void 0) return void 0;
     const field = {
       __kind: "eachField",
       __id: `__each-item__:__KEY__:${String(key)}`,
       __eachItemKey: "__KEY__",
       __field: String(key),
-      _index: -1,
+      __index: -1,
       get: () => void 0,
       untrack: () => void 0,
       subscribe: () => () => {
@@ -69,12 +69,12 @@ function makeTemplateEachItem() {
     };
     return field;
   };
-  Object.assign(row, {
-    __kind: "row",
+  Object.assign(feEachItem, {
+    __kind: "feEachItem",
     __eachItemKey: "__KEY__",
-    _index: -1
+    __index: -1
   });
-  return row;
+  return feEachItem;
 }
 
 // src/be/each/validateKeys.ts
@@ -134,12 +134,12 @@ function walkTopLevelElements(vnode, fn) {
 }
 
 // src/be/each/renderEachItem.ts
-function renderEachItem(render, rowAccessor, rowKeyValue) {
-  const vnode = render(rowAccessor);
+function renderEachItem(render, feEachItemAccessor, feEachItemKeyValue) {
+  const vnode = render(feEachItemAccessor);
   let hasElement = false;
   walkTopLevelElements(vnode, (el) => {
     hasElement = true;
-    el.props["data-each-item"] = rowKeyValue;
+    el.props["data-each-item"] = feEachItemKeyValue;
   });
   if (!hasElement) {
     throw new Error(
@@ -151,20 +151,17 @@ function renderEachItem(render, rowAccessor, rowKeyValue) {
 
 // src/be/each/buildWrapper.tsx
 import { jsx } from "hono/jsx/jsx-runtime";
-function buildWrapper(wrapper, listId, keyField, rows, template) {
+function buildWrapper(wrapper, listId, keyField, children, template) {
   let w;
-  if (wrapper === void 0) {
-    w = /* @__PURE__ */ jsx("div", {});
-  } else {
+  if (wrapper === void 0) w = /* @__PURE__ */ jsx("div", {});
+  else {
     if (!isElement(wrapper)) {
-      throw new Error(
-        `each: wrapper must be an element (not a fragment or text). Got ${typeof wrapper}.`
-      );
+      throw new Error(`each: wrapper must be an element (not a fragment or text). Got ${typeof wrapper}.`);
     }
     w = wrapper;
   }
   const existingChildren = Array.isArray(w.children) ? w.children : [];
-  const allChildren = [...existingChildren, ...rows, template];
+  const allChildren = [...existingChildren, ...children, template];
   w.props["data-state-each"] = listId;
   w.props["data-state-key"] = keyField;
   w.props["children"] = allChildren;
@@ -207,8 +204,8 @@ function onChange(listener, config) {
   const payload = {
     id: getId(listener, "onChange")
   };
-  if (config?.row !== void 0) payload.row = true;
-  if (config?.args && Object.keys(config.args).length > 0) payload.args = config.args;
+  if (config?.feEachItem !== void 0) payload.feEachItem = true;
+  if (config?.beArgs && Object.keys(config.beArgs).length > 0) payload.beArgs = config.beArgs;
   return { "data-state-on-change": JSON.stringify(payload) };
 }
 
@@ -236,9 +233,11 @@ function onEvent(eventName, action, config) {
 function onMount(action, config) {
   const payload = {
     id: getId(action, "onMount"),
-    args: config?.args ?? {}
+    beArgs: config?.beArgs ?? {}
   };
-  if (config?.row !== void 0) payload.row = true;
+  if (config?.feEachItem !== void 0) {
+    payload.feEachItem = true;
+  }
   return { "data-state-on-mount": JSON.stringify(payload) };
 }
 
@@ -279,7 +278,7 @@ function setText(source) {
 export {
   EACH_FIELD_PREFIX,
   each,
-  isRowFieldId,
+  isEachItemFieldId as isRowFieldId,
   model,
   onChange,
   onEvent,

@@ -1,9 +1,9 @@
 // src/runtime/wire/wireOnChange.ts
 
 import { lookup } from '../registry.ts'
-import { makeDomContext } from '../../fe/makeDomContext.ts'
-import { resolveRowFromElement } from './resolveRowFromElement.ts'
+import { getAnEachItem } from './getAnEachItem.ts'
 import type { ChangeContext } from '../../types.ts'
+import { makeDomContext } from '../../fe/makeDomContext.ts'
 
 const ON_CHANGE_ATTR = 'data-state-on-change'
 const WIRED_MARKER = 'data-state-on-change-wired'
@@ -28,17 +28,17 @@ export function wireOnChange(el: Element): void {
   const action = lookup(payload.id)
   if (!action || action.__kind !== 'action') return
 
-  const rawArgs = payload.args
+  const rawArgs = payload.beArgs
   const actionArgs: Record<string, unknown> =
     rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
       ? (rawArgs as Record<string, unknown>)
       : {}
 
-  const hasRow = payload.row === true
+  const hasChild = payload.feEachItem === true
 
-  let row: unknown = undefined
-  if (hasRow) {
-    row = resolveRowFromElement(el)
+  let child: unknown = undefined
+  if (hasChild) {
+    child = getAnEachItem(el)
   }
 
   const domCtx = makeDomContext(el)
@@ -48,7 +48,7 @@ export function wireOnChange(el: Element): void {
     html: domCtx.html,
     body: domCtx.body,
     el,
-    feEachItem: row,
+    feEachItem: child,
     beArgs: actionArgs,
     __isChangeContext: true,
   }

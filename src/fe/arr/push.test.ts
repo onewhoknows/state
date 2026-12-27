@@ -28,7 +28,7 @@ describe('push', () => {
     expect(persistWriteSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('is a no-op with no args', () => {
+  it('is a no-op with no beArgs', () => {
     const { state, emitSpy, persistWriteSpy } = makeState<number>([])
     push(state)()
     expect(emitSpy).not.toHaveBeenCalled()

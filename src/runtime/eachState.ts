@@ -15,19 +15,19 @@ export type EachState = {
   listId: string
   /** Key field name (e.g. `'id'`) */
   keyField: string
-  /** Template element for cloning new rows */
+  /** Template element for cloning new children */
   template: HTMLTemplateElement | null
-  /** keyValue → top-level row elements */
-  feEachItems: Map<string, Element[]>
+  /** keyValue → top-level child elements */
+  children: Map<string, Element[]>
   /* array delta path only — keyValue at each index */
-  feEachItemOrder?: string[]
-  /** keyValue → bindings registered by bindings inside the row */
+  childrenOrder?: string[]
+  /** keyValue → bindings registered by bindings inside the child */
   bindings: Map<string, EachBinding[]>
   /** keyValue → last-seen item reference (for change detection) */
   lastItems: Map<string, unknown>
   /** Unsubscribe from the list signal — called when this wrapper is removed */
   cleanup?: () => void
-  /** Key → current item map — populated by wireEach for O(1) onEvent row resolution. */
+  /** Key → current item map — populated by wireEach for O(1) onEvent child resolution. */
   itemsByKey?: Map<string, unknown>
 }
 

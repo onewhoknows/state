@@ -2,8 +2,8 @@
 //
 // Validate that every item has a non-null, non-empty, unique key value.
 // Duplicate keys silently break reconciliation (second item wins, first
-// row orphaned). Empty-string / null / undefined keys get skipped by the
-// runtime row scanner — also breaks silently. Fail loudly at SSR time.
+// child orphaned). Empty-string / null / undefined keys get skipped by the
+// runtime child scanner — also breaks silently. Fail loudly at SSR time.
 //
 // Cache: WeakMap keyed by the array reference. Signal immutability means
 // the same reference always has the same content — validation is idempotent

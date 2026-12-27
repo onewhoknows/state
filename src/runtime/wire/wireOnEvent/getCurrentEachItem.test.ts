@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// src/runtime/wire/wireOnEvent/resolveCurrentRowItem.test.ts
+
+// src/runtime/wire/wireOnEvent/getCurrentEachItem.test.ts
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { resolveCurrentRowItem } from './resolveCurrentRowItem.ts'
+import { getCurrentEachItem } from './getCurrentEachItem.ts'
 import { register, clearRegistry } from '../../registry.ts'
 import { setEachState } from '../../eachState.ts'
 import { signal } from '../../../fe/signal.ts'
@@ -19,37 +20,37 @@ function makeEvent(target: Element, currentTarget: Element | null): Event {
   return e
 }
 
-describe('resolveCurrentRowItem — early returns', () => {
+describe('getCurrentEachItem — early returns', () => {
   it('returns undefined when currentTarget is null', () => {
     const e = new Event('click')
     Object.defineProperty(e, 'currentTarget', { value: null, configurable: true })
-    expect(resolveCurrentRowItem(e)).toBeUndefined()
+    expect(getCurrentEachItem(e)).toBeUndefined()
   })
 
   it('returns undefined when there is no enclosing data-each-item ancestor', () => {
     const button = document.createElement('button')
     document.body.appendChild(button)
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
   it('returns undefined when data-each-item attribute is empty', () => {
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', '')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', '')
     const button = document.createElement('button')
-    row.appendChild(button)
-    document.body.appendChild(row)
+    child.appendChild(button)
+    document.body.appendChild(child)
 
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
   it('returns undefined when there is no enclosing data-state-each wrapper', () => {
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    document.body.appendChild(row)
+    child.appendChild(button)
+    document.body.appendChild(child)
 
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
   it('returns undefined when the each state has not been set up', () => {
@@ -60,15 +61,15 @@ describe('resolveCurrentRowItem — early returns', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     // No setEachState — getEachState returns undefined
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
   it('returns undefined when list signal has been removed from registry', () => {
@@ -79,22 +80,22 @@ describe('resolveCurrentRowItem — early returns', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
     clearRegistry()
 
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
   it('returns undefined when list signal is the wrong kind', () => {
@@ -104,20 +105,20 @@ describe('resolveCurrentRowItem — early returns', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
   it('returns undefined when the item is not found in the list', () => {
@@ -128,24 +129,24 @@ describe('resolveCurrentRowItem — early returns', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'zzz')  // not in list
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'zzz')  // not in list
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['zzz', [row]]]),
+      children: new Map([['zzz', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
-    expect(resolveCurrentRowItem(makeEvent(button, button))).toBeUndefined()
+    expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 })
 
-describe('resolveCurrentRowItem — happy path', () => {
+describe('getCurrentEachItem — happy path', () => {
   it('returns the matching item from the list', () => {
     const items = [{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }]
     const list = signal(items)
@@ -155,24 +156,24 @@ describe('resolveCurrentRowItem — happy path', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
-    const result = resolveCurrentRowItem(makeEvent(button, button))
+    const result = getCurrentEachItem(makeEvent(button, button))
     expect(result).toEqual({ id: 'a', name: 'Alice' })
   })
 
-  it('uses the innermost row ancestor for nested each', () => {
+  it('uses the innermost child ancestor for nested each', () => {
     const folders = [{ id: 'f1', name: 'Folder 1' }]
     const files = [{ id: 'x', name: 'File X' }]
 
@@ -188,36 +189,36 @@ describe('resolveCurrentRowItem — happy path', () => {
     outerWrapper.setAttribute('data-state-each', 'test.folders')
     outerWrapper.setAttribute('data-state-key', 'id')
 
-    const folderRow = document.createElement('div')
-    folderRow.setAttribute('data-each-item', 'f1')
+    const folderChild = document.createElement('div')
+    folderChild.setAttribute('data-each-item', 'f1')
 
     const innerWrapper = document.createElement('div')
     innerWrapper.setAttribute('data-state-each', 'test.files')
     innerWrapper.setAttribute('data-state-key', 'id')
 
-    const fileRow = document.createElement('div')
-    fileRow.setAttribute('data-each-item', 'x')
+    const fileChild = document.createElement('div')
+    fileChild.setAttribute('data-each-item', 'x')
     const button = document.createElement('button')
-    fileRow.appendChild(button)
-    innerWrapper.appendChild(fileRow)
-    folderRow.appendChild(innerWrapper)
-    outerWrapper.appendChild(folderRow)
+    fileChild.appendChild(button)
+    innerWrapper.appendChild(fileChild)
+    folderChild.appendChild(innerWrapper)
+    outerWrapper.appendChild(folderChild)
     document.body.appendChild(outerWrapper)
 
     setEachState(outerWrapper, {
       listId: 'test.folders', keyField: 'id', template: null,
-      rows: new Map([['f1', [folderRow]]]),
+      children: new Map([['f1', [folderChild]]]),
       bindings: new Map(), lastItems: new Map(),
     })
     setEachState(innerWrapper, {
       listId: 'test.files', keyField: 'id', template: null,
-      rows: new Map([['x', [fileRow]]]),
+      children: new Map([['x', [fileChild]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
     // closest('[data-each-item]') from button → fileRow (innermost)
     // closest('[data-state-each]') from button → innerWrapper (innermost)
-    const result = resolveCurrentRowItem(makeEvent(button, button))
+    const result = getCurrentEachItem(makeEvent(button, button))
     expect(result).toEqual({ id: 'x', name: 'File X' })
   })
 
@@ -229,23 +230,23 @@ describe('resolveCurrentRowItem — happy path', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
       itemsByKey: new Map([['a', { id: 'a', name: 'From itemsByKey' }]]),
     })
 
     // If O(1) path (itemsByKey) is used → returns 'From itemsByKey'
     // If fallback (list scan) is used → returns 'From list'
-    const result = resolveCurrentRowItem(makeEvent(button, button))
+    const result = getCurrentEachItem(makeEvent(button, button))
     expect(result).toEqual({ id: 'a', name: 'From itemsByKey' })
   })
 
@@ -257,21 +258,21 @@ describe('resolveCurrentRowItem — happy path', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const button = document.createElement('button')
-    row.appendChild(button)
-    wrapper.appendChild(row)
+    child.appendChild(button)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      rows: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
       // itemsByKey omitted — falls back to list scan
     })
 
-    const result = resolveCurrentRowItem(makeEvent(button, button))
+    const result = getCurrentEachItem(makeEvent(button, button))
     expect(result).toEqual({ id: 'a', name: 'Alice' })
   })
 })

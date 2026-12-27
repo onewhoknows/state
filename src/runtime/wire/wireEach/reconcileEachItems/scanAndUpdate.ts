@@ -18,7 +18,7 @@ export function scanAndUpdate(
     const keyValue = String(item[state.keyField])
     newKeys.add(keyValue)
 
-    if (state.feEachItems.has(keyValue)) {
+    if (state.children.has(keyValue)) {
       matched++
       const oldItem = state.lastItems.get(keyValue)
       if (Object.is(oldItem, item)) continue

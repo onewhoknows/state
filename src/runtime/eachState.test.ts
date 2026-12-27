@@ -17,7 +17,7 @@ function freshState(): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    rows: new Map(),
+    children: new Map(),
     bindings: new Map(),
     lastItems: new Map(),
   }

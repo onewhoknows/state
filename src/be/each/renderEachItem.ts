@@ -1,7 +1,7 @@
 // src/be/each/renderEachItem.ts
 //
-// Render one row via the user's render callback + apply `data-each-item` to
-// top-level elements. Reusable for both real rows (with an actual key value)
+// Render one child via the render callback + apply `data-each-item` to
+// top-level elements. Reusable for both real children (with an actual key value)
 // and the template (with `__KEY__` as placeholder).
 //
 // Throws if the render callback doesn't return an element or fragment —
@@ -12,16 +12,16 @@ import { walkTopLevelElements } from '../walkVnode.ts'
 import type { EachItemAccessor } from '../../types.ts'
 
 export function renderEachItem<T>(
-  render: (row: EachItemAccessor<T>) => Child,
-  rowAccessor: EachItemAccessor<T>,
-  rowKeyValue: string,
+  render: (feEachItem: EachItemAccessor<T>) => Child,
+  feEachItemAccessor: EachItemAccessor<T>,
+  feEachItemKeyValue: string,
 ): Child {
-  const vnode = render(rowAccessor)
+  const vnode = render(feEachItemAccessor)
   let hasElement = false
 
   walkTopLevelElements(vnode, (el) => {
     hasElement = true
-    el.props['data-each-item'] = rowKeyValue
+    el.props['data-each-item'] = feEachItemKeyValue
   })
 
   if (!hasElement) {

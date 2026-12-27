@@ -17,7 +17,7 @@ describe('cloneTemplateEachItem', () => {
     expect(span.getAttribute('data-state-text')).toBe('__each-item__:abc:name')
   })
 
-  it('handles template with multiple top-level elements (fragment rows)', () => {
+  it('handles template with multiple top-level elements (fragment children)', () => {
     const template = document.createElement('template')
     template.innerHTML = `<dt data-each-item="__KEY__">name</dt><dd data-each-item="__KEY__">value</dd>`
 

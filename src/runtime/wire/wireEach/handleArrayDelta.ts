@@ -16,7 +16,7 @@ export function handleArrayDelta(
   state: EachState,
   delta: ArrayDelta<unknown>,
 ): void {
-  const order = state.feEachItemOrder
+  const order = state.childrenOrder
   if (!order) return
 
   switch (delta.kind) {

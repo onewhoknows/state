@@ -17,7 +17,7 @@ describe('changeListener — basic', () => {
   it('runs fn on first call (wire) with a ChangeContext', () => {
     const fn = vi.fn()
     const a = changeListener(fn)
-    a({ ...makeDomContext(), row: undefined, args: {}, __isChangeContext: true } as ChangeContext)
+    a({ ...makeDomContext(), feEachItem: undefined, beArgs: {}, __isChangeContext: true } as ChangeContext)
     expect(fn).toHaveBeenCalledTimes(1)
   })
 
@@ -26,7 +26,7 @@ describe('changeListener — basic', () => {
     const fn = vi.fn(({ doc }: ChangeContext) => { doc.title = `Sum: ${sum.get()}` })
     const a = changeListener(fn)
 
-    a({ ...makeDomContext(), row: undefined, args: {}, __isChangeContext: true } as ChangeContext)
+    a({ ...makeDomContext(), feEachItem: undefined, beArgs: {}, __isChangeContext: true } as ChangeContext)
     expect(fn).toHaveBeenCalledTimes(1)
 
     sum.set(1)
@@ -39,7 +39,7 @@ describe('changeListener — basic', () => {
     const a = changeListener(fn)
 
     const unsubs = (a as unknown as (ctx: ChangeContext) => (() => void)[])({
-      ...makeDomContext(), row: undefined, args: [],
+      ...makeDomContext(), feEachItem: undefined, beArgs: {},
     } as ChangeContext)
     expect(Array.isArray(unsubs)).toBe(true)
     expect(unsubs.length).toBeGreaterThan(0)

@@ -1,9 +1,9 @@
 // src/runtime/wire/wireOnMount.ts
 
 import { lookup } from '../registry.ts'
+import { getAnEachItem } from './getAnEachItem.ts'
 import type { MountContext } from '../../types.ts'
 import { makeDomContext } from '../../fe/makeDomContext.ts'
-import { resolveRowFromElement } from './resolveRowFromElement.ts'
 
 const ON_MOUNT_ATTR = 'data-state-on-mount'
 
@@ -34,7 +34,7 @@ export function wireOnMount(el: Element): void {
   let feEachItem: unknown = undefined
 
   if (hasRow) {
-    feEachItem = resolveRowFromElement(el)
+    feEachItem = getAnEachItem(el)
     if (feEachItem === undefined) return
   }
 

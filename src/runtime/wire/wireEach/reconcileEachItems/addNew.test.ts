@@ -26,7 +26,7 @@ function freshState(template: HTMLTemplateElement | null = null): EachState {
     listId: 'test.list',
     keyField: 'id',
     template,
-    feEachItems: new Map(),
+    children: new Map(),
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -40,7 +40,7 @@ describe('addNew', () => {
 
     addNew(wrapper, state, [{ id: 'a' }])
 
-    expect(state.feEachItems.size).toBe(0)
+    expect(state.children.size).toBe(0)
   })
 
   it('appends new elements and updates state', () => {
@@ -52,8 +52,8 @@ describe('addNew', () => {
     const state = freshState(template)
     addNew(wrapper, state, [{ id: 'a' }, { id: 'b' }])
 
-    expect(state.feEachItems.size).toBe(2)
-    expect(state.feEachItems.get('a')).toHaveLength(1)
+    expect(state.children.size).toBe(2)
+    expect(state.children.get('a')).toHaveLength(1)
     expect(state.lastItems.get('a')).toEqual({ id: 'a' })
     expect(state.itemsByKey!.get('a')).toEqual({ id: 'a' })
   })
@@ -69,7 +69,7 @@ describe('addNew', () => {
     const state = freshState(template)
     addNew(wrapper, state, [{ id: 'a' }])
 
-    expect(state.feEachItems.size).toBe(0)
+    expect(state.children.size).toBe(0)
   })
 
   it('calls wireTree on each newly added element', () => {

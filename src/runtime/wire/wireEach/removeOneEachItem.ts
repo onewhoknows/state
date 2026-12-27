@@ -7,10 +7,10 @@ export function removeOneEachItem(
   index: number,
   keyValue: string,
 ): void {
-  const order = state.feEachItemOrder
+  const order = state.childrenOrder
   if (!order) return
 
-  const elements = state.feEachItems.get(keyValue)
+  const elements = state.children.get(keyValue)
   if (!elements) return
 
   for (const el of elements) {
@@ -24,7 +24,7 @@ export function removeOneEachItem(
   }
 
   order.splice(index, 1)
-  state.feEachItems.delete(keyValue)
+  state.children.delete(keyValue)
   state.bindings.delete(keyValue)
   state.lastItems.delete(keyValue)
   state.itemsByKey?.delete(keyValue)

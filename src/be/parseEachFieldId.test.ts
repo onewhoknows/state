@@ -1,7 +1,7 @@
 // src/be/parseEachFieldId.test.ts
 
 import { describe, it, expect } from 'vitest'
-import { parseEachFieldId, isRowFieldId, EACH_FIELD_PREFIX } from './parseEachFieldId.ts'
+import { parseEachFieldId, isEachItemFieldId, EACH_FIELD_PREFIX } from './parseEachFieldId.ts'
 
 describe('parseEachFieldId', () => {
   it('parses a string key + field', () => {
@@ -29,7 +29,7 @@ describe('parseEachFieldId', () => {
     expect(parseEachFieldId(`__each-item__:${uuid}:id`)).toEqual({ keyValue: uuid, field: 'id' })
   })
 
-  it('returns null for non-row-field ids', () => {
+  it('returns null for non-each-item-field ids', () => {
     expect(parseEachFieldId('calculator.sum')).toBeNull()
     expect(parseEachFieldId('home.num1')).toBeNull()
     expect(parseEachFieldId('enum.types')).toBeNull()
@@ -60,28 +60,28 @@ describe('parseEachFieldId', () => {
   })
 })
 
-describe('isRowFieldId', () => {
-  it('true for valid row-field ids', () => {
-    expect(isRowFieldId('__each-item__:abc:sum')).toBe(true)
+describe('isEachItemFieldId', () => {
+  it('true for valid each-item-field ids', () => {
+    expect(isEachItemFieldId('__each-item__:abc:sum')).toBe(true)
   })
 
   it('true for malformed but prefixed ids (prefix check only)', () => {
-    expect(isRowFieldId('__each-item__:')).toBe(true)
-    expect(isRowFieldId('__each-item__:abc')).toBe(true)
-    expect(isRowFieldId('__each-item__:')).toBe(true)
+    expect(isEachItemFieldId('__each-item__:')).toBe(true)
+    expect(isEachItemFieldId('__each-item__:abc')).toBe(true)
+    expect(isEachItemFieldId('__each-item__:')).toBe(true)
   })
 
-  it('false for non-row-field ids', () => {
-    expect(isRowFieldId('calculator.sum')).toBe(false)
-    expect(isRowFieldId('home.num1')).toBe(false)
+  it('false for non-each-item-field ids', () => {
+    expect(isEachItemFieldId('calculator.sum')).toBe(false)
+    expect(isEachItemFieldId('home.num1')).toBe(false)
   })
 
   it('false for empty string', () => {
-    expect(isRowFieldId('')).toBe(false)
+    expect(isEachItemFieldId('')).toBe(false)
   })
 
   it('false for prefix not at start', () => {
-    expect(isRowFieldId('not__each-item__:abc:sum')).toBe(false)
+    expect(isEachItemFieldId('not__each-item__:abc:sum')).toBe(false)
   })
 })
 

@@ -2,7 +2,7 @@
 //
 // Build the wrapper element for each(). Uses the user-provided wrapper (must
 // be an element — fragment/text throw) or a default <div>. Preserves any
-// existing children of the user wrapper, appends rows + template, sets
+// existing children of the user wrapper, appends children + template, sets
 // data-state-each + data-state-key.
 
 import type { Child } from 'hono/jsx'
@@ -12,23 +12,23 @@ export function buildWrapper(
   wrapper: Child | undefined,
   listId: string,
   keyField: string,
-  rows: Child[],
+  children: Child[],
   template: Child,
 ): Child {
   let w: any
-  if (wrapper === undefined) {
-    w = <div />
-  } else {
+
+  if (wrapper === undefined) w = <div />
+  else {
     if (!isElement(wrapper)) {
-      throw new Error(
-        `each: wrapper must be an element (not a fragment or text). Got ${typeof wrapper}.`,
-      )
+      throw new Error(`each: wrapper must be an element (not a fragment or text). Got ${typeof wrapper}.`)
     }
+
     w = wrapper
   }
 
   const existingChildren = Array.isArray(w.children) ? w.children : []
-  const allChildren = [...existingChildren, ...rows, template]
+  const allChildren = [...existingChildren, ...children, template]
+
   w.props['data-state-each'] = listId
   w.props['data-state-key'] = keyField
   w.props['children'] = allChildren

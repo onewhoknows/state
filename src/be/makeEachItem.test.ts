@@ -5,20 +5,20 @@ import { makeEachItem, makeTemplateEachItem } from './makeEachItem.ts'
 
 type Item = { id: string; name: string; count: number }
 
-describe('makeEachItem — row() snapshot', () => {
-  it('row() returns the item reference', () => {
+describe('makeEachItem — feEachItem() snapshot', () => {
+  it('feEachItem() returns the item reference', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item, 0)
-    expect(row()).toBe(item)
+    const feEachItem = makeEachItem('abc', item, 0)
+    expect(feEachItem()).toBe(item)
   })
 })
 
 describe('makeEachItem — field access', () => {
-  it('row(field) returns an EachField with correct __id', () => {
+  it('feEachItem(field) returns an EachField with correct __id', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item, 0)
+    const feEachItem = makeEachItem('abc', item, 0)
 
-    const field = row('name')
+    const field = feEachItem('name')
     expect(field.__kind).toBe('eachField')
     expect(field.__id).toBe('__each-item__:abc:name')
     expect(field.__eachItemKey).toBe('abc')
@@ -27,25 +27,25 @@ describe('makeEachItem — field access', () => {
 
   it('each field gets its own __id derived from the same key', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item, 0)
+    const feEachItem = makeEachItem('abc', item, 0)
 
-    expect(row('id').__id).toBe('__each-item__:abc:id')
-    expect(row('name').__id).toBe('__each-item__:abc:name')
-    expect(row('count').__id).toBe('__each-item__:abc:count')
+    expect(feEachItem('id').__id).toBe('__each-item__:abc:id')
+    expect(feEachItem('name').__id).toBe('__each-item__:abc:name')
+    expect(feEachItem('count').__id).toBe('__each-item__:abc:count')
   })
 
   it('field.get() returns the current value', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item, 0)
+    const feEachItem = makeEachItem('abc', item, 0)
 
-    expect(row('id').get()).toBe('abc')
-    expect(row('name').get()).toBe('Alice')
-    expect(row('count').get()).toBe(3)
+    expect(feEachItem('id').get()).toBe('abc')
+    expect(feEachItem('name').get()).toBe('Alice')
+    expect(feEachItem('count').get()).toBe(3)
   })
 
   it('field.subscribe returns a callable unsubscribe', () => {
-    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 0)
-    const unsub = row('name').subscribe(() => { })
+    const feEachItem = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 0)
+    const unsub = feEachItem('name').subscribe(() => { })
     expect(typeof unsub).toBe('function')
     expect(() => unsub()).not.toThrow()
   })
@@ -54,94 +54,94 @@ describe('makeEachItem — field access', () => {
 describe('makeEachItem — numeric key values', () => {
   it('works with numeric key values', () => {
     const item = { id: 42, name: 'Bob' }
-    const row = makeEachItem(42, item, 0)
-    expect(row('name').__id).toBe('__each-item__:42:name')
-    expect(row('name').__eachItemKey).toBe(42)
+    const feEachItem = makeEachItem(42, item, 0)
+    expect(feEachItem('name').__id).toBe('__each-item__:42:name')
+    expect(feEachItem('name').__eachItemKey).toBe(42)
   })
 })
 
 describe('makeEachItem — accessor metadata', () => {
-  it('exposes __kind "row" and __eachItemKey', () => {
-    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 0)
-    expect(row.__kind).toBe('row')
-    expect(row.__eachItemKey).toBe('abc')
+  it('exposes __kind "feEachItem" and __eachItemKey', () => {
+    const feEachItem = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 0)
+    expect(feEachItem.__kind).toBe('feEachItem')
+    expect(feEachItem.__eachItemKey).toBe('abc')
   })
 })
 
-describe('makeEachItem — _index', () => {
-  it('exposes _index on the accessor', () => {
-    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 5)
-    expect(row._index).toBe(5)
+describe('makeEachItem — __index', () => {
+  it('exposes __index on the accessor', () => {
+    const feEachItem = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 5)
+    expect(feEachItem.__index).toBe(5)
   })
 
-  it('exposes _index on each field', () => {
-    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 5)
-    expect(row('id')._index).toBe(5)
-    expect(row('name')._index).toBe(5)
-    expect(row('count')._index).toBe(5)
+  it('exposes __index on each field', () => {
+    const feEachItem = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 5)
+    expect(feEachItem('id').__index).toBe(5)
+    expect(feEachItem('name').__index).toBe(5)
+    expect(feEachItem('count').__index).toBe(5)
   })
 
-  it('handles _index 0', () => {
-    const row = makeEachItem('a', { id: 'a', name: 'A', count: 1 }, 0)
-    expect(row._index).toBe(0)
-    expect(row('name')._index).toBe(0)
+  it('handles __index 0', () => {
+    const feEachItem = makeEachItem('a', { id: 'a', name: 'A', count: 1 }, 0)
+    expect(feEachItem.__index).toBe(0)
+    expect(feEachItem('name').__index).toBe(0)
   })
 
-  it('works with numeric key + _index together', () => {
-    const row = makeEachItem(42, { id: 42, name: 'Bob' }, 7)
-    expect(row._index).toBe(7)
-    expect(row('name')._index).toBe(7)
-    expect(row('name').__eachItemKey).toBe(42)
+  it('works with numeric key + __index together', () => {
+    const feEachItem = makeEachItem(42, { id: 42, name: 'Bob' }, 7)
+    expect(feEachItem.__index).toBe(7)
+    expect(feEachItem('name').__index).toBe(7)
+    expect(feEachItem('name').__eachItemKey).toBe(42)
   })
 })
 
 describe('makeTemplateEachItem', () => {
   it('uses __KEY__ as the keyValue placeholder', () => {
-    const row = makeTemplateEachItem<Item>()
-    const field = row('name')
+    const feEachItem = makeTemplateEachItem<Item>()
+    const field = feEachItem('name')
     expect(field.__id).toBe('__each-item__:__KEY__:name')
     expect(field.__eachItemKey).toBe('__KEY__')
     expect(field.__field).toBe('name')
   })
 
   it('all template fields use __KEY__ placeholder', () => {
-    const row = makeTemplateEachItem<Item>()
-    expect(row('id').__id).toBe('__each-item__:__KEY__:id')
-    expect(row('name').__id).toBe('__each-item__:__KEY__:name')
-    expect(row('count').__id).toBe('__each-item__:__KEY__:count')
+    const feEachItem = makeTemplateEachItem<Item>()
+    expect(feEachItem('id').__id).toBe('__each-item__:__KEY__:id')
+    expect(feEachItem('name').__id).toBe('__each-item__:__KEY__:name')
+    expect(feEachItem('count').__id).toBe('__each-item__:__KEY__:count')
   })
 
   it('field.get() returns undefined (template placeholder)', () => {
-    const row = makeTemplateEachItem<Item>()
-    expect(row('name').get()).toBeUndefined()
+    const feEachItem = makeTemplateEachItem<Item>()
+    expect(feEachItem('name').get()).toBeUndefined()
   })
 
-  it('row() returns undefined for templates', () => {
-    const row = makeTemplateEachItem<Item>()
-    expect(row()).toBeUndefined()
+  it('feEachItem() returns undefined for templates', () => {
+    const feEachItem = makeTemplateEachItem<Item>()
+    expect(feEachItem()).toBeUndefined()
   })
 
-  it('exposes __kind "row" and __eachItemKey "__KEY__"', () => {
-    const row = makeTemplateEachItem<Item>()
-    expect(row.__kind).toBe('row')
-    expect(row.__eachItemKey).toBe('__KEY__')
+  it('exposes __kind "feEachItem" and __eachItemKey "__KEY__"', () => {
+    const feEachItem = makeTemplateEachItem<Item>()
+    expect(feEachItem.__kind).toBe('feEachItem')
+    expect(feEachItem.__eachItemKey).toBe('__KEY__')
   })
 
-  it('exposes _index = -1 on the accessor', () => {
-    const row = makeTemplateEachItem<Item>()
-    expect(row._index).toBe(-1)
+  it('exposes __index = -1 on the accessor', () => {
+    const feEachItem = makeTemplateEachItem<Item>()
+    expect(feEachItem.__index).toBe(-1)
   })
 
-  it('exposes _index = -1 on each field', () => {
-    const row = makeTemplateEachItem<Item>()
-    expect(row('id')._index).toBe(-1)
-    expect(row('name')._index).toBe(-1)
-    expect(row('count')._index).toBe(-1)
+  it('exposes __index = -1 on each field', () => {
+    const feEachItem = makeTemplateEachItem<Item>()
+    expect(feEachItem('id').__index).toBe(-1)
+    expect(feEachItem('name').__index).toBe(-1)
+    expect(feEachItem('count').__index).toBe(-1)
   })
 
   it('field.subscribe returns a callable unsubscribe', () => {
-    const row = makeTemplateEachItem<Item>()
-    const unsub = row('name').subscribe(() => { })
+    const feEachItem = makeTemplateEachItem<Item>()
+    const unsub = feEachItem('name').subscribe(() => { })
     expect(typeof unsub).toBe('function')
     expect(() => unsub()).not.toThrow()
   })

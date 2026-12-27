@@ -120,25 +120,25 @@ describe('wireSetAttribute — dynamic value', () => {
     expect(() => wireSetAttribute(el)).not.toThrow()
   })
 
-  it('registers with the each wrapper for row-field conditions (static value)', () => {
+  it('registers with the each wrapper for each-item-field conditions (static value)', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
       condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))
-    row.appendChild(el)
-    wrapper.appendChild(row)
+    child.appendChild(el)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -149,7 +149,7 @@ describe('wireSetAttribute — dynamic value', () => {
     expect(state.bindings.get('a')![0]!.field).toBe('isPositive')
   })
 
-  it('skips row-field condition when there is no enclosing wrapper', () => {
+  it('skips each-item-field condition when there is no enclosing wrapper', () => {
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
       condition: '__each-item__:a:isPositive',
@@ -161,19 +161,19 @@ describe('wireSetAttribute — dynamic value', () => {
     wireSetAttribute(el)  // no wrapper — no-op
   })
 
-  it('skips row-field condition when no each state exists', () => {
+  it('skips each-item-field condition when no each state exists', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
       condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))
-    row.appendChild(el)
-    wrapper.appendChild(row)
+    child.appendChild(el)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     wireSetAttribute(el)  // no setEachState
@@ -252,7 +252,7 @@ describe('wireSetAttribute — invalid payloads', () => {
     expect(() => wireSetAttribute(el)).not.toThrow()
   })
 
-  it('applies the row-field condition binding for both true and false', () => {
+  it('applies the each-item-field condition binding for both true and false', () => {
     const list = signal([{ id: 'a', isPositive: true }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -260,21 +260,21 @@ describe('wireSetAttribute — invalid payloads', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const el = document.createElement('div')
     el.setAttribute('data-state-attribute', JSON.stringify({
       condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     }))
-    row.appendChild(el)
-    wrapper.appendChild(row)
+    child.appendChild(el)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 

@@ -1,4 +1,5 @@
 // src/runtime/wire/wireEach/reconcileEachItems/checkOrderChanged.ts
+
 import type { EachState } from '../../../eachState.ts'
 
 export function checkOrderChanged(
@@ -7,7 +8,7 @@ export function checkOrderChanged(
 ): boolean {
   // Array/delta path: feEachItemOrder is the authoritative order.
   // Signal path: feEachItemOrder is undefined, so fall back to DOM order.
-  const currentOrder = state.feEachItemOrder ?? Array.from(state.feEachItems.keys())
+  const currentOrder = state.childrenOrder ?? Array.from(state.children.keys())
 
   if (currentOrder.length !== newList.length) return true
 

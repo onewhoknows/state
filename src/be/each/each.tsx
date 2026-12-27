@@ -2,9 +2,9 @@
 //
 // Server-side render for `each()`. Orchestrates:
 // 1. Validate keys (unique, non-null)
-// 2. Render each row with data-each-item attribute + `_index` on the accessor
-// 3. Render the template row (key = __KEY__ placeholder) in a <template>
-// 4. Build the wrapper with rows + template as children
+// 2. Render each child with data-each-item attribute + `_index` on the accessor
+// 3. Render the template child (key = __KEY__ placeholder) in a <template>
+// 4. Build the wrapper with children + template
 
 import type { Child } from 'hono/jsx'
 import { getId } from '../ids.ts'
@@ -32,9 +32,9 @@ export function each<T>(config: EachConfig<T>): Child {
     )
   })
 
-  // Template row runs with _index = -1 (sentinel). The template is a
+  // Template child runs with __index = -1 (sentinel). The template is a
   // blueprint — a move() call inside it should be a loud no-op rather than
-  // silently reordering row 0.
+  // silently reordering child 0.
   const templateContent = renderEachItem(
     render,
     makeTemplateEachItem<T>(),

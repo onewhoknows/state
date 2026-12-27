@@ -17,7 +17,7 @@ function freshState(
     listId: 'test.list',
     keyField: 'id',
     template,
-    feEachItems,
+    children: feEachItems,
     bindings: new Map(),
     lastItems: new Map(),
   }
@@ -62,7 +62,7 @@ describe('reorderEachItems — skips DOM mutations when order is unchanged', () 
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('does not call insertBefore when fragment-row order is unchanged', () => {
+  it('does not call insertBefore when fragment-each-item order is unchanged', () => {
     const wrapper = document.createElement('div')
     const a1 = makeItem('a')
     const a2 = makeItem('a')
@@ -225,7 +225,7 @@ describe('reorderEachItems — reorders when order changed', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
-  it('handles fragment rows (multiple elements per item)', () => {
+  it('handles fragment children (multiple elements per item)', () => {
     const wrapper = document.createElement('div')
     const a1 = makeItem('a')
     const a2 = makeItem('a')

@@ -21,12 +21,12 @@ export function reorderEachItems(
   if (!state.template) return
   const template = state.template
 
-  // Flatten the expected DOM element order (fragment rows produce multiple
+  // Flatten the expected DOM element order (fragment children produce multiple
   // elements per item)
   const expected: Element[] = []
   for (const item of newList) {
     const keyValue = String(item[state.keyField])
-    const elements = state.feEachItems.get(keyValue)
+    const elements = state.children.get(keyValue)
     if (!elements) continue
     expected.push(...elements)
   }

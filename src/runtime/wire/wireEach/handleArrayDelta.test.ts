@@ -26,16 +26,16 @@ function freshState(order: string[]): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map(),
-    feEachItemOrder: order,
+    children: new Map(),
+    childrenOrder: order,
     bindings: new Map(),
     lastItems: new Map(),
   }
 }
 
 describe('handleArrayDelta', () => {
-  it('returns early when feEachItemOrder is not set', () => {
-    const state: EachState = { listId: 'test', keyField: 'id', template: null, feEachItems: new Map(), bindings: new Map(), lastItems: new Map() }
+  it('returns early when childrenOrder is not set', () => {
+    const state: EachState = { listId: 'test', keyField: 'id', template: null, children: new Map(), bindings: new Map(), lastItems: new Map() }
     handleArrayDelta(document.createElement('div'), state, { kind: 'add', index: 0, item: { id: 'a' } })
     expect(addOneEachItem).not.toHaveBeenCalled()
   })

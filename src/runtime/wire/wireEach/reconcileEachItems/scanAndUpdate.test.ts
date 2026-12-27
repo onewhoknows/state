@@ -11,7 +11,7 @@ function freshState(): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map(),
+    children: new Map(),
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -22,7 +22,7 @@ describe('scanAndUpdate — matching items', () => {
   it('skips binding apply when item reference is unchanged (Object.is)', () => {
     const item = { id: 'a', name: 'Alice' }
     const state = freshState()
-    state.feEachItems.set('a', [document.createElement('div')])
+    state.children.set('a', [document.createElement('div')])
     state.lastItems.set('a', item)
     const apply = vi.fn()
     state.bindings.set('a', [{ field: 'name', apply }])
@@ -35,7 +35,7 @@ describe('scanAndUpdate — matching items', () => {
 
   it('applies bindings when item reference changed', () => {
     const state = freshState()
-    state.feEachItems.set('a', [document.createElement('div')])
+    state.children.set('a', [document.createElement('div')])
     state.lastItems.set('a', { id: 'a', name: 'Alice' })
     const apply = vi.fn()
     state.bindings.set('a', [{ field: 'name', apply }])
@@ -47,7 +47,7 @@ describe('scanAndUpdate — matching items', () => {
 
   it('skips bindings when none are registered for the key', () => {
     const state = freshState()
-    state.feEachItems.set('a', [document.createElement('div')])
+    state.children.set('a', [document.createElement('div')])
     state.lastItems.set('a', { id: 'a' })
 
     scanAndUpdate(state, [{ id: 'a', name: 'new' }])
@@ -58,7 +58,7 @@ describe('scanAndUpdate — matching items', () => {
 
   it('updates itemsByKey when present', () => {
     const state = freshState()
-    state.feEachItems.set('a', [document.createElement('div')])
+    state.children.set('a', [document.createElement('div')])
     state.lastItems.set('a', { id: 'a', n: 1 })
     const newItem = { id: 'a', n: 2 }
 
@@ -70,7 +70,7 @@ describe('scanAndUpdate — matching items', () => {
   it('skips itemsByKey update when itemsByKey is undefined', () => {
     const state = freshState()
     delete (state as { itemsByKey?: Map<string, unknown> }).itemsByKey
-    state.feEachItems.set('a', [document.createElement('div')])
+    state.children.set('a', [document.createElement('div')])
     state.lastItems.set('a', { id: 'a', n: 1 })
 
     expect(() => scanAndUpdate(state, [{ id: 'a', n: 2 }])).not.toThrow()
@@ -90,7 +90,7 @@ describe('scanAndUpdate — new items', () => {
 
   it('handles mixed existing + new items', () => {
     const state = freshState()
-    state.feEachItems.set('a', [document.createElement('div')])
+    state.children.set('a', [document.createElement('div')])
     state.lastItems.set('a', { id: 'a' })
 
     const result = scanAndUpdate(state, [{ id: 'a' }, { id: 'b' }])

@@ -9,10 +9,10 @@ export function moveOneEachItem(
   to: number,
   keyValue: string,
 ): void {
-  const order = state.feEachItemOrder
+  const order = state.childrenOrder
   if (!order) return
 
-  const elements = state.feEachItems.get(keyValue)
+  const elements = state.children.get(keyValue)
   if (!elements) return
 
   // Update order — splice out then in at target
@@ -22,7 +22,7 @@ export function moveOneEachItem(
   // Update DOM — insert before element at target+1 (or template if at end)
   const referenceKey = order[to + 1]
   const referenceEl = referenceKey
-    ? state.feEachItems.get(referenceKey)?.[0] ?? state.template
+    ? state.children.get(referenceKey)?.[0] ?? state.template
     : state.template
 
   for (const el of elements) {

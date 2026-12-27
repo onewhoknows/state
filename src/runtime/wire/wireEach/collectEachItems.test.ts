@@ -29,7 +29,7 @@ describe('collectEachItems', () => {
     expect(result.get('b')).toEqual([b])
   })
 
-  it('groups multiple elements under the same key (fragment rows)', () => {
+  it('groups multiple elements under the same key (fragment children)', () => {
     const wrapper = document.createElement('div')
     const a1 = document.createElement('div')
     a1.setAttribute('data-each-item', 'a')
@@ -55,7 +55,7 @@ describe('collectEachItems', () => {
     expect(result.get('a')).toEqual([a])
   })
 
-  it('skips template rows (data-each-item="__KEY__")', () => {
+  it('skips template children (data-each-item="__KEY__")', () => {
     const wrapper = document.createElement('div')
     const templateRow = document.createElement('div')
     templateRow.setAttribute('data-each-item', '__KEY__')

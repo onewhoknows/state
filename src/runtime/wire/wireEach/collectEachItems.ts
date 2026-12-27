@@ -5,9 +5,9 @@
 //
 // - Elements without data-each-item are skipped (not each items — could be
 //   a template element, a header, other content).
-// - The template row itself (data-each-item="__KEY__") is skipped — it's a
+// - The template child itself (data-each-item="__KEY__") is skipped — it's a
 //   placeholder clone, not an actual item.
-// - Fragment rows produce multiple elements per key — all grouped under the
+// - Fragment children produce multiple elements per key — all grouped under the
 //   same key, preserving document order.
 
 const EACH_ITEM_ATTR = 'data-each-item'

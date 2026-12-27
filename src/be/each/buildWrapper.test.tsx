@@ -18,14 +18,14 @@ describe('buildWrapper — default wrapper', () => {
     expect(vnode.props['data-state-key']).toBe('id')
   })
 
-  it('combines rows + template as children', () => {
-    const row1 = <div />
-    const row2 = <span />
+  it('combines each items + template as children', () => {
+    const eachItem1 = <div />
+    const eachItem2 = <span />
     const template = <template data-each-template="" />
-    const vnode = buildWrapper(undefined, 'test.list', 'id', [row1, row2], template) as any
+    const vnode = buildWrapper(undefined, 'test.list', 'id', [eachItem1, eachItem2], template) as any
     expect(vnode.children).toHaveLength(3)
-    expect(vnode.children[0]).toBe(row1)
-    expect(vnode.children[1]).toBe(row2)
+    expect(vnode.children[0]).toBe(eachItem1)
+    expect(vnode.children[1]).toBe(eachItem2)
     expect(vnode.children[2]).toBe(template)
   })
 })
@@ -33,8 +33,8 @@ describe('buildWrapper — default wrapper', () => {
 describe('buildWrapper — user wrapper', () => {
   it('uses the user-provided wrapper element', () => {
     const template = <template data-each-template="" />
-    const userWrapper = <ul id="my-list" class="list-class" />
-    const vnode = buildWrapper(userWrapper, 'test.list', 'id', [], template) as any
+    const wrapper = <ul id="my-list" class="list-class" />
+    const vnode = buildWrapper(wrapper, 'test.list', 'id', [], template) as any
     expect(vnode.tag).toBe('ul')
     expect(vnode.props['id']).toBe('my-list')
     expect(vnode.props['class']).toBe('list-class')
@@ -44,21 +44,21 @@ describe('buildWrapper — user wrapper', () => {
 
   it('preserves existing children of the user wrapper', () => {
     const template = <template data-each-template="" />
-    const userWrapper = <ul><li class="header">Header</li></ul>
-    const row = <li class="row" />
-    const vnode = buildWrapper(userWrapper, 'test.list', 'id', [row], template) as any
+    const wrapper = <ul><li class="header">Header</li></ul>
+    const eachItem = <li class="item" />
+    const vnode = buildWrapper(wrapper, 'test.list', 'id', [eachItem], template) as any
     expect(vnode.children).toHaveLength(3)
     expect(vnode.children[0].props['class']).toBe('header')
-    expect(vnode.children[1]).toBe(row)
+    expect(vnode.children[1]).toBe(eachItem)
   })
 
   it('handles user wrapper with no existing children', () => {
     const template = <template data-each-template="" />
-    const userWrapper = <ul />
-    const row = <li />
-    const vnode = buildWrapper(userWrapper, 'test.list', 'id', [row], template) as any
+    const wrapper = <ul />
+    const child = <li />
+    const vnode = buildWrapper(wrapper, 'test.list', 'id', [child], template) as any
     expect(vnode.children).toHaveLength(2)
-    expect(vnode.children[0]).toBe(row)
+    expect(vnode.children[0]).toBe(child)
     expect(vnode.children[1]).toBe(template)
   })
 
@@ -71,10 +71,10 @@ describe('buildWrapper — user wrapper', () => {
       key: undefined,
       isEscaped: true,
     }
-    const row = <li />
-    const vnode = buildWrapper(fakeWrapper as any, 'test.list', 'id', [row], template) as any
+    const child = <li />
+    const vnode = buildWrapper(fakeWrapper as any, 'test.list', 'id', [child], template) as any
     expect(vnode.children).toHaveLength(2)
-    expect(vnode.children[0]).toBe(row)
+    expect(vnode.children[0]).toBe(child)
     expect(vnode.children[1]).toBe(template)
   })
 })

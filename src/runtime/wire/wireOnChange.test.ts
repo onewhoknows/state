@@ -20,17 +20,17 @@ function setupRow(el: Element, keyValue: string): Element {
   wrapper.setAttribute('data-state-each', 'test.list')
   wrapper.setAttribute('data-state-key', 'id')
 
-  const row = document.createElement('div')
-  row.setAttribute('data-each-item', keyValue)
-  row.appendChild(el)
-  wrapper.appendChild(row)
+  const child = document.createElement('div')
+  child.setAttribute('data-each-item', keyValue)
+  child.appendChild(el)
+  wrapper.appendChild(child)
   document.body.appendChild(wrapper)
 
   setEachState(wrapper, {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map([[keyValue, [row]]]),
+    children: new Map([[keyValue, [child]]]),
     bindings: new Map(),
     lastItems: new Map(),
   })
@@ -124,8 +124,8 @@ describe('wireOnChange — basic', () => {
   })
 })
 
-describe('wireOnChange — args', () => {
-  it('passes args object into ctx.args', () => {
+describe('wireOnChange — beArgs', () => {
+  it('passes beArgs object into ctx.beArgs', () => {
     const handler = vi.fn()
     const a = Object.assign(changeListener(handler), { __id: 'calc.title' } as const)
     register({ title: a })
@@ -133,7 +133,7 @@ describe('wireOnChange — args', () => {
     const el = document.createElement('div')
     el.setAttribute(
       'data-state-on-change',
-      JSON.stringify({ id: 'calc.title', args: { prefix: 'Total:', suffix: '!' } }),
+      JSON.stringify({ id: 'calc.title', beArgs: { prefix: 'Total:', suffix: '!' } }),
     )
     wireOnChange(el)
 
@@ -141,13 +141,13 @@ describe('wireOnChange — args', () => {
     expect(ctx.beArgs).toEqual({ prefix: 'Total:', suffix: '!' })
   })
 
-  it('falls back to {} when args is an array (defensive)', () => {
+  it('falls back to {} when beArgs is an array (defensive)', () => {
     const handler = vi.fn()
     const a = Object.assign(changeListener(handler), { __id: 'calc.title' } as const)
     register({ title: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title', args: ['old'] }))
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title', beArgs: ['old'] }))
     wireOnChange(el)
 
     const ctx = handler.mock.calls[0]![0] as ChangeContext
@@ -155,8 +155,8 @@ describe('wireOnChange — args', () => {
   })
 })
 
-describe('wireOnChange — row support', () => {
-  it('resolves the current row item via ctx.row', () => {
+describe('wireOnChange — feEachItem support', () => {
+  it('resolves the current feEachItem item via ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice', sum: 5 }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -166,7 +166,7 @@ describe('wireOnChange — row support', () => {
     register({ log: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', row: true }))
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', feEachItem: true }))
     setupRow(el, 'a')
 
     wireOnChange(el)
@@ -176,7 +176,7 @@ describe('wireOnChange — row support', () => {
     expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice', sum: 5 })
   })
 
-  it('passes args object alongside row', () => {
+  it('passes beArgs object alongside feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -186,7 +186,7 @@ describe('wireOnChange — row support', () => {
     register({ log: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', row: true, args: { prefix: 'Hi' } }))
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', feEachItem: true, beArgs: { prefix: 'Hi' } }))
     setupRow(el, 'a')
 
     wireOnChange(el)
@@ -196,13 +196,13 @@ describe('wireOnChange — row support', () => {
     expect(ctx.beArgs).toEqual({ prefix: 'Hi' })
   })
 
-  it('sets row to undefined when no enclosing row exists', () => {
+  it('sets feEachItem to undefined when no enclosing feEachItem exists', () => {
     const handler = vi.fn()
     const a = Object.assign(changeListener(handler), { __id: 'test.log' } as const)
     register({ log: a })
 
     const el = document.createElement('div')
-    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', row: true }))
+    el.setAttribute('data-state-on-change', JSON.stringify({ id: 'test.log', feEachItem: true }))
     document.body.appendChild(el)
 
     wireOnChange(el)

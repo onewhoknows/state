@@ -1,7 +1,7 @@
 // src/be/onMount.test.ts
 
-import { describe, it, expect } from 'vitest'
 import { onMount } from './onMount.ts'
+import { describe, it, expect } from 'vitest'
 import { mountListener } from '../fe/mountListener.ts'
 import type { MountContext, Action, EachItemAccessor } from '../types.ts'
 
@@ -14,7 +14,7 @@ function mockMountAction<A extends Record<string, unknown> = Record<string, unkn
   >
 }
 
-function mockRowMountAction<T, A extends Record<string, unknown> = Record<string, unknown>>(
+function mockFeEachItemMountAction<T, A extends Record<string, unknown> = Record<string, unknown>>(
   id: string,
 ): Action<[MountContext<Element, T, A>], void> {
   return { __kind: 'action', __id: id } as unknown as Action<
@@ -23,8 +23,8 @@ function mockRowMountAction<T, A extends Record<string, unknown> = Record<string
   >
 }
 
-function mockRow<T>(key: string): EachItemAccessor<T> {
-  const row = ((field?: keyof T): unknown => {
+function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
+  const feEachItem = ((field?: keyof T): unknown => {
     if (field === undefined) return undefined
     return {
       __kind: 'eachField',
@@ -35,40 +35,40 @@ function mockRow<T>(key: string): EachItemAccessor<T> {
       subscribe: () => () => { },
     }
   }) as unknown as EachItemAccessor<T>
-  Object.assign(row, { __kind: 'row', __eachItemKey: key })
-  return row
+  Object.assign(feEachItem, { __kind: 'feEachItem', __eachItemKey: key })
+  return feEachItem
 }
 
 describe('onMount', () => {
-  it('emits data-state-on-mount with a JSON payload (id + empty args)', () => {
+  it('emits data-state-on-mount with a JSON payload (id + empty beArgs)', () => {
     expect(onMount(mockMountAction('calc.install')))
       .toEqual({
-        'data-state-on-mount': JSON.stringify({ id: 'calc.install', args: {} }),
+        'data-state-on-mount': JSON.stringify({ id: 'calc.install', beArgs: {} }),
       })
   })
 
-  it('emits args as an object when provided', () => {
+  it('emits beArgs as an object when provided', () => {
     expect(
       onMount(mockMountAction<{ foo: string }>('calc.install'), {
-        args: { foo: 'hello' },
+        beArgs: { foo: 'hello' },
       }),
     ).toEqual({
       'data-state-on-mount': JSON.stringify({
         id: 'calc.install',
-        args: { foo: 'hello' },
+        beArgs: { foo: 'hello' },
       }),
     })
   })
 
-  it('emits multiple args in the object', () => {
+  it('emits multiple beArgs in the object', () => {
     expect(
       onMount(mockMountAction<{ a: string; b: number }>('calc.install'), {
-        args: { a: 'hello', b: 42 },
+        beArgs: { a: 'hello', b: 42 },
       }),
     ).toEqual({
       'data-state-on-mount': JSON.stringify({
         id: 'calc.install',
-        args: { a: 'hello', b: 42 },
+        beArgs: { a: 'hello', b: 42 },
       }),
     })
   })
@@ -83,60 +83,60 @@ describe('onMount', () => {
     expect(() => onMount(raw)).toThrow(/onMount.*@onewhoknows\/state\/compiled/)
   })
 
-  it('emits row: true when row is provided', () => {
-    const act = mockRowMountAction<{ id: string }>('calc.install')
-    const row = mockRow<{ id: string }>('abc')
-    const result = onMount(act, { row })
+  it('emits feEachItem: true when feEachItem is provided', () => {
+    const act = mockFeEachItemMountAction<{ id: string }>('calc.install')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    const result = onMount(act, { feEachItem })
     const payload = JSON.parse(
       (result as { 'data-state-on-mount': string })['data-state-on-mount'],
     )
-    expect(payload.row).toBe(true)
+    expect(payload.feEachItem).toBe(true)
     expect(payload.id).toBe('calc.install')
-    expect(payload.args).toEqual({})
+    expect(payload.beArgs).toEqual({})
   })
 
-  it('emits row: true alongside args object', () => {
-    const act = mockRowMountAction<{ id: string }, { extra: string }>('calc.install')
-    const row = mockRow<{ id: string }>('abc')
-    const result = onMount(act, { row, args: { extra: 'hello' } })
+  it('emits feEachItem: true alongside beArgs object', () => {
+    const act = mockFeEachItemMountAction<{ id: string }, { extra: string }>('calc.install')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    const result = onMount(act, { feEachItem, beArgs: { extra: 'hello' } })
     const payload = JSON.parse(
       (result as { 'data-state-on-mount': string })['data-state-on-mount'],
     )
-    expect(payload.row).toBe(true)
-    expect(payload.args).toEqual({ extra: 'hello' })
+    expect(payload.feEachItem).toBe(true)
+    expect(payload.beArgs).toEqual({ extra: 'hello' })
   })
 
   it('rejects mountListener without matching spec (compile-time)', () => {
     const act = Object.assign(mountListener(() => { }), { __id: 'test.install' } as const)
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onMount(act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onMount(act, { feEachItem })).not.toThrow()
   })
 
-  it('rejects mountListener with mismatched row type (compile-time)', () => {
+  it('rejects mountListener with mismatched child type (compile-time)', () => {
     const act = Object.assign(
-      mountListener<{ row: { wrong: number } }>(() => { }),
+      mountListener<{ feEachItem: { wrong: number } }>(() => { }),
       { __id: 'test.install' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    // @ts-expect-error — row type mismatch
-    expect(() => onMount(act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    // @ts-expect-error — child type mismatch
+    expect(() => onMount(act, { feEachItem })).not.toThrow()
   })
 
   it('accepts mountListener with matching row spec', () => {
     const act = Object.assign(
-      mountListener<{ row: { id: string } }>(() => { }),
+      mountListener<{ feEachItem: { id: string } }>(() => { }),
       { __id: 'test.install' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onMount(act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onMount(act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts mountListener with row + args spec', () => {
+  it('accepts mountListener with feEachItem + beArgs spec', () => {
     const act = Object.assign(
-      mountListener<{ row: { id: string }; args: { extra: string } }>(() => { }),
+      mountListener<{ feEachItem: { id: string }; beArgs: { extra: string } }>(() => { }),
       { __id: 'test.install' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onMount(act, { row, args: { extra: 'hi' } })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onMount(act, { feEachItem, beArgs: { extra: 'hi' } })).not.toThrow()
   })
 })

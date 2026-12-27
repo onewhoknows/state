@@ -1020,23 +1020,23 @@ function registerEachBinding(state2, keyValue, field, apply) {
   list.push({ field, apply });
 }
 
-// src/runtime/wire/resolveRowFromElement.ts
-function resolveRowFromElement(el) {
-  const rowEl = el.closest("[data-each-item]");
-  if (!rowEl) return void 0;
-  const rowKey = rowEl.getAttribute("data-each-item");
-  if (!rowKey) return void 0;
+// src/runtime/wire/getAnEachItem.ts
+function getAnEachItem(el) {
+  const childEl = el.closest("[data-each-item]");
+  if (!childEl) return void 0;
+  const childKey = childEl.getAttribute("data-each-item");
+  if (!childKey) return void 0;
   const wrapper = el.closest("[data-state-each]");
   if (!wrapper) return void 0;
   const state2 = getEachState(wrapper);
   if (!state2) return void 0;
   if (state2.itemsByKey && state2.itemsByKey.size > 0) {
-    return state2.itemsByKey.get(rowKey);
+    return state2.itemsByKey.get(childKey);
   }
   const listSignal = lookup(state2.listId);
   if (!listSignal || listSignal.__kind !== "signal") return void 0;
   const list = listSignal.get();
-  return list.find((item) => String(item[state2.keyField]) === rowKey);
+  return list.find((item) => String(item[state2.keyField]) === childKey);
 }
 
 // src/runtime/wire/wireOnChange.ts
@@ -1057,12 +1057,12 @@ function wireOnChange(el) {
   if (typeof payload.id !== "string") return;
   const action = lookup(payload.id);
   if (!action || action.__kind !== "action") return;
-  const rawArgs = payload.args;
+  const rawArgs = payload.beArgs;
   const actionArgs = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs : {};
-  const hasRow = payload.row === true;
-  let row = void 0;
-  if (hasRow) {
-    row = resolveRowFromElement(el);
+  const hasChild = payload.feEachItem === true;
+  let child = void 0;
+  if (hasChild) {
+    child = getAnEachItem(el);
   }
   const domCtx = makeDomContext(el);
   const ctx = {
@@ -1071,7 +1071,7 @@ function wireOnChange(el) {
     html: domCtx.html,
     body: domCtx.body,
     el,
-    feEachItem: row,
+    feEachItem: child,
     beArgs: actionArgs,
     __isChangeContext: true
   };
@@ -1325,11 +1325,11 @@ function wireModel(el) {
   });
 }
 
-// src/runtime/wire/wireOnEvent/resolveCurrentRowItem.ts
-function resolveCurrentRowItem(e) {
+// src/runtime/wire/wireOnEvent/getCurrentEachItem.ts
+function getCurrentEachItem(e) {
   const currentTarget = e.currentTarget;
   if (!currentTarget) return void 0;
-  return resolveRowFromElement(currentTarget);
+  return getAnEachItem(currentTarget);
 }
 
 // src/runtime/wire/wireOnEvent/wireOnEvent.ts
@@ -1361,7 +1361,7 @@ function wireOnEvent(el) {
       if (!action || action.__kind !== "action") return;
       let feEachItem = void 0;
       if (hasFeEachItem) {
-        feEachItem = resolveCurrentRowItem(e);
+        feEachItem = getCurrentEachItem(e);
         if (feEachItem === void 0) return;
       }
       const domCtx = makeDomContext(el);
@@ -1438,7 +1438,7 @@ function wireOnMount(el) {
   const hasRow = payload.feEachItem === true;
   let feEachItem = void 0;
   if (hasRow) {
-    feEachItem = resolveRowFromElement(el);
+    feEachItem = getAnEachItem(el);
     if (feEachItem === void 0) return;
   }
   const domCtx = makeDomContext(el);
@@ -1462,7 +1462,7 @@ function reorderEachItems(wrapper, state2, newList) {
   const expected = [];
   for (const item of newList) {
     const keyValue = String(item[state2.keyField]);
-    const elements = state2.feEachItems.get(keyValue);
+    const elements = state2.children.get(keyValue);
     if (!elements) continue;
     expected.push(...elements);
   }
@@ -1483,7 +1483,7 @@ function scanAndUpdate(state2, newList) {
   for (const item of newList) {
     const keyValue = String(item[state2.keyField]);
     newKeys.add(keyValue);
-    if (state2.feEachItems.has(keyValue)) {
+    if (state2.children.has(keyValue)) {
       matched++;
       const oldItem = state2.lastItems.get(keyValue);
       if (Object.is(oldItem, item)) continue;
@@ -1504,8 +1504,8 @@ function scanAndUpdate(state2, newList) {
 
 // src/runtime/wire/wireEach/reconcileEachItems/removeOrphans.ts
 function removeOrphans(state2, newKeys, matched) {
-  if (matched >= state2.feEachItems.size) return;
-  for (const [keyValue, elements] of state2.feEachItems) {
+  if (matched >= state2.children.size) return;
+  for (const [keyValue, elements] of state2.children) {
     if (newKeys.has(keyValue)) continue;
     for (const el of elements) {
       if (el.childElementCount > 0) {
@@ -1516,7 +1516,7 @@ function removeOrphans(state2, newKeys, matched) {
       }
       el.remove();
     }
-    state2.feEachItems.delete(keyValue);
+    state2.children.delete(keyValue);
     state2.bindings.delete(keyValue);
     state2.lastItems.delete(keyValue);
     state2.itemsByKey?.delete(keyValue);
@@ -1556,7 +1556,7 @@ function addNew(wrapper, state2, toAdd) {
     for (const el of elements) {
       wrapper.insertBefore(el, template);
     }
-    state2.feEachItems.set(keyValue, elements);
+    state2.children.set(keyValue, elements);
     for (const el of elements) wireTree(el);
     state2.lastItems.set(keyValue, item);
     state2.itemsByKey?.set(keyValue, item);
@@ -1571,7 +1571,7 @@ function addNew(wrapper, state2, toAdd) {
 
 // src/runtime/wire/wireEach/reconcileEachItems/checkOrderChanged.ts
 function checkOrderChanged(state2, newList) {
-  const currentOrder = state2.feEachItemOrder ?? Array.from(state2.feEachItems.keys());
+  const currentOrder = state2.childrenOrder ?? Array.from(state2.children.keys());
   if (currentOrder.length !== newList.length) return true;
   for (let i = 0; i < newList.length; i++) {
     if (currentOrder[i] !== String(newList[i][state2.keyField])) return true;
@@ -1584,10 +1584,10 @@ function reconcileEachItems(wrapper, state2, newList) {
   const { newKeys, toAdd, matched } = scanAndUpdate(state2, newList);
   removeOrphans(state2, newKeys, matched);
   addNew(wrapper, state2, toAdd);
-  if (state2.feEachItemOrder) {
-    state2.feEachItemOrder.length = 0;
+  if (state2.childrenOrder) {
+    state2.childrenOrder.length = 0;
     for (const item of newList) {
-      state2.feEachItemOrder.push(String(item[state2.keyField]));
+      state2.childrenOrder.push(String(item[state2.keyField]));
     }
   }
   const orderChanged = checkOrderChanged(state2, newList);
@@ -1623,27 +1623,6 @@ function collectEachItems(wrapper) {
   return eachItems;
 }
 
-// src/runtime/wire/wireEach/subscribeSkipFirst.ts
-function subscribeSkipFirst(signal2, callback) {
-  let isFirst = true;
-  return signal2.subscribe((v) => {
-    if (isFirst) {
-      isFirst = false;
-      return;
-    }
-    callback(v);
-  });
-}
-
-// src/runtime/wire/wireEach/primeEachStateFromList.ts
-function primeEachStateFromList(state2, initialList) {
-  for (const item of initialList) {
-    const keyValue = String(item[state2.keyField]);
-    state2.lastItems.set(keyValue, item);
-    state2.itemsByKey.set(keyValue, item);
-  }
-}
-
 // src/runtime/wire/wireEach/findTemplateInChildren.ts
 var TEMPLATE_ATTR = "data-each-template";
 function findTemplateInChildren(wrapper) {
@@ -1655,20 +1634,29 @@ function findTemplateInChildren(wrapper) {
   return null;
 }
 
+// src/runtime/wire/wireEach/primeEachStateFromList.ts
+function primeEachStateFromList(state2, initialList) {
+  for (const item of initialList) {
+    const keyValue = String(item[state2.keyField]);
+    state2.lastItems.set(keyValue, item);
+    state2.itemsByKey.set(keyValue, item);
+  }
+}
+
 // src/runtime/wire/wireEach/addOneEachItem.ts
 function addOneEachItem(wrapper, state2, item, index, keyValue) {
-  const order = state2.feEachItemOrder;
+  const order = state2.childrenOrder;
   if (!order || !state2.template) return;
   const template = state2.template;
   const elements = cloneTemplateEachItem(template, keyValue);
   if (elements.length === 0) return;
   const existingKey = order[index];
-  const referenceEl = existingKey ? state2.feEachItems.get(existingKey)?.[0] ?? template : template;
+  const referenceEl = existingKey ? state2.children.get(existingKey)?.[0] ?? template : template;
   for (const el of elements) {
     wrapper.insertBefore(el, referenceEl);
   }
   order.splice(index, 0, keyValue);
-  state2.feEachItems.set(keyValue, elements);
+  state2.children.set(keyValue, elements);
   state2.lastItems.set(keyValue, item);
   state2.itemsByKey?.set(keyValue, item);
   for (const el of elements) wireTree(el);
@@ -1682,9 +1670,9 @@ function addOneEachItem(wrapper, state2, item, index, keyValue) {
 
 // src/runtime/wire/wireEach/removeOneEachItem.ts
 function removeOneEachItem(state2, index, keyValue) {
-  const order = state2.feEachItemOrder;
+  const order = state2.childrenOrder;
   if (!order) return;
-  const elements = state2.feEachItems.get(keyValue);
+  const elements = state2.children.get(keyValue);
   if (!elements) return;
   for (const el of elements) {
     if (el.childElementCount > 0) {
@@ -1696,7 +1684,7 @@ function removeOneEachItem(state2, index, keyValue) {
     el.remove();
   }
   order.splice(index, 1);
-  state2.feEachItems.delete(keyValue);
+  state2.children.delete(keyValue);
   state2.bindings.delete(keyValue);
   state2.lastItems.delete(keyValue);
   state2.itemsByKey?.delete(keyValue);
@@ -1718,14 +1706,14 @@ function updateOneEachItem(state2, keyValue, item) {
 
 // src/runtime/wire/wireEach/moveOneEachItem.ts
 function moveOneEachItem(wrapper, state2, from, to, keyValue) {
-  const order = state2.feEachItemOrder;
+  const order = state2.childrenOrder;
   if (!order) return;
-  const elements = state2.feEachItems.get(keyValue);
+  const elements = state2.children.get(keyValue);
   if (!elements) return;
   order.splice(from, 1);
   order.splice(to, 0, keyValue);
   const referenceKey = order[to + 1];
-  const referenceEl = referenceKey ? state2.feEachItems.get(referenceKey)?.[0] ?? state2.template : state2.template;
+  const referenceEl = referenceKey ? state2.children.get(referenceKey)?.[0] ?? state2.template : state2.template;
   for (const el of elements) {
     wrapper.insertBefore(el, referenceEl ?? null);
   }
@@ -1733,7 +1721,7 @@ function moveOneEachItem(wrapper, state2, from, to, keyValue) {
 
 // src/runtime/wire/wireEach/handleArrayDelta.ts
 function handleArrayDelta(wrapper, state2, delta) {
-  const order = state2.feEachItemOrder;
+  const order = state2.childrenOrder;
   if (!order) return;
   switch (delta.kind) {
     case "add": {
@@ -1777,8 +1765,8 @@ function wireEachFromArray(wrapper, listSignal, listId, keyField) {
     listId,
     keyField,
     template,
-    feEachItems,
-    feEachItemOrder,
+    children: feEachItems,
+    childrenOrder: feEachItemOrder,
     bindings: /* @__PURE__ */ new Map(),
     lastItems: /* @__PURE__ */ new Map(),
     itemsByKey: /* @__PURE__ */ new Map()
@@ -1797,9 +1785,21 @@ function wireEachFromArray(wrapper, listSignal, listId, keyField) {
   });
 }
 
+// src/runtime/wire/wireEach/subscribeSkipFirst.ts
+function subscribeSkipFirst(signal2, callback) {
+  let isFirst = true;
+  return signal2.subscribe((v) => {
+    if (isFirst) {
+      isFirst = false;
+      return;
+    }
+    callback(v);
+  });
+}
+
 // src/runtime/wire/wireEach/wireEach.ts
-var EACH_ATTR = "data-state-each";
 var KEY_ATTR = "data-state-key";
+var EACH_ATTR = "data-state-each";
 function wireEach(wrapper) {
   const listId = wrapper.getAttribute(EACH_ATTR);
   const keyField = wrapper.getAttribute(KEY_ATTR);
@@ -1819,14 +1819,16 @@ function wireEach(wrapper) {
     listId,
     keyField,
     template,
-    feEachItems,
+    children: feEachItems,
     bindings: /* @__PURE__ */ new Map(),
     lastItems: /* @__PURE__ */ new Map(),
     itemsByKey: /* @__PURE__ */ new Map()
   };
   setEachState(wrapper, state2);
   for (const elements of feEachItems.values()) {
-    for (const rowEl of elements) wireTree(rowEl);
+    for (const el of elements) {
+      wireTree(el);
+    }
   }
   const initialList = listSignal.get();
   primeEachStateFromList(state2, initialList);

@@ -15,7 +15,7 @@ export function addOneEachItem(
   index: number,
   keyValue: string,
 ): void {
-  const order = state.feEachItemOrder
+  const order = state.childrenOrder
   if (!order || !state.template) return
 
   const template = state.template
@@ -26,7 +26,7 @@ export function addOneEachItem(
   // the template if we're appending at the end.
   const existingKey = order[index]
   const referenceEl = existingKey
-    ? state.feEachItems.get(existingKey)?.[0] ?? template
+    ? state.children.get(existingKey)?.[0] ?? template
     : template
 
   for (const el of elements) {
@@ -35,7 +35,7 @@ export function addOneEachItem(
 
   // Update order + maps
   order.splice(index, 0, keyValue)
-  state.feEachItems.set(keyValue, elements)
+  state.children.set(keyValue, elements)
   state.lastItems.set(keyValue, item)
   state.itemsByKey?.set(keyValue, item)
 

@@ -29,7 +29,7 @@ function setupRow(button: HTMLButtonElement, keyValue: string): Element {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map([[keyValue, [feEachItem]]]),
+    children: new Map([[keyValue, [feEachItem]]]),
     bindings: new Map(),
     lastItems: new Map(),
   })

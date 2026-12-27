@@ -16,7 +16,7 @@ function mockListener(
   >
 }
 
-function mockRowListener<T>(
+function mockFeEachItemListener<T>(
   id: string,
 ): Action<[ChangeContext<Element, T, Record<string, unknown>>], void> {
   return { __kind: 'action', __id: id } as unknown as Action<
@@ -25,8 +25,8 @@ function mockRowListener<T>(
   >
 }
 
-function mockRow<T>(key: string): EachItemAccessor<T> {
-  const row = ((field?: keyof T): unknown => {
+function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
+  const feEachItem = ((field?: keyof T): unknown => {
     if (field === undefined) return undefined
     return {
       __kind: 'eachField',
@@ -37,14 +37,14 @@ function mockRow<T>(key: string): EachItemAccessor<T> {
       subscribe: () => () => { },
     }
   }) as unknown as EachItemAccessor<T>
-  Object.assign(row, { __kind: 'row', __eachItemKey: key })
-  return row
+  Object.assign(feEachItem, { __kind: 'feEachItem', __eachItemKey: key })
+  return feEachItem
 }
 
 // ─── tests ───────────────────────────────────────────────────────────
 
 describe('onChange', () => {
-  it('emits JSON payload with listener id (no row, no args)', () => {
+  it('emits JSON payload with listener id (no feEachItem, no beArgs)', () => {
     const listener = mockListener('calculator.titleUpdate')
     const result = onChange(listener)
     const parsed = JSON.parse(
@@ -63,81 +63,81 @@ describe('onChange', () => {
     expect(() => onChange(raw)).toThrow(/onChange.*@onewhoknows\/state\/compiled/)
   })
 
-  it('emits row: true when row is provided', () => {
-    const listener = mockRowListener<{ id: string }>('calc.log')
-    const row = mockRow<{ id: string }>('abc')
-    const result = onChange(listener, { row })
+  it('emits feEachItem: true when feEachItem is provided', () => {
+    const listener = mockFeEachItemListener<{ id: string }>('calc.log')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    const result = onChange(listener, { feEachItem })
     const parsed = JSON.parse(
       (result as { 'data-state-on-change': string })['data-state-on-change'],
     )
     expect(parsed.id).toBe('calc.log')
-    expect(parsed.row).toBe(true)
+    expect(parsed.feEachItem).toBe(true)
   })
 
-  it('emits args as an object when provided', () => {
+  it('emits beArgs as an object when provided', () => {
     const listener = mockListener('calc.log')
-    const result = onChange(listener, { args: { greeting: 'hello', count: 42 } })
+    const result = onChange(listener, { beArgs: { greeting: 'hello', count: 42 } })
     const parsed = JSON.parse(
       (result as { 'data-state-on-change': string })['data-state-on-change'],
     )
-    expect(parsed.args).toEqual({ greeting: 'hello', count: 42 })
+    expect(parsed.beArgs).toEqual({ greeting: 'hello', count: 42 })
   })
 
-  it('omits args when empty object', () => {
+  it('omits beArgs when empty object', () => {
     const listener = mockListener('calc.log')
-    const result = onChange(listener, { args: {} })
+    const result = onChange(listener, { beArgs: {} })
     const parsed = JSON.parse(
       (result as { 'data-state-on-change': string })['data-state-on-change'],
     )
-    expect('args' in parsed).toBe(false)
+    expect('beArgs' in parsed).toBe(false)
   })
 
-  it('emits row: true alongside args', () => {
-    const listener = mockRowListener<{ id: string }>('calc.log')
-    const row = mockRow<{ id: string }>('abc')
+  it('emits feEachItem: true alongside beArgs', () => {
+    const listener = mockFeEachItemListener<{ id: string }>('calc.log')
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
     const result = onChange(listener, {
-      row,
-      args: { prefix: 'Total:', suffix: '!' },
+      feEachItem,
+      beArgs: { prefix: 'Total:', suffix: '!' },
     })
     const parsed = JSON.parse(
       (result as { 'data-state-on-change': string })['data-state-on-change'],
     )
-    expect(parsed.row).toBe(true)
-    expect(parsed.args).toEqual({ prefix: 'Total:', suffix: '!' })
+    expect(parsed.feEachItem).toBe(true)
+    expect(parsed.beArgs).toEqual({ prefix: 'Total:', suffix: '!' })
   })
 
-  it('accepts changeListener with matching row spec', () => {
+  it('accepts changeListener with matching feEachItem spec', () => {
     const act = Object.assign(
-      changeListener<{ row: { id: string } }>(({ row }) => {
-        void row.id
+      changeListener<{ feEachItem: { id: string } }>(({ feEachItem }) => {
+        void feEachItem.id
       }),
       { __id: 'test.act' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onChange(act, { row })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onChange(act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts changeListener with row + args spec', () => {
+  it('accepts changeListener with feEachItem + args spec', () => {
     const act = Object.assign(
-      changeListener<{ row: { id: string }; args: { extra: string } }>(
-        ({ row, args }) => {
-          void row.id
-          void args.extra
+      changeListener<{ feEachItem: { id: string }; args: { extra: string } }>(
+        ({ feEachItem, beArgs }) => {
+          void feEachItem.id
+          void beArgs.extra
         },
       ),
       { __id: 'test.act' } as const,
     )
-    const row = mockRow<{ id: string }>('abc')
-    expect(() => onChange(act, { row, args: { extra: 'hi' } })).not.toThrow()
+    const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    expect(() => onChange(act, { feEachItem, beArgs: { extra: 'hi' } })).not.toThrow()
   })
 
   it('accepts changeListener with args spec only', () => {
     const act = Object.assign(
-      changeListener<{ args: { prefix: string } }>(({ args }) => {
-        void args.prefix
+      changeListener<{ beArgs: { prefix: string } }>(({ beArgs }) => {
+        void beArgs.prefix
       }),
       { __id: 'test.act' } as const,
     )
-    expect(() => onChange(act, { args: { prefix: 'Total:' } })).not.toThrow()
+    expect(() => onChange(act, { beArgs: { prefix: 'Total:' } })).not.toThrow()
   })
 })

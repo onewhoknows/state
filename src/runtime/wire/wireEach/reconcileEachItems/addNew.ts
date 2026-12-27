@@ -20,7 +20,7 @@ export function addNew(
     for (const el of elements) {
       wrapper.insertBefore(el, template)
     }
-    state.feEachItems.set(keyValue, elements)
+    state.children.set(keyValue, elements)
 
     for (const el of elements) wireTree(el)
     state.lastItems.set(keyValue, item)

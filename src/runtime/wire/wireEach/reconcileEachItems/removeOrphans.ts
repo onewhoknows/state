@@ -7,9 +7,9 @@ export function removeOrphans(
   newKeys: Set<string>,
   matched: number,
 ): void {
-  if (matched >= state.feEachItems.size) return
+  if (matched >= state.children.size) return
 
-  for (const [keyValue, elements] of state.feEachItems) {
+  for (const [keyValue, elements] of state.children) {
     if (newKeys.has(keyValue)) continue
 
     for (const el of elements) {
@@ -22,7 +22,7 @@ export function removeOrphans(
       el.remove()
     }
 
-    state.feEachItems.delete(keyValue)
+    state.children.delete(keyValue)
     state.bindings.delete(keyValue)
     state.lastItems.delete(keyValue)
     state.itemsByKey?.delete(keyValue)

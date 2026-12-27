@@ -98,17 +98,17 @@ describe('wireModel', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -125,7 +125,7 @@ describe('wireModel', () => {
     expect(list.get()[0]!.name).toBe('Alicia')
   })
 
-  it('skips row-field model when there is no enclosing wrapper', () => {
+  it('skips each-item-field model when there is no enclosing wrapper', () => {
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
     document.body.appendChild(input)
@@ -134,15 +134,15 @@ describe('wireModel', () => {
     // No throw, no wiring
   })
 
-  it('skips row-field model when no each state exists', () => {
+  it('skips each-item-field model when no each state exists', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     wireModel(input)  // no setEachState
@@ -157,17 +157,17 @@ describe('wireModel', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -188,17 +188,17 @@ describe('wireModel', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -217,17 +217,17 @@ describe('wireModel', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -246,17 +246,17 @@ describe('wireModel', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(), lastItems: new Map(),
     })
 
@@ -278,19 +278,19 @@ describe('wireModel', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
-    const row = document.createElement('div')
-    row.setAttribute('data-each-item', 'a')
+    const child = document.createElement('div')
+    child.setAttribute('data-each-item', 'a')
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    row.appendChild(input)
-    wrapper.appendChild(row)
+    child.appendChild(input)
+    wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
       listId: 'test.list',
       keyField: 'id',
       template: null,
-      feEachItems: new Map([['a', [row]]]),
+      children: new Map([['a', [child]]]),
       bindings: new Map(),
       lastItems: new Map(),
     })

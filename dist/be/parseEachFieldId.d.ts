@@ -2,7 +2,7 @@ import type { ParsedEachField } from '../types';
 export declare const EACH_FIELD_PREFIX = "__each-item__:";
 /**
  * Parse an EachField __id into its parts.
- * Returns `null` if the id is not a row-field reference or is malformed.
+ * Returns `null` if the id is not a each-item-field reference or is malformed.
  *
  * Examples:
  *   parseEachFieldId('__each-item__:abc:sum')      → { keyValue: 'abc', field: 'sum' }
@@ -16,5 +16,5 @@ export declare function parseEachFieldId(id: string): ParsedEachField | null;
  * True if the id starts with the `__each-item__:` prefix (regardless of whether
  * the rest is valid). Use `parseEachFieldId` for full validation.
  */
-export declare function isRowFieldId(id: string): boolean;
+export declare function isEachItemFieldId(id: string): boolean;
 //# sourceMappingURL=parseEachFieldId.d.ts.map

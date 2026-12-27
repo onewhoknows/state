@@ -15,13 +15,13 @@ function makeItem(key: string): Element {
   return el
 }
 
-function freshState(order: string[], feEachItems: Map<string, Element[]>): EachState {
+function freshState(order: string[], children: Map<string, Element[]>): EachState {
   return {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems,
-    feEachItemOrder: order,
+    children,
+    childrenOrder: order,
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -42,7 +42,7 @@ describe('moveOneEachItem', () => {
     const state = freshState(['a', 'b', 'c'], new Map([['a', [elA]], ['b', [elB]], ['c', [elC]]]))
     moveOneEachItem(wrapper, state, 0, 2, 'a')
 
-    expect(state.feEachItemOrder).toEqual(['b', 'c', 'a'])
+    expect(state.childrenOrder).toEqual(['b', 'c', 'a'])
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]')).map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['b', 'c', 'a'])
   })
@@ -60,20 +60,20 @@ describe('moveOneEachItem', () => {
     const state = freshState(['a', 'b', 'c'], new Map([['a', [elA]], ['b', [elB]], ['c', [elC]]]))
     moveOneEachItem(wrapper, state, 2, 0, 'c')
 
-    expect(state.feEachItemOrder).toEqual(['c', 'a', 'b'])
+    expect(state.childrenOrder).toEqual(['c', 'a', 'b'])
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]')).map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['c', 'a', 'b'])
   })
 
-  it('handles no state.feEachItemOrder (defensive)', () => {
+  it('handles no state.childrenOrder (defensive)', () => {
     const wrapper = document.createElement('div')
     const elA = makeItem('a')
     wrapper.appendChild(elA)
-    const state: EachState = { listId: 'test', keyField: 'id', template: null, feEachItems: new Map([['a', [elA]]]), bindings: new Map(), lastItems: new Map() }
+    const state: EachState = { listId: 'test', keyField: 'id', template: null, children: new Map([['a', [elA]]]), bindings: new Map(), lastItems: new Map() }
     expect(() => moveOneEachItem(wrapper, state, 0, 1, 'a')).not.toThrow()
   })
 
-  it('skips when element not in feEachItems', () => {
+  it('skips when element not in children', () => {
     const wrapper = document.createElement('div')
     const state = freshState(['a'], new Map())
     expect(() => moveOneEachItem(wrapper, state, 0, 1, 'a')).not.toThrow()
@@ -81,7 +81,7 @@ describe('moveOneEachItem', () => {
 
   it('falls back to template when referenceKey has no registered elements (covers line 25 ?? branch)', () => {
     // After splice, order = ['b', 'a', 'c']. referenceKey = order[to + 1]
-    // = order[2] = 'c'. feEachItems has no 'c' entry → `get('c')?.[0]`
+    // = order[2] = 'c'. children has no 'c' entry → `get('c')?.[0]`
     // is undefined → falls through to `state.template` (null here).
     // insertBefore(el, null) appends to end.
     const wrapper = document.createElement('div')
@@ -93,7 +93,7 @@ describe('moveOneEachItem', () => {
     const state = freshState(['a', 'b', 'c'], new Map([['a', [elA]], ['b', [elB]]]))
     moveOneEachItem(wrapper, state, 0, 1, 'a')
 
-    expect(state.feEachItemOrder).toEqual(['b', 'a', 'c'])
+    expect(state.childrenOrder).toEqual(['b', 'a', 'c'])
     // elA was appended at end (fallback to template → null → append)
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
       .map(e => e.getAttribute('data-each-item'))

@@ -11,7 +11,7 @@ function freshState(keys: string[]): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map(keys.map((k) => [k, [document.createElement('div')]])),
+    children: new Map(keys.map((k) => [k, [document.createElement('div')]])),
     bindings: new Map(),
     lastItems: new Map(),
   }

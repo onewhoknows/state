@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+
 // src/runtime/wire/wireEach/removeOneEachItem.test.ts
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { removeOneEachItem } from './removeOneEachItem.ts'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setEachState, type EachState } from '../../eachState.ts'
 
 beforeEach(() => {
@@ -14,8 +15,8 @@ function freshState(order?: string[], withItemsByKey = true): EachState {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map(),
-    feEachItemOrder: order,
+    children: new Map(),
+    childrenOrder: order,
     bindings: new Map(),
     lastItems: new Map(),
   }
@@ -32,34 +33,34 @@ function makeEl(key: string): HTMLElement {
 // ─── early returns ───────────────────────────────────────────────────
 
 describe('removeOneEachItem — early returns', () => {
-  it('returns early when feEachItemOrder is undefined', () => {
+  it('returns early when childrenOrder is undefined', () => {
     const state = freshState(undefined)
     const el = makeEl('a')
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
     state.bindings.set('a', {} as any)
     state.lastItems.set('a', { id: 'a' })
 
     removeOneEachItem(state, 0, 'a')
 
     // nothing touched
-    expect(state.feEachItems.has('a')).toBe(true)
+    expect(state.children.has('a')).toBe(true)
     expect(state.bindings.has('a')).toBe(true)
     expect(state.lastItems.has('a')).toBe(true)
   })
 
-  it('returns early when keyValue is not in feEachItems', () => {
+  it('returns early when keyValue is not in children', () => {
     const state = freshState(['a', 'b'])
     const elA = makeEl('a')
-    state.feEachItems.set('a', [elA])
+    state.children.set('a', [elA])
     state.bindings.set('a', {} as any)
     state.lastItems.set('a', { id: 'a' })
 
-    // 'b' is in order but not in feEachItems — early return
+    // 'b' is in order but not in children — early return
     removeOneEachItem(state, 1, 'b')
 
     // order untouched, 'a' still present
-    expect(state.feEachItemOrder).toEqual(['a', 'b'])
-    expect(state.feEachItems.has('a')).toBe(true)
+    expect(state.childrenOrder).toEqual(['a', 'b'])
+    expect(state.children.has('a')).toBe(true)
     expect(state.bindings.has('a')).toBe(true)
     expect(state.lastItems.has('a')).toBe(true)
   })
@@ -75,9 +76,9 @@ describe('removeOneEachItem — basic removal', () => {
     const elB = makeEl('b')
     const elC = makeEl('c')
     container.append(elA, elB, elC)
-    state.feEachItems.set('a', [elA])
-    state.feEachItems.set('b', [elB])
-    state.feEachItems.set('c', [elC])
+    state.children.set('a', [elA])
+    state.children.set('b', [elB])
+    state.children.set('c', [elC])
     state.bindings.set('b', { x: {} } as any)
     state.lastItems.set('b', { id: 'b' })
     state.itemsByKey!.set('b', { id: 'b' })
@@ -89,9 +90,9 @@ describe('removeOneEachItem — basic removal', () => {
     expect(container.contains(elA)).toBe(true)
     expect(container.contains(elC)).toBe(true)
     // order: spliced at index 1
-    expect(state.feEachItemOrder).toEqual(['a', 'c'])
+    expect(state.childrenOrder).toEqual(['a', 'c'])
     // maps: all entries for 'b' gone
-    expect(state.feEachItems.has('b')).toBe(false)
+    expect(state.children.has('b')).toBe(false)
     expect(state.bindings.has('b')).toBe(false)
     expect(state.lastItems.has('b')).toBe(false)
     expect(state.itemsByKey!.has('b')).toBe(false)
@@ -103,33 +104,33 @@ describe('removeOneEachItem — basic removal', () => {
     const el1 = makeEl('a')
     const el2 = makeEl('a')
     container.append(el1, el2)
-    state.feEachItems.set('a', [el1, el2])
+    state.children.set('a', [el1, el2])
 
     removeOneEachItem(state, 0, 'a')
 
     expect(container.contains(el1)).toBe(false)
     expect(container.contains(el2)).toBe(false)
-    expect(state.feEachItems.has('a')).toBe(false)
+    expect(state.children.has('a')).toBe(false)
   })
 
   it('splices at index 0 correctly', () => {
     const state = freshState(['a', 'b'])
-    state.feEachItems.set('a', [makeEl('a')])
-    state.feEachItems.set('b', [makeEl('b')])
+    state.children.set('a', [makeEl('a')])
+    state.children.set('b', [makeEl('b')])
 
     removeOneEachItem(state, 0, 'a')
 
-    expect(state.feEachItemOrder).toEqual(['b'])
+    expect(state.childrenOrder).toEqual(['b'])
   })
 
   it('splices at the last index correctly', () => {
     const state = freshState(['a', 'b'])
-    state.feEachItems.set('a', [makeEl('a')])
-    state.feEachItems.set('b', [makeEl('b')])
+    state.children.set('a', [makeEl('a')])
+    state.children.set('b', [makeEl('b')])
 
     removeOneEachItem(state, 1, 'b')
 
-    expect(state.feEachItemOrder).toEqual(['a'])
+    expect(state.childrenOrder).toEqual(['a'])
   })
 })
 
@@ -149,7 +150,7 @@ describe('removeOneEachItem — nested each cleanup', () => {
     nestedState.cleanup = nestedCleanup
     setEachState(nestedEl, nestedState)
 
-    state.feEachItems.set('a', [removedEl])
+    state.children.set('a', [removedEl])
 
     removeOneEachItem(state, 0, 'a')
 
@@ -173,7 +174,7 @@ describe('removeOneEachItem — nested each cleanup', () => {
     setEachState(nested1, s1)
     setEachState(nested2, s2)
 
-    state.feEachItems.set('a', [removedEl])
+    state.children.set('a', [removedEl])
 
     removeOneEachItem(state, 0, 'a')
 
@@ -189,7 +190,7 @@ describe('removeOneEachItem — nested each cleanup', () => {
     removedEl.appendChild(nestedEl)
     // no setEachState — getEachState returns undefined
 
-    state.feEachItems.set('a', [removedEl])
+    state.children.set('a', [removedEl])
 
     expect(() => removeOneEachItem(state, 0, 'a')).not.toThrow()
   })
@@ -205,7 +206,7 @@ describe('removeOneEachItem — nested each cleanup', () => {
     // cleanup left undefined
     setEachState(nestedEl, nestedState)
 
-    state.feEachItems.set('a', [removedEl])
+    state.children.set('a', [removedEl])
 
     expect(() => removeOneEachItem(state, 0, 'a')).not.toThrow()
   })
@@ -233,7 +234,7 @@ describe('removeOneEachItem — nested each cleanup', () => {
     siblingNestedState.cleanup = siblingCleanup
     setEachState(siblingNested, siblingNestedState)
 
-    state.feEachItems.set('a', [removedEl])
+    state.children.set('a', [removedEl])
 
     removeOneEachItem(state, 0, 'a')
 
@@ -247,7 +248,7 @@ describe('removeOneEachItem — itemsByKey optionality', () => {
   it('deletes the itemsByKey entry when itemsByKey is present', () => {
     const state = freshState(['a'], true)
     const el = makeEl('a')
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
     state.itemsByKey!.set('a', { id: 'a' })
 
     removeOneEachItem(state, 0, 'a')
@@ -258,10 +259,10 @@ describe('removeOneEachItem — itemsByKey optionality', () => {
   it('does not throw when itemsByKey is undefined', () => {
     const state = freshState(['a'], false)
     const el = makeEl('a')
-    state.feEachItems.set('a', [el])
+    state.children.set('a', [el])
 
     expect(() => removeOneEachItem(state, 0, 'a')).not.toThrow()
-    expect(state.feEachItems.has('a')).toBe(false)
-    expect(state.feEachItemOrder).toEqual([])
+    expect(state.children.has('a')).toBe(false)
+    expect(state.childrenOrder).toEqual([])
   })
 })

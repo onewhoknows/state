@@ -21,13 +21,13 @@ function makeTemplate(html: string): HTMLTemplateElement {
   return t
 }
 
-function freshState(order: string[], feEachItems: Map<string, Element[]>, template: HTMLTemplateElement | null): EachState {
+function freshState(childrenOrder: string[], children: Map<string, Element[]>, template: HTMLTemplateElement | null): EachState {
   return {
     listId: 'test.list',
     keyField: 'id',
     template,
-    feEachItems,
-    feEachItemOrder: order,
+    children,
+    childrenOrder,
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
@@ -45,8 +45,8 @@ describe('addOneEachItem — append at end', () => {
 
     addOneEachItem(wrapper, state, item, 1, 'b')
 
-    expect(state.feEachItemOrder).toEqual(['a', 'b'])
-    expect(state.feEachItems.get('b')).toHaveLength(1)
+    expect(state.childrenOrder).toEqual(['a', 'b'])
+    expect(state.children.get('b')).toHaveLength(1)
     expect(wireTree).toHaveBeenCalled()
   })
 })
@@ -69,7 +69,7 @@ describe('addOneEachItem — insert at middle', () => {
 
     addOneEachItem(wrapper, state, item, 1, 'b')
 
-    expect(state.feEachItemOrder).toEqual(['a', 'b', 'c'])
+    expect(state.childrenOrder).toEqual(['a', 'b', 'c'])
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]')).map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['a', 'b', 'c'])
   })
@@ -80,7 +80,7 @@ describe('addOneEachItem — no template', () => {
     const wrapper = document.createElement('div')
     const state = freshState([], new Map(), null)
     addOneEachItem(wrapper, state, { id: 'x' }, 0, 'x')
-    expect(state.feEachItems.size).toBe(0)
+    expect(state.children.size).toBe(0)
   })
 })
 
@@ -96,8 +96,8 @@ describe('addOneEachItem — empty elements from template', () => {
     addOneEachItem(wrapper, state, { id: 'x', name: 'X' }, 0, 'x')
 
     // Nothing was mutated
-    expect(state.feEachItems.size).toBe(0)
-    expect(state.feEachItemOrder).toEqual([])
+    expect(state.children.size).toBe(0)
+    expect(state.childrenOrder).toEqual([])
     expect(state.lastItems.size).toBe(0)
     expect(wireTree).not.toHaveBeenCalled()
     // DOM untouched — only the template element remains
@@ -126,7 +126,7 @@ describe('addOneEachItem — reference element fallback', () => {
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
       .map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['a', 'b'])
-    expect(state.feEachItemOrder).toEqual(['a', 'b', 'c'])
+    expect(state.childrenOrder).toEqual(['a', 'b', 'c'])
   })
 })
 
