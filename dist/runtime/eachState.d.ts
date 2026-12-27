@@ -18,8 +18,17 @@ export type EachState = {
     lastItems: Map<string, unknown>;
     /** Unsubscribe from the list signal — called when this wrapper is removed */
     cleanup?: () => void;
-    /** Key → current item map — populated by wireEach for O(1) onEvent child resolution. */
+    /**
+     * keyValue → current item — populated by wireEach for O(1) row resolution.
+     * Values are raw items. Populated in the same pass as `indexByKey`.
+     */
     itemsByKey?: Map<string, unknown>;
+    /**
+     * keyValue → 0-based index in the current list — populated alongside
+     * `itemsByKey` in the same pass by wireEach. Enables O(1) resolution of
+     * both the item and its `__index` in `getAnEachItem` (no list scan).
+     */
+    indexByKey?: Map<string, number>;
 };
 export declare function setEachState(wrapper: Element, state: EachState): void;
 export declare function getEachState(wrapper: Element): EachState | undefined;

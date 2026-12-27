@@ -1,7 +1,4 @@
 // src/runtime/wire/wireEach/wireEachFromArray.ts
-//
-// Array-signal wire path — subscribes to deltas instead of whole-list.
-// O(1) per delta handled by handleArrayDelta.
 
 import { wireTree } from '../wireTree.ts'
 import { setEachState, getEachState, type EachState } from '../../eachState.ts'
@@ -34,10 +31,10 @@ export function wireEachFromArray(
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
+    indexByKey: new Map(),
   }
   setEachState(wrapper, state)
 
-  // Wire existing children — bindings register with each state
   for (const elements of feEachItems.values()) {
     for (const el of elements) wireTree(el)
   }
@@ -45,7 +42,6 @@ export function wireEachFromArray(
   const initialList = listSignal.get() as Array<Record<string, unknown>>
   primeEachStateFromList(state, initialList)
 
-  // Hydration mismatch — reconcile once to fix DOM
   if (feEachItems.size !== initialList.length) {
     reconcileEachItems(wrapper, state, initialList)
   }

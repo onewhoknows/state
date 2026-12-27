@@ -1,3 +1,3 @@
-import type { Action, EventContext, MountListenerSpec, ResolveSpecBeArgs, ResolveSpecFeEachItem, ResolveSpecEl } from '../types.ts';
-export declare function mountListener<S extends MountListenerSpec = {}>(fn: (ctx: EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>) => void): Action<[EventContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>], void>;
+import type { Action, MountContext, MountListenerSpec, ResolveSpecBeArgs, ResolveSpecFeEachItem, ResolveSpecEl } from '../types.ts';
+export declare function mountListener<S extends MountListenerSpec = {}>(fn: (ctx: MountContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>) => void): Action<[MountContext<ResolveSpecEl<S>, ResolveSpecFeEachItem<S>, ResolveSpecBeArgs<S>>], void>;
 //# sourceMappingURL=mountListener.d.ts.map

@@ -21,7 +21,13 @@ function makeTemplate(html: string): HTMLTemplateElement {
   return t
 }
 
-function freshState(childrenOrder: string[], children: Map<string, Element[]>, template: HTMLTemplateElement | null): EachState {
+function freshState(
+  childrenOrder: string[],
+  children: Map<string, Element[]>,
+  template: HTMLTemplateElement | null,
+): EachState {
+  const indexByKey = new Map<string, number>()
+  childrenOrder.forEach((k, i) => indexByKey.set(k, i))
   return {
     listId: 'test.list',
     keyField: 'id',
@@ -31,6 +37,7 @@ function freshState(childrenOrder: string[], children: Map<string, Element[]>, t
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
+    indexByKey,
   }
 }
 
@@ -143,5 +150,89 @@ describe('addOneEachItem — binds new item', () => {
     addOneEachItem(wrapper, state, { id: 'x', name: 'Xavier' }, 0, 'x')
 
     expect(apply).toHaveBeenCalledWith('Xavier')
+  })
+})
+
+describe('addOneEachItem — indexByKey maintenance', () => {
+  it('append at end — O(1) path, no shift, records index', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    const elA = document.createElement('div')
+    elA.setAttribute('data-each-item', 'a')
+    wrapper.insertBefore(elA, template)
+    const state = freshState(['a'], new Map([['a', [elA]]]), template)
+
+    addOneEachItem(wrapper, state, { id: 'b' }, 1, 'b')
+
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+  })
+
+  it('insert at start — shifts all existing entries up', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    const elB = document.createElement('div')
+    elB.setAttribute('data-each-item', 'b')
+    const elC = document.createElement('div')
+    elC.setAttribute('data-each-item', 'c')
+    wrapper.insertBefore(elB, template)
+    wrapper.insertBefore(elC, template)
+    const state = freshState(['b', 'c'], new Map([['b', [elB]], ['c', [elC]]]), template)
+
+    addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')
+
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+    expect(state.indexByKey!.get('c')).toBe(2)
+  })
+
+  it('insert in middle — shifts entries at >= index only', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    const elA = document.createElement('div')
+    elA.setAttribute('data-each-item', 'a')
+    const elC = document.createElement('div')
+    elC.setAttribute('data-each-item', 'c')
+    wrapper.insertBefore(elA, template)
+    wrapper.insertBefore(elC, template)
+    const state = freshState(['a', 'c'], new Map([['a', [elA]], ['c', [elC]]]), template)
+
+    addOneEachItem(wrapper, state, { id: 'b' }, 1, 'b')
+
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+    expect(state.indexByKey!.get('c')).toBe(2)
+  })
+
+  it('add to empty list — index 0', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    const state = freshState([], new Map(), template)
+
+    addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')
+
+    expect(state.indexByKey!.get('a')).toBe(0)
+  })
+
+  it('handles state without indexByKey (defensive)', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    wrapper.appendChild(template)
+    const state: EachState = {
+      listId: 'test.list',
+      keyField: 'id',
+      template,
+      children: new Map(),
+      childrenOrder: [],
+      bindings: new Map(),
+      lastItems: new Map(),
+    }
+
+    expect(() => addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')).not.toThrow()
+    expect(state.childrenOrder).toEqual(['a'])
   })
 })

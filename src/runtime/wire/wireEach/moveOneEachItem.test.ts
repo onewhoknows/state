@@ -16,6 +16,8 @@ function makeItem(key: string): Element {
 }
 
 function freshState(order: string[], children: Map<string, Element[]>): EachState {
+  const indexByKey = new Map<string, number>()
+  order.forEach((k, i) => indexByKey.set(k, i))
   return {
     listId: 'test.list',
     keyField: 'id',
@@ -25,6 +27,7 @@ function freshState(order: string[], children: Map<string, Element[]>): EachStat
     bindings: new Map(),
     lastItems: new Map(),
     itemsByKey: new Map(),
+    indexByKey,
   }
 }
 
@@ -98,5 +101,148 @@ describe('moveOneEachItem', () => {
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
       .map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['b', 'a'])
+  })
+})
+
+describe('moveOneEachItem — indexByKey maintenance', () => {
+  it('forward move — entries in (from, to] shift down, moved lands at to', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b'), elC = makeItem('c'), elD = makeItem('d')
+    wrapper.append(elA, elB, elC, elD)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b', 'c', 'd'],
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]], ['d', [elD]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 0, 2, 'a')
+
+    expect(state.indexByKey!.get('a')).toBe(2)
+    expect(state.indexByKey!.get('b')).toBe(0)
+    expect(state.indexByKey!.get('c')).toBe(1)
+    expect(state.indexByKey!.get('d')).toBe(3)
+  })
+
+  it('backward move — entries in [to, from) shift up, moved lands at to', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b'), elC = makeItem('c'), elD = makeItem('d')
+    wrapper.append(elA, elB, elC, elD)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b', 'c', 'd'],
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]], ['d', [elD]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 2, 0, 'c')
+
+    expect(state.indexByKey!.get('c')).toBe(0)
+    expect(state.indexByKey!.get('a')).toBe(1)
+    expect(state.indexByKey!.get('b')).toBe(2)
+    expect(state.indexByKey!.get('d')).toBe(3)
+  })
+
+  it('adjacent forward move (0 → 1) — swaps indices', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b'), elC = makeItem('c')
+    wrapper.append(elA, elB, elC)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b', 'c'],
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 0, 1, 'a')
+
+    expect(state.indexByKey!.get('a')).toBe(1)
+    expect(state.indexByKey!.get('b')).toBe(0)
+    expect(state.indexByKey!.get('c')).toBe(2)
+  })
+
+  it('adjacent backward move (1 → 0) — swaps indices', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b'), elC = makeItem('c')
+    wrapper.append(elA, elB, elC)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b', 'c'],
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 1, 0, 'b')
+
+    expect(state.indexByKey!.get('b')).toBe(0)
+    expect(state.indexByKey!.get('a')).toBe(1)
+    expect(state.indexByKey!.get('c')).toBe(2)
+  })
+
+  it('no-op move (from === to) — indices unchanged', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b')
+    wrapper.append(elA, elB)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b'],
+      new Map([['a', [elA]], ['b', [elB]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 1, 1, 'b')
+
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+  })
+
+  it('move first to last — full range shift', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b'), elC = makeItem('c'), elD = makeItem('d')
+    wrapper.append(elA, elB, elC, elD)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b', 'c', 'd'],
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]], ['d', [elD]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 0, 3, 'a')
+
+    expect(state.indexByKey!.get('a')).toBe(3)
+    expect(state.indexByKey!.get('b')).toBe(0)
+    expect(state.indexByKey!.get('c')).toBe(1)
+    expect(state.indexByKey!.get('d')).toBe(2)
+  })
+
+  it('move last to first — full range shift', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b'), elC = makeItem('c'), elD = makeItem('d')
+    wrapper.append(elA, elB, elC, elD)
+    document.body.appendChild(wrapper)
+    const state = freshState(
+      ['a', 'b', 'c', 'd'],
+      new Map([['a', [elA]], ['b', [elB]], ['c', [elC]], ['d', [elD]]]),
+    )
+
+    moveOneEachItem(wrapper, state, 3, 0, 'd')
+
+    expect(state.indexByKey!.get('d')).toBe(0)
+    expect(state.indexByKey!.get('a')).toBe(1)
+    expect(state.indexByKey!.get('b')).toBe(2)
+    expect(state.indexByKey!.get('c')).toBe(3)
+  })
+
+  it('handles state without indexByKey (defensive)', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeItem('a'), elB = makeItem('b')
+    wrapper.append(elA, elB)
+    document.body.appendChild(wrapper)
+    const state: EachState = {
+      listId: 'test',
+      keyField: 'id',
+      template: null,
+      children: new Map([['a', [elA]], ['b', [elB]]]),
+      childrenOrder: ['a', 'b'],
+      bindings: new Map(),
+      lastItems: new Map(),
+    }
+
+    expect(() => moveOneEachItem(wrapper, state, 0, 1, 'a')).not.toThrow()
+    expect(state.childrenOrder).toEqual(['b', 'a'])
   })
 })

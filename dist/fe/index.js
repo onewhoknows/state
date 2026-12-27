@@ -1020,6 +1020,31 @@ function registerEachBinding(state2, keyValue, field, apply) {
   list.push({ field, apply });
 }
 
+// src/makeEachItem/makeEachItem.ts
+function makeEachItem(keyValue, item, index) {
+  const feEachItem = (key) => {
+    if (key === void 0) return item;
+    const field = {
+      __kind: "eachField",
+      __id: `__each-item__:${keyValue}:${String(key)}`,
+      __eachItemKey: keyValue,
+      __field: String(key),
+      __index: index,
+      get: () => item[key],
+      untrack: () => item[key],
+      subscribe: () => () => {
+      }
+    };
+    return field;
+  };
+  Object.assign(feEachItem, {
+    __kind: "feEachItem",
+    __eachItemKey: keyValue,
+    __index: index
+  });
+  return feEachItem;
+}
+
 // src/runtime/wire/getAnEachItem.ts
 function getAnEachItem(el) {
   const childEl = el.closest("[data-each-item]");
@@ -1030,13 +1055,30 @@ function getAnEachItem(el) {
   if (!wrapper) return void 0;
   const state2 = getEachState(wrapper);
   if (!state2) return void 0;
-  if (state2.itemsByKey && state2.itemsByKey.size > 0) {
-    return state2.itemsByKey.get(childKey);
+  const itemsMap = state2.itemsByKey;
+  const indexMap = state2.indexByKey;
+  if (itemsMap !== void 0 && itemsMap.size > 0) {
+    const item2 = itemsMap.get(childKey);
+    if (item2 === void 0) {
+      return void 0;
+    }
+    const index2 = indexMap?.get(childKey);
+    if (index2 !== void 0) {
+      const rawKey2 = item2[state2.keyField];
+      const keyValue2 = typeof rawKey2 === "string" || typeof rawKey2 === "number" ? rawKey2 : childKey;
+      return makeEachItem(keyValue2, item2, index2);
+    }
   }
   const listSignal = lookup(state2.listId);
-  if (!listSignal || listSignal.__kind !== "signal") return void 0;
+  if (!listSignal) return void 0;
+  if (listSignal.__kind !== "signal" && listSignal.__kind !== "array") return void 0;
   const list = listSignal.get();
-  return list.find((item) => String(item[state2.keyField]) === childKey);
+  const index = list.findIndex((it) => String(it[state2.keyField]) === childKey);
+  if (index === -1) return void 0;
+  const item = list[index];
+  const rawKey = item[state2.keyField];
+  const keyValue = typeof rawKey === "string" || typeof rawKey === "number" ? rawKey : childKey;
+  return makeEachItem(keyValue, item, index);
 }
 
 // src/runtime/wire/wireOnChange.ts
@@ -1480,9 +1522,13 @@ function scanAndUpdate(state2, newList) {
   const newKeys = /* @__PURE__ */ new Set();
   const toAdd = [];
   let matched = 0;
-  for (const item of newList) {
+  if (!state2.indexByKey) state2.indexByKey = /* @__PURE__ */ new Map();
+  else state2.indexByKey.clear();
+  for (let i = 0; i < newList.length; i++) {
+    const item = newList[i];
     const keyValue = String(item[state2.keyField]);
     newKeys.add(keyValue);
+    state2.indexByKey.set(keyValue, i);
     if (state2.children.has(keyValue)) {
       matched++;
       const oldItem = state2.lastItems.get(keyValue);
@@ -1636,10 +1682,12 @@ function findTemplateInChildren(wrapper) {
 
 // src/runtime/wire/wireEach/primeEachStateFromList.ts
 function primeEachStateFromList(state2, initialList) {
-  for (const item of initialList) {
+  for (let i = 0; i < initialList.length; i++) {
+    const item = initialList[i];
     const keyValue = String(item[state2.keyField]);
     state2.lastItems.set(keyValue, item);
     state2.itemsByKey.set(keyValue, item);
+    state2.indexByKey.set(keyValue, i);
   }
 }
 
@@ -1659,6 +1707,15 @@ function addOneEachItem(wrapper, state2, item, index, keyValue) {
   state2.children.set(keyValue, elements);
   state2.lastItems.set(keyValue, item);
   state2.itemsByKey?.set(keyValue, item);
+  const indexByKey = state2.indexByKey;
+  if (indexByKey) {
+    if (index < indexByKey.size) {
+      for (const [k, v] of indexByKey) {
+        if (v >= index) indexByKey.set(k, v + 1);
+      }
+    }
+    indexByKey.set(keyValue, index);
+  }
   for (const el of elements) wireTree(el);
   const bindings = state2.bindings.get(keyValue);
   if (bindings) {
@@ -1688,6 +1745,15 @@ function removeOneEachItem(state2, index, keyValue) {
   state2.bindings.delete(keyValue);
   state2.lastItems.delete(keyValue);
   state2.itemsByKey?.delete(keyValue);
+  const indexByKey = state2.indexByKey;
+  if (indexByKey) {
+    indexByKey.delete(keyValue);
+    if (index < indexByKey.size) {
+      for (const [k, v] of indexByKey) {
+        if (v > index) indexByKey.set(k, v - 1);
+      }
+    }
+  }
 }
 
 // src/runtime/wire/wireEach/updateOneEachItem.ts
@@ -1717,6 +1783,19 @@ function moveOneEachItem(wrapper, state2, from, to, keyValue) {
   for (const el of elements) {
     wrapper.insertBefore(el, referenceEl ?? null);
   }
+  const indexByKey = state2.indexByKey;
+  if (indexByKey && from !== to) {
+    if (from < to) {
+      for (const [k, v] of indexByKey) {
+        if (v > from && v <= to) indexByKey.set(k, v - 1);
+      }
+    } else {
+      for (const [k, v] of indexByKey) {
+        if (v >= to && v < from) indexByKey.set(k, v + 1);
+      }
+    }
+    indexByKey.set(keyValue, to);
+  }
 }
 
 // src/runtime/wire/wireEach/handleArrayDelta.ts
@@ -1727,12 +1806,30 @@ function handleArrayDelta(wrapper, state2, delta) {
     case "add": {
       const keyValue = String(delta.item[state2.keyField]);
       addOneEachItem(wrapper, state2, delta.item, delta.index, keyValue);
+      if (state2.indexByKey) {
+        const currentSize = state2.indexByKey.size;
+        if (delta.index < currentSize) {
+          for (const [k, v] of state2.indexByKey) {
+            if (v >= delta.index) state2.indexByKey.set(k, v + 1);
+          }
+        }
+        state2.indexByKey.set(keyValue, delta.index);
+      }
       break;
     }
     case "remove": {
       const keyValue = order[delta.index];
       if (!keyValue) return;
       removeOneEachItem(state2, delta.index, keyValue);
+      if (state2.indexByKey) {
+        state2.indexByKey.delete(keyValue);
+        const newSize = state2.indexByKey.size;
+        if (delta.index < newSize) {
+          for (const [k, v] of state2.indexByKey) {
+            if (v > delta.index) state2.indexByKey.set(k, v - 1);
+          }
+        }
+      }
       break;
     }
     case "update": {
@@ -1745,6 +1842,18 @@ function handleArrayDelta(wrapper, state2, delta) {
       const keyValue = order[delta.from];
       if (!keyValue) return;
       moveOneEachItem(wrapper, state2, delta.from, delta.to, keyValue);
+      if (state2.indexByKey && delta.from !== delta.to) {
+        if (delta.from < delta.to) {
+          for (const [k, v] of state2.indexByKey) {
+            if (v > delta.from && v <= delta.to) state2.indexByKey.set(k, v - 1);
+          }
+        } else {
+          for (const [k, v] of state2.indexByKey) {
+            if (v >= delta.to && v < delta.from) state2.indexByKey.set(k, v + 1);
+          }
+        }
+        state2.indexByKey.set(keyValue, delta.to);
+      }
       break;
     }
     case "set": {
@@ -1769,7 +1878,8 @@ function wireEachFromArray(wrapper, listSignal, listId, keyField) {
     childrenOrder: feEachItemOrder,
     bindings: /* @__PURE__ */ new Map(),
     lastItems: /* @__PURE__ */ new Map(),
-    itemsByKey: /* @__PURE__ */ new Map()
+    itemsByKey: /* @__PURE__ */ new Map(),
+    indexByKey: /* @__PURE__ */ new Map()
   };
   setEachState(wrapper, state2);
   for (const elements of feEachItems.values()) {
@@ -1822,7 +1932,8 @@ function wireEach(wrapper) {
     children: feEachItems,
     bindings: /* @__PURE__ */ new Map(),
     lastItems: /* @__PURE__ */ new Map(),
-    itemsByKey: /* @__PURE__ */ new Map()
+    itemsByKey: /* @__PURE__ */ new Map(),
+    indexByKey: /* @__PURE__ */ new Map()
   };
   setEachState(wrapper, state2);
   for (const elements of feEachItems.values()) {

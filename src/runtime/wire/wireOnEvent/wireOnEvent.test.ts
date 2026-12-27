@@ -7,7 +7,7 @@ import { register, clearRegistry } from '../../registry.ts'
 import { setEachState } from '../../eachState.ts'
 import { signal } from '../../../fe/signal.ts'
 import { eventListener } from '../../../fe/eventListener.ts'
-import type { EventContext } from '../../../types.ts'
+import type { EachItemAccessor, EventContext } from '../../../types.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -262,7 +262,7 @@ describe('wireOnEvent — runtime guards', () => {
 })
 
 describe('wireOnEvent — feEachItem support', () => {
-  it('passes the current item via ctx.feEachItem', () => {
+  it('passes an EachItemAccessor via ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -283,7 +283,81 @@ describe('wireOnEvent — feEachItem support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(typeof feEachItem).toBe('function')
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alice' })
+    expect(feEachItem.__eachItemKey).toBe('a')
+    expect(feEachItem.__index).toBe(0)
+  })
+
+  it('exposes __index matching the row position', () => {
+    const list = signal([
+      { id: 'a', name: 'Alice' },
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Carol' },
+    ])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const handler = vi.fn()
+    const act = Object.assign(eventListener(handler), { __id: 'test.delete' } as const)
+    register({ delete: act })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+
+    const bChild = document.createElement('div')
+    bChild.setAttribute('data-each-item', 'b')
+    const bButton = document.createElement('button')
+    bButton.setAttribute(
+      'data-state-on-click',
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
+    )
+    bChild.appendChild(bButton)
+    wrapper.appendChild(bChild)
+    document.body.appendChild(wrapper)
+
+    setEachState(wrapper, {
+      listId: 'test.list',
+      keyField: 'id',
+      template: null,
+      children: new Map([['b', [bChild]]]),
+      bindings: new Map(),
+      lastItems: new Map(),
+    })
+
+    wireOnEvent(bButton)
+    bButton.click()
+
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem.__index).toBe(1)
+  })
+
+  it('exposes field access via row(field).get()', () => {
+    const list = signal([{ id: 'a', name: 'Alice' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const handler = vi.fn()
+    const act = Object.assign(eventListener(handler), { __id: 'test.delete' } as const)
+    register({ delete: act })
+
+    const button = document.createElement('button')
+    button.setAttribute(
+      'data-state-on-click',
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
+    )
+    setupChild(button, 'a')
+
+    wireOnEvent(button)
+    button.click()
+
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem('name').get()).toBe('Alice')
+    expect(feEachItem('id').get()).toBe('a')
   })
 
   it('passes beArgs in ctx.beArgs alongside ctx.feEachItem', () => {
@@ -307,7 +381,8 @@ describe('wireOnEvent — feEachItem support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alice' })
     expect(ctx.beArgs).toEqual({ extra: 'x' })
   })
 
@@ -333,7 +408,8 @@ describe('wireOnEvent — feEachItem support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as EventContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alicia' })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alicia' })
   })
 
   it('skips firing when item resolution fails (item removed)', () => {
@@ -375,5 +451,30 @@ describe('wireOnEvent — feEachItem support', () => {
     button.click()
 
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('preserves numeric key type in __eachItemKey', () => {
+    const list = signal([{ id: 42, name: 'Forty-Two' }] as { id: number; name: string }[])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const handler = vi.fn()
+    const act = Object.assign(eventListener(handler), { __id: 'test.delete' } as const)
+    register({ delete: act })
+
+    const button = document.createElement('button')
+    button.setAttribute(
+      'data-state-on-click',
+      JSON.stringify({ id: 'test.delete', beArgs: {}, feEachItem: true }),
+    )
+    setupChild(button, '42')
+
+    wireOnEvent(button)
+    button.click()
+
+    const ctx = handler.mock.calls[0]![0] as EventContext
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: number; name: string }>
+    // Numeric key preserved as number (not string "42")
+    expect(feEachItem.__eachItemKey).toBe(42)
   })
 })

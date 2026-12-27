@@ -21,6 +21,11 @@ function freshState(order?: string[], withItemsByKey = true): EachState {
     lastItems: new Map(),
   }
   if (withItemsByKey) state.itemsByKey = new Map()
+  if (order) {
+    const indexByKey = new Map<string, number>()
+    order.forEach((k, i) => indexByKey.set(k, i))
+    state.indexByKey = indexByKey
+  }
   return state
 }
 
@@ -264,5 +269,74 @@ describe('removeOneEachItem — itemsByKey optionality', () => {
     expect(() => removeOneEachItem(state, 0, 'a')).not.toThrow()
     expect(state.children.has('a')).toBe(false)
     expect(state.childrenOrder).toEqual([])
+  })
+})
+
+describe('removeOneEachItem — indexByKey maintenance', () => {
+  it('remove last — O(1) path, no shift', () => {
+    const state = freshState(['a', 'b', 'c'])
+    state.children.set('a', [makeEl('a')])
+    state.children.set('b', [makeEl('b')])
+    state.children.set('c', [makeEl('c')])
+
+    removeOneEachItem(state, 2, 'c')
+
+    expect(state.indexByKey!.has('c')).toBe(false)
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+  })
+
+  it('remove middle — shifts entries after index down by 1', () => {
+    const state = freshState(['a', 'b', 'c', 'd'])
+    state.children.set('a', [makeEl('a')])
+    state.children.set('b', [makeEl('b')])
+    state.children.set('c', [makeEl('c')])
+    state.children.set('d', [makeEl('d')])
+
+    removeOneEachItem(state, 1, 'b')
+
+    expect(state.indexByKey!.has('b')).toBe(false)
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('c')).toBe(1)
+    expect(state.indexByKey!.get('d')).toBe(2)
+  })
+
+  it('remove start — all remaining shift down', () => {
+    const state = freshState(['a', 'b', 'c'])
+    state.children.set('a', [makeEl('a')])
+    state.children.set('b', [makeEl('b')])
+    state.children.set('c', [makeEl('c')])
+
+    removeOneEachItem(state, 0, 'a')
+
+    expect(state.indexByKey!.has('a')).toBe(false)
+    expect(state.indexByKey!.get('b')).toBe(0)
+    expect(state.indexByKey!.get('c')).toBe(1)
+  })
+
+  it('remove only remaining item — map becomes empty', () => {
+    const state = freshState(['a'])
+    state.children.set('a', [makeEl('a')])
+
+    removeOneEachItem(state, 0, 'a')
+
+    expect(state.indexByKey!.size).toBe(0)
+  })
+
+  it('handles state without indexByKey (defensive)', () => {
+    const state: EachState = {
+      listId: 'test.list',
+      keyField: 'id',
+      template: null,
+      children: new Map(),
+      childrenOrder: ['a'],
+      bindings: new Map(),
+      lastItems: new Map(),
+    }
+    state.children.set('a', [makeEl('a')])
+
+    expect(() => removeOneEachItem(state, 0, 'a')).not.toThrow()
+    expect(state.childrenOrder).toEqual([])
+    expect(state.children.has('a')).toBe(false)
   })
 })

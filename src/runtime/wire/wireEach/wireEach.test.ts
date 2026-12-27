@@ -753,3 +753,107 @@ describe('wireEach — validate before cleanup', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('wireEach — indexByKey maintenance (O(1) child resolution)', () => {
+  it('populates indexByKey from the initial list', () => {
+    setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Carol' }])
+    const wrapper = setupWrapper(['a', 'b', 'c'])
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey).toBeDefined()
+    expect(state.indexByKey!.size).toBe(3)
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+    expect(state.indexByKey!.get('c')).toBe(2)
+  })
+
+  it('rebuilds indexByKey when items are added at the start', () => {
+    const list = setupList([{ id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['b'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+  })
+
+  it('rebuilds indexByKey when items are added at the end', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }])
+    const wrapper = setupWrapper(['a'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Carol' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+    expect(state.indexByKey!.get('c')).toBe(2)
+  })
+
+  it('rebuilds indexByKey when items are removed (subsequent indices shift)', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Carol' }])
+    const wrapper = setupWrapper(['a', 'b', 'c'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alice' }, { id: 'c', name: 'Carol' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey!.has('b')).toBe(false)
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('c')).toBe(1)
+  })
+
+  it('rebuilds indexByKey when items are reordered', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Carol' }])
+    const wrapper = setupWrapper(['a', 'b', 'c'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'c', name: 'Carol' }, { id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey!.get('c')).toBe(0)
+    expect(state.indexByKey!.get('a')).toBe(1)
+    expect(state.indexByKey!.get('b')).toBe(2)
+  })
+
+  it('preserves indices when an item value changes in-place', () => {
+    const list = setupList([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    const wrapper = setupWrapper(['a', 'b'])
+    wireEach(wrapper)
+
+    list.set([{ id: 'a', name: 'Alicia' }, { id: 'b', name: 'Bob' }])
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.indexByKey!.get('b')).toBe(1)
+    expect(state.itemsByKey!.get('a')).toEqual({ id: 'a', name: 'Alicia' })
+  })
+
+  it('works with numeric keys — indexByKey is keyed by stringified key', () => {
+    const list = signal([{ id: 1, name: 'One' }, { id: 2, name: 'Two' }])
+    Object.assign(list, { __id: 'test.list' })
+    register({ list })
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-state-each', 'test.list')
+    wrapper.setAttribute('data-state-key', 'id')
+    for (const k of ['1', '2']) {
+      const c = document.createElement('div')
+      c.setAttribute('data-each-item', k)
+      wrapper.appendChild(c)
+    }
+    const tmpl = document.createElement('template')
+    tmpl.setAttribute('data-each-template', '')
+    wrapper.appendChild(tmpl)
+    document.body.appendChild(wrapper)
+
+    wireEach(wrapper)
+
+    const state = getEachState(wrapper)!
+    expect(state.indexByKey!.get('1')).toBe(0)
+    expect(state.indexByKey!.get('2')).toBe(1)
+  })
+})

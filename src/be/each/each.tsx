@@ -8,11 +8,11 @@
 
 import type { Child } from 'hono/jsx'
 import { getId } from '../ids.ts'
-import { makeEachItem, makeTemplateEachItem } from '../makeEachItem.ts'
 import { validateKeys } from './validateKeys.ts'
 import { renderEachItem } from './renderEachItem.ts'
 import { buildWrapper } from './buildWrapper.tsx'
 import type { EachConfig } from '../../types.ts'
+import { makeEachItem, makeTemplateEachItem } from '../../makeEachItem/makeEachItem.ts'
 
 export function each<T>(config: EachConfig<T>): Child {
   const { list, key, render, wrapper } = config

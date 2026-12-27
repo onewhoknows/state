@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { Fragment } from 'hono/jsx'
 import { renderEachItem } from './renderEachItem.ts'
-import { makeEachItem, makeTemplateEachItem } from '../makeEachItem.ts'
+import { makeEachItem, makeTemplateEachItem } from '../../makeEachItem/makeEachItem.ts'
 import { walkTopLevelElements } from '../walkVnode.ts'
 
 type Item = { id: string; name: string }

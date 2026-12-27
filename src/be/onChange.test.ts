@@ -16,11 +16,15 @@ function mockListener(
   >
 }
 
+/**
+ * Match what `changeListener<{ feEachItem: T }>` actually produces —
+ * ResolveSpecFeEachItem auto-wraps T into EachItemAccessor<T>.
+ */
 function mockFeEachItemListener<T>(
   id: string,
-): Action<[ChangeContext<Element, T, Record<string, unknown>>], void> {
+): Action<[ChangeContext<Element, EachItemAccessor<T>, Record<string, unknown>>], void> {
   return { __kind: 'action', __id: id } as unknown as Action<
-    [ChangeContext<Element, T, Record<string, unknown>>],
+    [ChangeContext<Element, EachItemAccessor<T>, Record<string, unknown>>],
     void
   >
 }
@@ -33,11 +37,16 @@ function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
       __id: `__each-item__:${key}:${String(field)}`,
       __eachItemKey: key,
       __field: String(field),
+      __index: 0,
       get: () => undefined,
       subscribe: () => () => { },
     }
   }) as unknown as EachItemAccessor<T>
-  Object.assign(feEachItem, { __kind: 'feEachItem', __eachItemKey: key })
+  Object.assign(feEachItem, {
+    __kind: 'eachItem' as const,
+    __eachItemKey: key,
+    __index: 0,
+  })
   return feEachItem
 }
 
@@ -106,10 +115,11 @@ describe('onChange', () => {
     expect(parsed.beArgs).toEqual({ prefix: 'Total:', suffix: '!' })
   })
 
-  it('accepts changeListener with matching feEachItem spec', () => {
+  it('accepts changeListener with matching feEachItem spec (auto-wrap)', () => {
     const act = Object.assign(
       changeListener<{ feEachItem: { id: string } }>(({ feEachItem }) => {
-        void feEachItem.id
+        // feEachItem is EachItemAccessor<{ id: string }> after auto-wrap
+        void feEachItem('id')
       }),
       { __id: 'test.act' } as const,
     )
@@ -117,11 +127,11 @@ describe('onChange', () => {
     expect(() => onChange(act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts changeListener with feEachItem + args spec', () => {
+  it('accepts changeListener with feEachItem + beArgs spec', () => {
     const act = Object.assign(
-      changeListener<{ feEachItem: { id: string }; args: { extra: string } }>(
+      changeListener<{ feEachItem: { id: string }; beArgs: { extra: string } }>(
         ({ feEachItem, beArgs }) => {
-          void feEachItem.id
+          void feEachItem('id')
           void beArgs.extra
         },
       ),
@@ -131,7 +141,7 @@ describe('onChange', () => {
     expect(() => onChange(act, { feEachItem, beArgs: { extra: 'hi' } })).not.toThrow()
   })
 
-  it('accepts changeListener with args spec only', () => {
+  it('accepts changeListener with beArgs spec only', () => {
     const act = Object.assign(
       changeListener<{ beArgs: { prefix: string } }>(({ beArgs }) => {
         void beArgs.prefix

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-// src/runtime/wireElement.test.ts
+// src/runtime/wire/wireElement.test.ts
 
 import { signal } from '../../fe/signal.ts'
 import { wireElement } from './wireElement.ts'
@@ -23,10 +23,10 @@ describe('wireElement — wiring marker', () => {
 
   it('is idempotent — second call is a no-op', () => {
     const handler = vi.fn()
-    const a = Object.assign(eventListener((e: Event) => handler(e)), { __id: 'home.click' } as const)
+    const a = Object.assign(eventListener(handler), { __id: 'home.click' } as const)
     register({ click: a })
     const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: [] }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: {} }))
     wireElement(el)
     wireElement(el)
     el.dispatchEvent(new Event('click'))
@@ -58,7 +58,7 @@ describe('wireElement — ordering', () => {
 
     const el = document.createElement('div')
     el.setAttribute('data-state-text', 'home.msg')
-    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.install', beArgs: [] }))
+    el.setAttribute('data-state-on-mount', JSON.stringify({ id: 'home.install', beArgs: {} }))
     wireElement(el)
 
     expect(seen).toEqual(['initial'])
@@ -75,7 +75,7 @@ describe('wireElement — combined', () => {
     const el = document.createElement('button')
     el.setAttribute('data-state-text', 'home.num')
     el.setAttribute('data-state-attribute', JSON.stringify({ condition: 'home.isPos', name: 'class', value: 'positive' }))
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: [] }))
+    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.click', beArgs: {} }))
     wireElement(el)
     expect(el.textContent).toBe('0')
     expect(el.getAttribute('class')).toBeNull()

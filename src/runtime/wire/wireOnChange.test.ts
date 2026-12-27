@@ -7,7 +7,7 @@ import { register, clearRegistry } from '../registry.ts'
 import { setEachState } from '../eachState.ts'
 import { signal } from '../../fe/signal.ts'
 import { changeListener } from '../../fe/changeListener.ts'
-import type { ChangeContext } from '../../types.ts'
+import type { ChangeContext, EachItemAccessor } from '../../types.ts'
 import { eventListener } from '../../fe/eventListener.ts'
 
 beforeEach(() => {
@@ -156,7 +156,7 @@ describe('wireOnChange — beArgs', () => {
 })
 
 describe('wireOnChange — feEachItem support', () => {
-  it('resolves the current feEachItem item via ctx.feEachItem', () => {
+  it('resolves the current item as an EachItemAccessor via ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice', sum: 5 }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -173,7 +173,9 @@ describe('wireOnChange — feEachItem support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice', sum: 5 })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string; sum: number }>
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alice', sum: 5 })
+    expect(feEachItem.__index).toBe(0)
   })
 
   it('passes beArgs object alongside feEachItem', () => {
@@ -192,7 +194,8 @@ describe('wireOnChange — feEachItem support', () => {
     wireOnChange(el)
 
     const ctx = handler.mock.calls[0]![0] as ChangeContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alice' })
     expect(ctx.beArgs).toEqual({ prefix: 'Hi' })
   })
 

@@ -7,7 +7,7 @@ import { register, clearRegistry } from '../registry.ts'
 import { setEachState } from '../eachState.ts'
 import { signal } from '../../fe/signal.ts'
 import { mountListener } from '../../fe/mountListener.ts'
-import type { MountContext } from '../../types.ts'
+import type { EachItemAccessor, MountContext } from '../../types.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -29,7 +29,7 @@ function setupEachItem(el: Element, keyValue: string): Element {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    feEachItems: new Map([[keyValue, [eachItem]]]),
+    children: new Map([[keyValue, [eachItem]]]),
     bindings: new Map(),
     lastItems: new Map(),
   })
@@ -100,7 +100,7 @@ describe('wireOnMount — basic', () => {
 })
 
 describe('wireOnMount — feEachItem support', () => {
-  it('resolves the current eachItem item via ctx.feEachItem', () => {
+  it('resolves the current item as an EachItemAccessor via ctx.feEachItem', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -117,7 +117,10 @@ describe('wireOnMount — feEachItem support', () => {
 
     expect(handler).toHaveBeenCalledTimes(1)
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alice' })
+    expect(feEachItem.__index).toBe(0)
+    expect(feEachItem.__eachItemKey).toBe('a')
   })
 
   it('passes beArgs object alongside feEachItem', () => {
@@ -139,7 +142,8 @@ describe('wireOnMount — feEachItem support', () => {
     wireOnMount(el)
 
     const ctx = handler.mock.calls[0]![0] as MountContext
-    expect(ctx.feEachItem).toEqual({ id: 'a', name: 'Alice' })
+    const feEachItem = ctx.feEachItem as EachItemAccessor<{ id: string; name: string }>
+    expect(feEachItem()).toEqual({ id: 'a', name: 'Alice' })
     expect(ctx.beArgs).toEqual({ key: 'value' })
   })
 

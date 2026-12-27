@@ -14,11 +14,19 @@ function mockMountAction<A extends Record<string, unknown> = Record<string, unkn
   >
 }
 
-function mockFeEachItemMountAction<T, A extends Record<string, unknown> = Record<string, unknown>>(
+/**
+ * Match what `mountListener<{ feEachItem: T }>` actually produces —
+ * ResolveSpecFeEachItem auto-wraps T into EachItemAccessor<T>, so the
+ * action's R is the accessor, not the raw item.
+ */
+function mockFeEachItemMountAction<
+  T,
+  A extends Record<string, unknown> = Record<string, unknown>,
+>(
   id: string,
-): Action<[MountContext<Element, T, A>], void> {
+): Action<[MountContext<Element, EachItemAccessor<T>, A>], void> {
   return { __kind: 'action', __id: id } as unknown as Action<
-    [MountContext<Element, T, A>],
+    [MountContext<Element, EachItemAccessor<T>, A>],
     void
   >
 }
@@ -31,11 +39,16 @@ function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
       __id: `__each-item__:${key}:${String(field)}`,
       __eachItemKey: key,
       __field: String(field),
+      __index: 0,
       get: () => undefined,
       subscribe: () => () => { },
     }
   }) as unknown as EachItemAccessor<T>
-  Object.assign(feEachItem, { __kind: 'feEachItem', __eachItemKey: key })
+  Object.assign(feEachItem, {
+    __kind: 'eachItem' as const,
+    __eachItemKey: key,
+    __index: 0,
+  })
   return feEachItem
 }
 
@@ -106,9 +119,10 @@ describe('onMount', () => {
     expect(payload.beArgs).toEqual({ extra: 'hello' })
   })
 
-  it('rejects mountListener without matching spec (compile-time)', () => {
+  it('accepts mountListener with no feEachItem spec when feEachItem provided (R = unknown)', () => {
     const act = Object.assign(mountListener(() => { }), { __id: 'test.install' } as const)
     const feEachItem = mockFeEachItem<{ id: string }>('abc')
+    // Empty spec → ResolveSpecFeEachItem = unknown → accepts any feEachItem
     expect(() => onMount(act, { feEachItem })).not.toThrow()
   })
 
@@ -122,7 +136,7 @@ describe('onMount', () => {
     expect(() => onMount(act, { feEachItem })).not.toThrow()
   })
 
-  it('accepts mountListener with matching row spec', () => {
+  it('accepts mountListener with matching row spec (auto-wrap)', () => {
     const act = Object.assign(
       mountListener<{ feEachItem: { id: string } }>(() => { }),
       { __id: 'test.install' } as const,
