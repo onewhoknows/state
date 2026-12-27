@@ -30,7 +30,7 @@ function getId(x, bindingName) {
 }
 
 // src/be/makeEachItem.ts
-function makeEachItem(keyValue, item) {
+function makeEachItem(keyValue, item, index) {
   const row = (key) => {
     if (key === void 0) return item;
     const field = {
@@ -38,6 +38,7 @@ function makeEachItem(keyValue, item) {
       __id: `__each-item__:${keyValue}:${String(key)}`,
       __eachItemKey: keyValue,
       __field: String(key),
+      _index: index,
       get: () => item[key],
       untrack: () => item[key],
       subscribe: () => () => {
@@ -47,7 +48,8 @@ function makeEachItem(keyValue, item) {
   };
   Object.assign(row, {
     __kind: "row",
-    __eachItemKey: keyValue
+    __eachItemKey: keyValue,
+    _index: index
   });
   return row;
 }
@@ -59,6 +61,7 @@ function makeTemplateEachItem() {
       __id: `__each-item__:__KEY__:${String(key)}`,
       __eachItemKey: "__KEY__",
       __field: String(key),
+      _index: -1,
       get: () => void 0,
       untrack: () => void 0,
       subscribe: () => () => {
@@ -68,7 +71,8 @@ function makeTemplateEachItem() {
   };
   Object.assign(row, {
     __kind: "row",
-    __eachItemKey: "__KEY__"
+    __eachItemKey: "__KEY__",
+    _index: -1
   });
   return row;
 }
@@ -130,8 +134,8 @@ function walkTopLevelElements(vnode, fn) {
 }
 
 // src/be/each/renderEachItem.ts
-function renderEachItem(render, rowAccessor, rowKeyValue, feIndex) {
-  const vnode = render(rowAccessor, feIndex);
+function renderEachItem(render, rowAccessor, rowKeyValue) {
+  const vnode = render(rowAccessor);
   let hasElement = false;
   walkTopLevelElements(vnode, (el) => {
     hasElement = true;
@@ -178,9 +182,17 @@ function each(config) {
   validateKeys(items, keyField);
   const eachItems = items.map((item, feIndex) => {
     const keyValue = item[keyField];
-    return renderEachItem(render, makeEachItem(keyValue, item), String(keyValue), feIndex);
+    return renderEachItem(
+      render,
+      makeEachItem(keyValue, item, feIndex),
+      String(keyValue)
+    );
   });
-  const templateContent = renderEachItem(render, makeTemplateEachItem(), "__KEY__", -1);
+  const templateContent = renderEachItem(
+    render,
+    makeTemplateEachItem(),
+    "__KEY__"
+  );
   const template = /* @__PURE__ */ jsx2("template", { "data-each-template": "", children: templateContent });
   return buildWrapper(wrapper, listId, keyField, eachItems, template);
 }

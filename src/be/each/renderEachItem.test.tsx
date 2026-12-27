@@ -20,9 +20,8 @@ describe('renderEachItem — element rows', () => {
   it('applies data-each-item to a single element', () => {
     const vnode = renderEachItem<Item>(
       (row) => <div>{row('name').get()}</div>,
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     ) as any
     expect(vnode.props['data-each-item']).toBe('a')
   })
@@ -31,12 +30,31 @@ describe('renderEachItem — element rows', () => {
     let received: any
     renderEachItem<Item>(
       (row) => { received = row; return <div /> },
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     )
     expect(received.__kind).toBe('row')
     expect(received.__eachItemKey).toBe('a')
+  })
+
+  it('exposes _index to the render callback via the accessor', () => {
+    let received: number | undefined
+    renderEachItem<Item>(
+      (row) => { received = row._index; return <div /> },
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 3),
+      'a',
+    )
+    expect(received).toBe(3)
+  })
+
+  it('exposes _index to the render callback via row(field)', () => {
+    let received: number | undefined
+    renderEachItem<Item>(
+      (row) => { received = row('name')._index; return <div /> },
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 3),
+      'a',
+    )
+    expect(received).toBe(3)
   })
 })
 
@@ -49,9 +67,8 @@ describe('renderEachItem — fragment rows', () => {
           <dd>{row('id').get()}</dd>
         </>
       ),
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     ) as any
     expect(vnode.tag).toBe(Fragment)
     expect(vnode.children[0].props['data-each-item']).toBe('a')
@@ -68,9 +85,8 @@ describe('renderEachItem — fragment rows', () => {
           </>
         </>
       ),
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     )
     const elements = collectElements(vnode)
     expect(elements).toHaveLength(2)
@@ -85,54 +101,18 @@ describe('renderEachItem — template placeholder', () => {
       (row) => <div>{row('name').get()}</div>,
       makeTemplateEachItem<Item>(),
       '__KEY__',
-      -1,
     ) as any
     expect(vnode.props['data-each-item']).toBe('__KEY__')
   })
-})
 
-describe('renderEachItem — feIndex', () => {
-  it('forwards feIndex to render callback as 2nd arg', () => {
+  it('template accessor _index is -1', () => {
     let received: number | undefined
     renderEachItem<Item>(
-      (_row, feIndex) => { received = feIndex; return <div /> },
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
-      'a',
-      0,
-    )
-    expect(received).toBe(0)
-  })
-
-  it('forwards arbitrary positive index (e.g. 42)', () => {
-    let received: number | undefined
-    renderEachItem<Item>(
-      (_row, feIndex) => { received = feIndex; return <div /> },
-      makeEachItem('z', { id: 'z', name: 'Zed' }),
-      'z',
-      42,
-    )
-    expect(received).toBe(42)
-  })
-
-  it('forwards -1 sentinel for template rows', () => {
-    let received: number | undefined
-    renderEachItem<Item>(
-      (_row, feIndex) => { received = feIndex; return <div /> },
+      (row) => { received = row._index; return <div /> },
       makeTemplateEachItem<Item>(),
       '__KEY__',
-      -1,
     )
     expect(received).toBe(-1)
-  })
-
-  it('a 1-arg render callback (ignoring feIndex) still works', () => {
-    const vnode = renderEachItem<Item>(
-      (row) => <div>{row('name').get()}</div>,
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
-      'a',
-      0,
-    ) as any
-    expect(vnode.props['data-each-item']).toBe('a')
   })
 })
 
@@ -140,36 +120,32 @@ describe('renderEachItem — errors', () => {
   it('throws when render returns a string', () => {
     expect(() => renderEachItem<Item>(
       () => 'text' as any,
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     )).toThrow(/render must return an element or fragment/)
   })
 
   it('throws when render returns null', () => {
     expect(() => renderEachItem<Item>(
       () => null as any,
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     )).toThrow(/render must return an element or fragment/)
   })
 
   it('throws when render returns a number', () => {
     expect(() => renderEachItem<Item>(
       () => 42 as any,
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     )).toThrow(/render must return an element or fragment/)
   })
 
   it('throws when render returns a fragment with only text children', () => {
     expect(() => renderEachItem<Item>(
       () => <>text</>,
-      makeEachItem('a', { id: 'a', name: 'Alice' }),
+      makeEachItem('a', { id: 'a', name: 'Alice' }, 0),
       'a',
-      0,
     )).toThrow(/render must return an element or fragment/)
   })
 })

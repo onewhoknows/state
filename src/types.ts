@@ -298,6 +298,8 @@ export type EachField<V> = {
   readonly __kind: 'eachField'
   readonly __id: string
   readonly __eachItemKey: string | number
+  /** 0-based row index in the enclosing list. `-1` for template rows. */
+  readonly _index: number
   readonly __field: string
   get(): V
   subscribe(fn: (v: V) => void): () => void
@@ -316,6 +318,8 @@ export type EachItemAccessor<T> = {
   <K extends keyof T>(key: K): EachField<T[K]>
   readonly __kind: 'eachItem'
   readonly __eachItemKey: string | number
+  /** 0-based row index in the enclosing list. `-1` for template rows. */
+  readonly _index: number
 }
 
 export type EachOptions<T> = {
@@ -326,11 +330,8 @@ export type EachOptions<T> = {
   /**
    * Render one feEachItem. Returns an element or fragment (multiple top-level elements).
    * All top-level elements get `data-each-item="<keyValue>"`.
-   *
-   * `feIndex` is the row's 0-based position in `list` — pass it to `move()`
-   * for reorder buttons. The template row runs with `feIndex = -1` (sentinel).
    */
-  render: (feEachItem: EachItemAccessor<T>, feIndex: number) => Child
+  render: (feEachItem: EachItemAccessor<T>) => Child
   /**
    * Wrapper element. Cloned with `data-state-each` + `data-state-key` + children.
    * Must be an element — fragments/text throw at runtime.
@@ -420,7 +421,7 @@ export type StatePluginOptions = {
 }
 
 
-// ─── Persist ─────────────────────────────────────────────────────
+// ─── Persist ─────────────────────────────────────────────────────────
 
 
 export type PersistInfo = {
@@ -438,7 +439,7 @@ export type PersistEntry = {
 }
 
 
-// ─── Each ─────────────────────────────────────────────────────
+// ─── Each ────────────────────────────────────────────────────────────
 
 export type EachConfig<T> = {
   /** The list signal or computed. Rendered in array order. */
@@ -448,11 +449,8 @@ export type EachConfig<T> = {
   /**
    * Render one row. Returns an element or fragment (multiple top-level
    * elements). All top-level elements get `data-each-item="<keyValue>"`.
-   *
-   * `feIndex` is the row's 0-based position in `list` — pass it to `move()`
-   * for reorder buttons. The template row runs with `feIndex = -1` (sentinel).
    */
-  render: (row: EachItemAccessor<T>, feIndex: number) => Child
+  render: (row: EachItemAccessor<T>) => Child
   /**
    * Wrapper element. Cloned with `data-state-each` + `data-state-key` +
    * children (rows + template). If omitted, defaults to `<div />`.

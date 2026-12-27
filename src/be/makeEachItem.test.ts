@@ -8,7 +8,7 @@ type Item = { id: string; name: string; count: number }
 describe('makeEachItem — row() snapshot', () => {
   it('row() returns the item reference', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item)
+    const row = makeEachItem('abc', item, 0)
     expect(row()).toBe(item)
   })
 })
@@ -16,7 +16,7 @@ describe('makeEachItem — row() snapshot', () => {
 describe('makeEachItem — field access', () => {
   it('row(field) returns an EachField with correct __id', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item)
+    const row = makeEachItem('abc', item, 0)
 
     const field = row('name')
     expect(field.__kind).toBe('eachField')
@@ -27,7 +27,7 @@ describe('makeEachItem — field access', () => {
 
   it('each field gets its own __id derived from the same key', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item)
+    const row = makeEachItem('abc', item, 0)
 
     expect(row('id').__id).toBe('__each-item__:abc:id')
     expect(row('name').__id).toBe('__each-item__:abc:name')
@@ -36,7 +36,7 @@ describe('makeEachItem — field access', () => {
 
   it('field.get() returns the current value', () => {
     const item: Item = { id: 'abc', name: 'Alice', count: 3 }
-    const row = makeEachItem('abc', item)
+    const row = makeEachItem('abc', item, 0)
 
     expect(row('id').get()).toBe('abc')
     expect(row('name').get()).toBe('Alice')
@@ -44,7 +44,7 @@ describe('makeEachItem — field access', () => {
   })
 
   it('field.subscribe returns a callable unsubscribe', () => {
-    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 })
+    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 0)
     const unsub = row('name').subscribe(() => { })
     expect(typeof unsub).toBe('function')
     expect(() => unsub()).not.toThrow()
@@ -54,7 +54,7 @@ describe('makeEachItem — field access', () => {
 describe('makeEachItem — numeric key values', () => {
   it('works with numeric key values', () => {
     const item = { id: 42, name: 'Bob' }
-    const row = makeEachItem(42, item)
+    const row = makeEachItem(42, item, 0)
     expect(row('name').__id).toBe('__each-item__:42:name')
     expect(row('name').__eachItemKey).toBe(42)
   })
@@ -62,9 +62,36 @@ describe('makeEachItem — numeric key values', () => {
 
 describe('makeEachItem — accessor metadata', () => {
   it('exposes __kind "row" and __eachItemKey', () => {
-    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 })
+    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 0)
     expect(row.__kind).toBe('row')
     expect(row.__eachItemKey).toBe('abc')
+  })
+})
+
+describe('makeEachItem — _index', () => {
+  it('exposes _index on the accessor', () => {
+    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 5)
+    expect(row._index).toBe(5)
+  })
+
+  it('exposes _index on each field', () => {
+    const row = makeEachItem('abc', { id: 'abc', name: 'Alice', count: 3 }, 5)
+    expect(row('id')._index).toBe(5)
+    expect(row('name')._index).toBe(5)
+    expect(row('count')._index).toBe(5)
+  })
+
+  it('handles _index 0', () => {
+    const row = makeEachItem('a', { id: 'a', name: 'A', count: 1 }, 0)
+    expect(row._index).toBe(0)
+    expect(row('name')._index).toBe(0)
+  })
+
+  it('works with numeric key + _index together', () => {
+    const row = makeEachItem(42, { id: 42, name: 'Bob' }, 7)
+    expect(row._index).toBe(7)
+    expect(row('name')._index).toBe(7)
+    expect(row('name').__eachItemKey).toBe(42)
   })
 })
 
@@ -100,6 +127,18 @@ describe('makeTemplateEachItem', () => {
     expect(row.__eachItemKey).toBe('__KEY__')
   })
 
+  it('exposes _index = -1 on the accessor', () => {
+    const row = makeTemplateEachItem<Item>()
+    expect(row._index).toBe(-1)
+  })
+
+  it('exposes _index = -1 on each field', () => {
+    const row = makeTemplateEachItem<Item>()
+    expect(row('id')._index).toBe(-1)
+    expect(row('name')._index).toBe(-1)
+    expect(row('count')._index).toBe(-1)
+  })
+
   it('field.subscribe returns a callable unsubscribe', () => {
     const row = makeTemplateEachItem<Item>()
     const unsub = row('name').subscribe(() => { })
@@ -110,7 +149,7 @@ describe('makeTemplateEachItem', () => {
 
 describe('EachField.untrack', () => {
   it('returns the same value as get()', () => {
-    const eachItem = makeEachItem('a', { id: 'a', name: 'Alice' })
+    const eachItem = makeEachItem('a', { id: 'a', name: 'Alice' }, 0)
     const field = eachItem('name')
     expect(field.untrack()).toBe('Alice')
     expect(field.untrack()).toBe(field.get())
