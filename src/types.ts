@@ -327,8 +327,8 @@ export type EachItemAccessor<T> = {
 }
 
 export type EachOptions<T> = {
-  /** The list signal or computed. Rendered in array order. */
-  list: Signal<T[]> | Computed<T[]>
+  /** The list signal, computed, or array signal. Rendered in array order. */
+  list: Signal<T[]> | Computed<T[]> | ArraySignal<T>
   /** Field name used to extract unique keys for reconciliation. */
   key: keyof T
   /**
@@ -446,8 +446,8 @@ export type PersistEntry = {
 // ─── Each ────────────────────────────────────────────────────────────
 
 export type EachConfig<T> = {
-  /** The list signal or computed. Rendered in array order. */
-  list: Signal<T[]> | Computed<T[]>
+  /** The list signal, computed, or array signal. Rendered in array order. */
+  list: Signal<T[]> | Computed<T[]> | ArraySignal<T>
   /** Field name used to extract unique keys for reconciliation. */
   key: keyof T
   /**
