@@ -292,12 +292,6 @@ export type ParsedEachField = {
     keyValue: string;
     field: string;
 };
-export type MoveTargetDirection = 'up' | 'down';
-export type MoveTarget = {
-    direction: MoveTargetDirection;
-} | {
-    to: number;
-};
 export type CreateSignalsOptions = {
     /** Namespace prefix for auto-assigned `__id` values. */
     id?: string;

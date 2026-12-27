@@ -15,5 +15,5 @@ export { runOnPageLoad } from '../runtime/runOnPageLoad.ts';
 export { str } from './str/str.ts';
 export { transferSignals } from '../runtime/transferSignals/transferSignals.ts';
 export { unregister } from '../runtime/registry.ts';
-export type { Signal, Computed, BoolSignal, NumSignal, StrSignal, ArraySignal, ObjectSignal, PropSignal, Action, Source, EventWith, KnownEventName, EventFor, SignalOptions, DomContext, UpdateContext, EventContext, MountContext, ChangeContext, EventListenerSpec, MountListenerSpec, ChangeListenerSpec, ResolveSpecEl, ResolveSpecFeEachItem, ResolveSpecBeArgs, EachField, EachItemAccessor, CreateSignalsOptions, MoveTarget, MoveTargetDirection, } from '../types.ts';
+export type { Signal, Computed, BoolSignal, NumSignal, StrSignal, ArraySignal, ObjectSignal, PropSignal, Action, Source, EventWith, KnownEventName, EventFor, SignalOptions, DomContext, UpdateContext, EventContext, MountContext, ChangeContext, EventListenerSpec, MountListenerSpec, ChangeListenerSpec, ResolveSpecEl, ResolveSpecFeEachItem, ResolveSpecBeArgs, EachField, EachItemAccessor, CreateSignalsOptions, } from '../types.ts';
 //# sourceMappingURL=index.d.ts.map

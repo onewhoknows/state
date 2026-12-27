@@ -31,8 +31,6 @@ import type { // This `import type` fails to compile if any requdtype is missing
   EachField,
   EachItemAccessor,
   CreateSignalsOptions,
-  MoveTarget,
-  MoveTargetDirection,
 } from './index.ts'
 
 

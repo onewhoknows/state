@@ -372,15 +372,6 @@ export type ParsedEachField = {
 }
 
 
-// ─── Helpers ─────────────────────────────────────────────────────────
-
-export type MoveTargetDirection = 'up' | 'down'
-
-export type MoveTarget =
-  | { direction: MoveTargetDirection }
-  | { to: number }
-
-
 // ─── CreateSignals ───────────────────────────────────────────────────
 
 export type CreateSignalsOptions = {

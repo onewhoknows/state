@@ -46,6 +46,4 @@ export type {
   EachField,
   EachItemAccessor,
   CreateSignalsOptions,
-  MoveTarget,
-  MoveTargetDirection,
 } from '../types.ts'
