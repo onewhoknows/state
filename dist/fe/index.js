@@ -841,20 +841,6 @@ function eventListener(fn) {
   return Object.assign(fn, { __kind: "action" });
 }
 
-// src/runtime/eachState.ts
-var STATES = /* @__PURE__ */ new WeakMap();
-function setEachState(wrapper, state2) {
-  STATES.set(wrapper, state2);
-}
-function getEachState(wrapper) {
-  return STATES.get(wrapper);
-}
-function registerEachBinding(state2, keyValue, field, apply) {
-  const record = state2.records.get(keyValue);
-  if (!record) return;
-  record.bindings.push({ field, apply });
-}
-
 // src/fe/mountListener.ts
 function mountListener(fn) {
   return Object.assign(fn, { __kind: "action" });
@@ -1060,6 +1046,20 @@ function obj(initial, options) {
   attachDeltaSubscribers(s, deltaSubscribers);
   if (persist) registerPersistKey(persist.key, s, initial);
   return s;
+}
+
+// src/runtime/eachState.ts
+var STATES = /* @__PURE__ */ new WeakMap();
+function setEachState(wrapper, state2) {
+  STATES.set(wrapper, state2);
+}
+function getEachState(wrapper) {
+  return STATES.get(wrapper);
+}
+function registerEachBinding(state2, keyValue, field, apply) {
+  const record = state2.records.get(keyValue);
+  if (!record) return;
+  record.bindings.push({ field, apply });
 }
 
 // src/makeEachItem/makeEachItem.ts
@@ -2183,7 +2183,7 @@ export {
   createSignals,
   domSettled,
   eventListener,
-  getEachState,
+  lookup,
   mountListener,
   num,
   obj,
