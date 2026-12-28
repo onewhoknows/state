@@ -2,6 +2,14 @@
 
 import { describe, it, expect } from 'vitest'
 import { matchesPayload } from './matchesPayload.ts'
+import type { ActionRef, StateRef } from '../../types.ts'
+
+function action(id: string): ActionRef {
+  return Object.assign(() => { }, { __kind: 'action' as const, __id: id })
+}
+function state(id: string): StateRef {
+  return { __id: id }
+}
 
 describe('matchesPayload — primitives (Object.is)', () => {
   it('matches equal strings', () => {

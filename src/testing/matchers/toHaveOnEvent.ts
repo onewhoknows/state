@@ -1,17 +1,20 @@
-import type { StateNode } from '../../types.ts'
+// src/testing/matchers/toHaveOnEvent.ts
+
+import type { ActionRef, StateNode } from '../../types.ts'
 import { getOnEvent } from '../getOnEvent.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
-/**
- * Vitest matcher: assert the element carries a `data-state-on-<eventName>`
- * attribute whose parsed payload matches `expected`.
- *
- * `expected` forms:
- *   - `string` — shorthand for `{ id: expected }` (matches any payload with
- *     that action id, ignoring beArgs/options/feEachItem)
- *   - partial payload object — every specified key must match
- *   - asymmetric matcher — `expect.objectContaining({ ... })` etc.
- */
+function isActionRef(v: unknown): v is ActionRef {
+  return (
+    v !== null &&
+    (typeof v === 'object' || typeof v === 'function') &&
+    '__kind' in v &&
+    (v as { __kind: unknown }).__kind === 'action' &&
+    '__id' in v &&
+    typeof (v as { __id: unknown }).__id === 'string'
+  )
+}
+
 export function toHaveOnEvent(
   this: any,
   received: StateNode,
@@ -25,7 +28,11 @@ export function toHaveOnEvent(
       message: () => `expected element to have data-state-on-${eventName}, but the attribute was not present`,
     }
   }
-  const normalized = typeof expected === 'string' ? { id: expected } : expected
+
+  // Normalize a top-level action to `{ id: action.__id }`.
+  // Payload form works directly — matchesPayload handles nested ActionRefs.
+  const normalized = isActionRef(expected) ? { id: expected.__id } : expected
+
   const pass = matchesPayload(actual, normalized)
   return {
     pass,

@@ -8,21 +8,26 @@
 
 import { describe, it, expect } from 'vitest'
 import '../vitest.ts'
+import type { StateRef } from '../../types.ts'
 
 function vnode(tag: string, props: Record<string, unknown>): any {
   return { tag, props, children: [] }
 }
 
+function state(id: string): StateRef {
+  return { __id: id }
+}
+
 // ─── toHaveModel ─────────────────────────────────────────────────────
 
 describe('toHaveModel — pass cases', () => {
-  it('matches exact signal id', () => {
-    expect(vnode('input', { 'data-state-model': 'home.num1' })).toHaveModel('home.num1')
+  it('matches exact StateRef', () => {
+    expect(vnode('input', { 'data-state-model': 'home.num1' })).toHaveModel(state('home.num1'))
   })
 
-  it('matches a per-row signal id', () => {
+  it('matches a per-row StateRef', () => {
     expect(vnode('input', { 'data-state-model': '__each-item__:a:name' }))
-      .toHaveModel('__each-item__:a:name')
+      .toHaveModel(state('__each-item__:a:name'))
   })
 
   it('matches with asymmetric matcher', () => {
@@ -33,23 +38,23 @@ describe('toHaveModel — pass cases', () => {
 
 describe('toHaveModel — fail cases', () => {
   it('fails when the attribute is absent', () => {
-    expect(() => expect(vnode('input', {})).toHaveModel('home.num1'))
+    expect(() => expect(vnode('input', {})).toHaveModel(state('home.num1')))
       .toThrow(/data-state-model/)
   })
 
   it('fails when the signal id differs', () => {
-    expect(() => expect(vnode('input', { 'data-state-model': 'home.num1' })).toHaveModel('home.other'))
+    expect(() => expect(vnode('input', { 'data-state-model': 'home.num1' })).toHaveModel(state('home.other')))
       .toThrow(/model binding/)
   })
 })
 
 describe('toHaveModel — negated assertions', () => {
-  it('.not.toHaveModel with wrong id passes', () => {
-    expect(vnode('input', { 'data-state-model': 'home.num1' })).not.toHaveModel('home.other')
+  it('.not.toHaveModel with wrong StateRef passes', () => {
+    expect(vnode('input', { 'data-state-model': 'home.num1' })).not.toHaveModel(state('home.other'))
   })
 
-  it('.not.toHaveModel with matching id fails', () => {
-    expect(() => expect(vnode('input', { 'data-state-model': 'home.num1' })).not.toHaveModel('home.num1'))
+  it('.not.toHaveModel with matching StateRef fails', () => {
+    expect(() => expect(vnode('input', { 'data-state-model': 'home.num1' })).not.toHaveModel(state('home.num1')))
       .toThrow(/NOT to have model binding/)
   })
 })
@@ -58,20 +63,28 @@ describe('toHaveModel — DOM element input', () => {
   it('works with a real DOM element', () => {
     const el = document.createElement('input')
     el.setAttribute('data-state-model', 'home.num1')
-    expect(el).toHaveModel('home.num1')
+    expect(el).toHaveModel(state('home.num1'))
+  })
+})
+
+describe('toHaveModel — type safety', () => {
+  it('rejects raw string at compile time', () => {
+    const node = vnode('input', { 'data-state-model': 'home.num1' })
+    // @ts-expect-error — string not assignable to StateRef | AsymmetricMatcher
+    expect(node).toHaveModel('home.num1')
   })
 })
 
 // ─── toHaveHtml ──────────────────────────────────────────────────────
 
 describe('toHaveHtml — pass cases', () => {
-  it('matches exact signal id', () => {
-    expect(vnode('div', { 'data-state-html': 'home.content' })).toHaveHtml('home.content')
+  it('matches exact StateRef', () => {
+    expect(vnode('div', { 'data-state-html': 'home.content' })).toHaveHtml(state('home.content'))
   })
 
-  it('matches a per-row signal id', () => {
+  it('matches a per-row StateRef', () => {
     expect(vnode('div', { 'data-state-html': '__each-item__:a:body' }))
-      .toHaveHtml('__each-item__:a:body')
+      .toHaveHtml(state('__each-item__:a:body'))
   })
 
   it('matches with asymmetric matcher', () => {
@@ -82,23 +95,23 @@ describe('toHaveHtml — pass cases', () => {
 
 describe('toHaveHtml — fail cases', () => {
   it('fails when the attribute is absent', () => {
-    expect(() => expect(vnode('div', {})).toHaveHtml('home.content'))
+    expect(() => expect(vnode('div', {})).toHaveHtml(state('home.content')))
       .toThrow(/data-state-html/)
   })
 
   it('fails when the signal id differs', () => {
-    expect(() => expect(vnode('div', { 'data-state-html': 'home.content' })).toHaveHtml('home.other'))
+    expect(() => expect(vnode('div', { 'data-state-html': 'home.content' })).toHaveHtml(state('home.other')))
       .toThrow(/html binding/)
   })
 })
 
 describe('toHaveHtml — negated assertions', () => {
-  it('.not.toHaveHtml with wrong id passes', () => {
-    expect(vnode('div', { 'data-state-html': 'home.content' })).not.toHaveHtml('home.other')
+  it('.not.toHaveHtml with wrong StateRef passes', () => {
+    expect(vnode('div', { 'data-state-html': 'home.content' })).not.toHaveHtml(state('home.other'))
   })
 
-  it('.not.toHaveHtml with matching id fails', () => {
-    expect(() => expect(vnode('div', { 'data-state-html': 'home.content' })).not.toHaveHtml('home.content'))
+  it('.not.toHaveHtml with matching StateRef fails', () => {
+    expect(() => expect(vnode('div', { 'data-state-html': 'home.content' })).not.toHaveHtml(state('home.content')))
       .toThrow(/NOT to have html binding/)
   })
 })
@@ -107,7 +120,15 @@ describe('toHaveHtml — DOM element input', () => {
   it('works with a real DOM element', () => {
     const el = document.createElement('div')
     el.setAttribute('data-state-html', 'home.content')
-    expect(el).toHaveHtml('home.content')
+    expect(el).toHaveHtml(state('home.content'))
+  })
+})
+
+describe('toHaveHtml — type safety', () => {
+  it('rejects raw string at compile time', () => {
+    const node = vnode('div', { 'data-state-html': 'home.content' })
+    // @ts-expect-error — string not assignable to StateRef | AsymmetricMatcher
+    expect(node).toHaveHtml('home.content')
   })
 })
 
@@ -123,7 +144,7 @@ describe('toHaveAttribute — pass cases', () => {
       }),
     })
     expect(node).toHaveAttribute({
-      condition: 'home.hasCalc',
+      condition: state('home.hasCalc'),
       name: 'hidden',
       value: '',
     })
@@ -138,7 +159,7 @@ describe('toHaveAttribute — pass cases', () => {
       }),
     })
     expect(node).toHaveAttribute({
-      condition: 'home.hasCalc',
+      condition: state('home.hasCalc'),
       name: 'hidden',
     })
   })
@@ -152,9 +173,9 @@ describe('toHaveAttribute — pass cases', () => {
       }),
     })
     expect(node).toHaveAttribute({
-      condition: 'home.isActive',
+      condition: state('home.isActive'),
       name: 'title',
-      valueSignal: 'home.title',
+      valueSignal: state('home.title'),
     })
   })
 
@@ -172,7 +193,7 @@ describe('toHaveAttribute — pass cases', () => {
 
 describe('toHaveAttribute — fail cases', () => {
   it('fails when the attribute is absent', () => {
-    expect(() => expect(vnode('div', {})).toHaveAttribute({ condition: 'x', name: 'y' }))
+    expect(() => expect(vnode('div', {})).toHaveAttribute({ condition: state('x'), name: 'y' }))
       .toThrow(/data-state-attribute/)
   })
 
@@ -184,7 +205,19 @@ describe('toHaveAttribute — fail cases', () => {
         value: 'active',
       }),
     })
-    expect(() => expect(node).toHaveAttribute({ condition: 'home.isActive', name: 'wrong' }))
+    expect(() => expect(node).toHaveAttribute({ condition: state('home.isActive'), name: 'wrong' }))
+      .toThrow(/attribute binding/)
+  })
+
+  it('fails when the condition StateRef mismatches', () => {
+    const node = vnode('div', {
+      'data-state-attribute': JSON.stringify({
+        condition: 'home.isActive',
+        name: 'class',
+        value: 'active',
+      }),
+    })
+    expect(() => expect(node).toHaveAttribute({ condition: state('home.other'), name: 'class' }))
       .toThrow(/attribute binding/)
   })
 })
@@ -194,14 +227,14 @@ describe('toHaveAttribute — negated assertions', () => {
     const node = vnode('div', {
       'data-state-attribute': JSON.stringify({ condition: 'home.x', name: 'y' }),
     })
-    expect(node).not.toHaveAttribute({ condition: 'home.x', name: 'wrong' })
+    expect(node).not.toHaveAttribute({ condition: state('home.x'), name: 'wrong' })
   })
 
   it('.not.toHaveAttribute with matching payload fails', () => {
     const node = vnode('div', {
       'data-state-attribute': JSON.stringify({ condition: 'home.x', name: 'y' }),
     })
-    expect(() => expect(node).not.toHaveAttribute({ condition: 'home.x', name: 'y' }))
+    expect(() => expect(node).not.toHaveAttribute({ condition: state('home.x'), name: 'y' }))
       .toThrow(/NOT to have attribute binding/)
   })
 })
@@ -213,6 +246,36 @@ describe('toHaveAttribute — DOM element input', () => {
       'data-state-attribute',
       JSON.stringify({ condition: 'home.hasCalc', name: 'hidden', value: '' }),
     )
-    expect(el).toHaveAttribute({ condition: 'home.hasCalc', name: 'hidden' })
+    expect(el).toHaveAttribute({ condition: state('home.hasCalc'), name: 'hidden' })
+  })
+})
+
+describe('toHaveAttribute — type safety', () => {
+  it('rejects raw string condition at compile time', () => {
+    const node = vnode('p', {
+      'data-state-attribute': JSON.stringify({
+        condition: 'home.hasCalc',
+        name: 'hidden',
+        value: '',
+      }),
+    })
+    // @ts-expect-error — condition must be StateRef, not string
+    expect(node).toHaveAttribute({ condition: 'home.hasCalc', name: 'hidden' })
+  })
+
+  it('rejects raw string valueSignal at compile time', () => {
+    const node = vnode('div', {
+      'data-state-attribute': JSON.stringify({
+        condition: 'home.isActive',
+        name: 'title',
+        valueSignal: 'home.title',
+      }),
+    })
+    expect(node).toHaveAttribute({
+      condition: state('home.isActive'),
+      name: 'title',
+      // @ts-expect-error — valueSignal must be StateRef, not string
+      valueSignal: 'home.title',
+    })
   })
 })

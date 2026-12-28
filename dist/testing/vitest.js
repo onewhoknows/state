@@ -24,9 +24,15 @@ function getOnEvent(node, eventName) {
 }
 
 // src/testing/matchers/matchesPayload.ts
+function isStateRef(v) {
+  return v !== null && (typeof v === "object" || typeof v === "function") && "__id" in v && typeof v.__id === "string";
+}
 function matchesPayload(actual, expected) {
   if (expected && typeof expected === "object" && "asymmetricMatch" in expected) {
     return expected.asymmetricMatch(actual);
+  }
+  if (isStateRef(expected)) {
+    return actual === expected.__id;
   }
   if (expected && typeof expected === "object" && !Array.isArray(expected) && Object.keys(expected).length === 0) {
     return actual == null || typeof actual === "object";
@@ -48,6 +54,9 @@ function matchesPayload(actual, expected) {
 }
 
 // src/testing/matchers/toHaveOnEvent.ts
+function isActionRef(v) {
+  return v !== null && (typeof v === "object" || typeof v === "function") && "__kind" in v && v.__kind === "action" && "__id" in v && typeof v.__id === "string";
+}
 function toHaveOnEvent(received, eventName, expected) {
   const actual = getOnEvent(received, eventName);
   if (actual === null) {
@@ -56,7 +65,7 @@ function toHaveOnEvent(received, eventName, expected) {
       message: () => `expected element to have data-state-on-${eventName}, but the attribute was not present`
     };
   }
-  const normalized = typeof expected === "string" ? { id: expected } : expected;
+  const normalized = isActionRef(expected) ? { id: expected.__id } : expected;
   const pass = matchesPayload(actual, normalized);
   return {
     pass,
@@ -80,6 +89,9 @@ function getOnChange(node) {
 }
 
 // src/testing/matchers/toHaveOnChange.ts
+function isActionRef2(v) {
+  return v !== null && (typeof v === "object" || typeof v === "function") && "__kind" in v && v.__kind === "action" && "__id" in v && typeof v.__id === "string";
+}
 function toHaveOnChange(received, expected) {
   const actual = getOnChange(received);
   if (actual === null) {
@@ -88,7 +100,7 @@ function toHaveOnChange(received, expected) {
       message: () => `expected element to have data-state-on-change, but the attribute was not present`
     };
   }
-  const normalized = typeof expected === "string" ? { id: expected } : expected;
+  const normalized = isActionRef2(expected) ? { id: expected.__id } : expected;
   const pass = matchesPayload(actual, normalized);
   return {
     pass,
@@ -112,6 +124,9 @@ function getOnMount(node) {
 }
 
 // src/testing/matchers/toHaveOnMount.ts
+function isActionRef3(v) {
+  return v !== null && (typeof v === "object" || typeof v === "function") && "__kind" in v && v.__kind === "action" && "__id" in v && typeof v.__id === "string";
+}
 function toHaveOnMount(received, expected) {
   const actual = getOnMount(received);
   if (actual === null) {
@@ -120,7 +135,7 @@ function toHaveOnMount(received, expected) {
       message: () => `expected element to have data-state-on-mount, but the attribute was not present`
     };
   }
-  const normalized = typeof expected === "string" ? { id: expected } : expected;
+  const normalized = isActionRef3(expected) ? { id: expected.__id } : expected;
   const pass = matchesPayload(actual, normalized);
   return {
     pass,

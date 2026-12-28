@@ -22,5 +22,5 @@ export { resetTestState } from './resetTestState.ts';
 export { flush } from './flush.ts';
 export { renderToDom } from './renderToDom.ts';
 export { stateSnapshot } from './stateSnapshot.ts';
-export type { OnEventPayload, OnChangePayload, OnMountPayload, SetAttributePayload, EachConfigPayload, AsymmetricMatcher, Vnode, StateNode, ParsedSelector, RenderedDom, StateSnapshotNode } from '../types.ts';
+export type { OnEventPayload, OnChangePayload, OnMountPayload, SetAttributePayload, EachConfigPayload, OnEventPayloadExpected, OnChangePayloadExpected, OnMountPayloadExpected, SetAttributePayloadExpected, EachConfigExpected, StateRef, ActionRef, AsymmetricMatcher, Vnode, StateNode, ParsedSelector, RenderedDom, StateSnapshotNode, } from '../types.ts';
 //# sourceMappingURL=index.d.ts.map

@@ -3,20 +3,25 @@
 
 import { describe, it, expect } from 'vitest'
 import '../vitest.ts'
+import type { ActionRef } from '../../types.ts'
 
 function vnode(props: Record<string, unknown>): any {
   return { tag: 'div', props, children: [] }
 }
 
+function action(id: string): ActionRef {
+  return Object.assign(() => { }, { __kind: 'action' as const, __id: id })
+}
+
 describe('toHaveOnChange — pass cases', () => {
-  it('matches with string shorthand (id only)', () => {
+  it('matches with action shorthand (ActionRef directly)', () => {
     const node = vnode({ 'data-state-on-change': JSON.stringify({ id: 'calc.title' }) })
-    expect(node).toHaveOnChange('calc.title')
+    expect(node).toHaveOnChange(action('calc.title'))
   })
 
-  it('matches with object form', () => {
+  it('matches with payload form (action as id)', () => {
     const node = vnode({ 'data-state-on-change': JSON.stringify({ id: 'calc.title' }) })
-    expect(node).toHaveOnChange({ id: 'calc.title' })
+    expect(node).toHaveOnChange({ id: action('calc.title') })
   })
 
   it('matches with beArgs specified', () => {
@@ -27,7 +32,7 @@ describe('toHaveOnChange — pass cases', () => {
       }),
     })
     expect(node).toHaveOnChange({
-      id: 'calc.log',
+      id: action('calc.log'),
       beArgs: { prefix: 'Total:' },
     })
   })
@@ -41,7 +46,7 @@ describe('toHaveOnChange — pass cases', () => {
       }),
     })
     expect(node).toHaveOnChange({
-      id: 'row.log',
+      id: action('row.log'),
       feEachItem: true,
     })
   })
@@ -53,7 +58,7 @@ describe('toHaveOnChange — pass cases', () => {
         beArgs: { prefix: 'Total:' },
       }),
     })
-    expect(node).toHaveOnChange({ id: 'calc.log' })
+    expect(node).toHaveOnChange({ id: action('calc.log') })
   })
 
   it('matches with asymmetric matcher', () => {
@@ -67,12 +72,12 @@ describe('toHaveOnChange — pass cases', () => {
 describe('toHaveOnChange — fail cases', () => {
   it('fails when the attribute is absent', () => {
     const node = vnode({})
-    expect(() => expect(node).toHaveOnChange('calc.title')).toThrow(/data-state-on-change/)
+    expect(() => expect(node).toHaveOnChange(action('calc.title'))).toThrow(/data-state-on-change/)
   })
 
   it('fails when the id is wrong', () => {
     const node = vnode({ 'data-state-on-change': JSON.stringify({ id: 'calc.title' }) })
-    expect(() => expect(node).toHaveOnChange('calc.other')).toThrow(/onChange/)
+    expect(() => expect(node).toHaveOnChange(action('calc.other'))).toThrow(/onChange/)
   })
 
   it('fails when beArgs mismatches', () => {
@@ -80,7 +85,7 @@ describe('toHaveOnChange — fail cases', () => {
       'data-state-on-change': JSON.stringify({ id: 'calc.log', beArgs: { prefix: 'Total:' } }),
     })
     expect(() => expect(node).toHaveOnChange({
-      id: 'calc.log',
+      id: action('calc.log'),
       beArgs: { prefix: 'Wrong:' },
     })).toThrow(/onChange/)
   })
@@ -89,12 +94,12 @@ describe('toHaveOnChange — fail cases', () => {
 describe('toHaveOnChange — negated assertions', () => {
   it('.not.toHaveOnChange with wrong id passes', () => {
     const node = vnode({ 'data-state-on-change': JSON.stringify({ id: 'calc.title' }) })
-    expect(node).not.toHaveOnChange('calc.wrong')
+    expect(node).not.toHaveOnChange(action('calc.wrong'))
   })
 
   it('.not.toHaveOnChange with matching id fails', () => {
     const node = vnode({ 'data-state-on-change': JSON.stringify({ id: 'calc.title' }) })
-    expect(() => expect(node).not.toHaveOnChange('calc.title')).toThrow(/NOT to have onChange/)
+    expect(() => expect(node).not.toHaveOnChange(action('calc.title'))).toThrow(/NOT to have onChange/)
   })
 })
 
@@ -102,6 +107,13 @@ describe('toHaveOnChange — DOM element input', () => {
   it('works with a real DOM element', () => {
     const el = document.createElement('div')
     el.setAttribute('data-state-on-change', JSON.stringify({ id: 'calc.title' }))
-    expect(el).toHaveOnChange('calc.title')
+    expect(el).toHaveOnChange(action('calc.title'))
+  })
+})
+
+describe('toHaveOnChange — type safety', () => {
+  it('rejects raw string id at compile time', () => {
+    const node = vnode({ 'data-state-on-change': JSON.stringify({ id: 'calc.title' }) })
+    expect(() => node.toHaveOnChange('calc.title')).toThrow()
   })
 })

@@ -1,8 +1,25 @@
-import type { StateNode } from '../../types.ts'
+// src/testing/matchers/toHaveOnChange.ts
+
+import type { ActionRef, StateNode } from '../../types.ts'
 import { getOnChange } from '../getOnChange.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
-/** Vitest matcher: assert `data-state-on-change` payload matches expected. */
+function isActionRef(v: unknown): v is ActionRef {
+  return (
+    v !== null &&
+    (typeof v === 'object' || typeof v === 'function') &&
+    '__kind' in v &&
+    (v as { __kind: unknown }).__kind === 'action' &&
+    '__id' in v &&
+    typeof (v as { __id: unknown }).__id === 'string'
+  )
+}
+
+/**
+ * Vitest matcher: assert `data-state-on-change` payload matches expected.
+ * Accepts an ActionRef directly (normalized to `{ id: action.__id }`) or a
+ * payload object. Nested ActionRefs are handled by `matchesPayload`.
+ */
 export function toHaveOnChange(
   this: any,
   received: StateNode,
@@ -15,7 +32,8 @@ export function toHaveOnChange(
       message: () => `expected element to have data-state-on-change, but the attribute was not present`,
     }
   }
-  const normalized = typeof expected === 'string' ? { id: expected } : expected
+
+  const normalized = isActionRef(expected) ? { id: expected.__id } : expected
   const pass = matchesPayload(actual, normalized)
   return {
     pass,

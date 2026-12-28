@@ -3,6 +3,15 @@
 
 import { describe, it, expect } from 'vitest'
 import '../vitest.ts'
+import type { ActionRef, StateRef } from '../../types.ts'
+
+function action(id: string): ActionRef {
+  return Object.assign(() => { }, { __kind: 'action' as const, __id: id })
+}
+
+function state(id: string): StateRef {
+  return { __id: id }
+}
 
 function vnode(tag: string, props: Record<string, unknown>): any {
   return { tag, props, children: [] }

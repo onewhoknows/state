@@ -47,10 +47,17 @@ export type {
   OnMountPayload,
   SetAttributePayload,
   EachConfigPayload,
+  OnEventPayloadExpected,
+  OnChangePayloadExpected,
+  OnMountPayloadExpected,
+  SetAttributePayloadExpected,
+  EachConfigExpected,
+  StateRef,
+  ActionRef,
   AsymmetricMatcher,
   Vnode,
   StateNode,
   ParsedSelector,
   RenderedDom,
-  StateSnapshotNode
+  StateSnapshotNode,
 } from '../types.ts'

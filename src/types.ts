@@ -592,3 +592,60 @@ export type StateSnapshotNode = {
   props: Record<string, string>
   children: StateSnapshotNode[]
 }
+
+/**
+ * Any state primitive with a stable ID. Base type for type-safe test
+ * assertions — pass the compiled signal/computed/action directly instead
+ * of its string ID.
+ *
+ * The compiled barrel adds `& { readonly __id: "calculator.sum" }` to
+ * every export, so `calculator.sum` has type `StateRef` and TypeScript
+ * checks the property access at compile time.
+ */
+export type StateRef = { readonly __id: string }
+
+/**
+ * An action reference — a function tagged `__kind: 'action'` with a
+ * string `__id`. Structurally distinguished from a `StateRef` by the
+ * `__kind` field, so matchers can tell action refs from signal refs.
+ */
+export type ActionRef = {
+  readonly __kind: 'action'
+  readonly __id: string
+}
+
+/**
+ * Payload expectation types — mirror the runtime payloads but swap string
+ * IDs for their type-safe ref equivalents. Every payload's `id` field
+ * takes an `ActionRef` — pass `calculator.removeCalculation` directly.
+ */
+export type OnEventPayloadExpected = {
+  id?: ActionRef
+  beArgs?: Record<string, unknown> | AsymmetricMatcher
+  options?: ListenerOptions | boolean | AsymmetricMatcher
+  feEachItem?: true | AsymmetricMatcher
+}
+
+export type OnChangePayloadExpected = {
+  id?: ActionRef
+  beArgs?: Record<string, unknown> | AsymmetricMatcher
+  feEachItem?: true | AsymmetricMatcher
+}
+
+export type OnMountPayloadExpected = {
+  id?: ActionRef
+  beArgs?: Record<string, unknown> | AsymmetricMatcher
+  feEachItem?: true | AsymmetricMatcher
+}
+
+export type SetAttributePayloadExpected = {
+  condition?: StateRef
+  name?: string | AsymmetricMatcher
+  value?: string | AsymmetricMatcher
+  valueSignal?: StateRef
+}
+
+export type EachConfigExpected = {
+  list: StateRef
+  key: string
+}

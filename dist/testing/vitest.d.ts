@@ -1,19 +1,15 @@
-import type { OnEventPayload, OnChangePayload, OnMountPayload, SetAttributePayload, AsymmetricMatcher } from '../types.ts';
+import type { AsymmetricMatcher, ActionRef, StateRef, OnEventPayloadExpected, OnChangePayloadExpected, OnMountPayloadExpected, SetAttributePayloadExpected, EachConfigExpected } from '../types.ts';
 declare module 'vitest' {
     interface Matchers<R> {
-        toHaveOnEvent(eventName: string, expected: string | Partial<OnEventPayload> | AsymmetricMatcher): R;
-        toHaveOnChange(expected: string | Partial<OnChangePayload> | AsymmetricMatcher): R;
-        toHaveOnMount(expected: string | Partial<OnMountPayload> | AsymmetricMatcher): R;
-        toHaveText(expected: string | AsymmetricMatcher): R;
-        toHaveModel(expected: string | AsymmetricMatcher): R;
-        toHaveHtml(expected: string | AsymmetricMatcher): R;
-        toHaveAttribute(expected: Partial<SetAttributePayload> | AsymmetricMatcher): R;
-        toHaveEach(expected: {
-            list: string;
-            key: string;
-        } | AsymmetricMatcher): R;
+        toHaveOnEvent(eventName: string, expected: ActionRef | OnEventPayloadExpected | AsymmetricMatcher): R;
+        toHaveOnChange(expected: ActionRef | OnChangePayloadExpected | AsymmetricMatcher): R;
+        toHaveOnMount(expected: ActionRef | OnMountPayloadExpected | AsymmetricMatcher): R;
+        toHaveText(expected: StateRef | AsymmetricMatcher): R;
+        toHaveModel(expected: StateRef | AsymmetricMatcher): R;
+        toHaveHtml(expected: StateRef | AsymmetricMatcher): R;
+        toHaveAttribute(expected: SetAttributePayloadExpected | AsymmetricMatcher): R;
+        toHaveEach(expected: EachConfigExpected | AsymmetricMatcher): R;
         toHaveEachTemplate(): R;
-        /** Assert the node carries state attributes matching the expected partial map. */
         toHaveStateAttrs(expected: Record<string, unknown> | AsymmetricMatcher): R;
     }
 }
