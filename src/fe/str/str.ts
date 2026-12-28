@@ -7,9 +7,9 @@
 // `trim()` and `clear()` can call `set()` unconditionally: when the value
 // is unchanged, `signal.set`'s Object.is dedup suppresses notification.
 
-import type { SignalOptions } from '../../types.ts'
-import type { StrSignal } from '../../types.ts'
 import { signal } from '../signal.ts'
+import type { StrSignal } from '../../types.ts'
+import type { SignalOptions } from '../../types.ts'
 
 export function str(initial = '', options?: SignalOptions): StrSignal {
   const sig = signal(initial, options)
