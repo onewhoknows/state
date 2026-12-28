@@ -46,7 +46,6 @@ describe('fe/index — public API surface', () => {
         'createSignals',
         'domSettled',
         'eventListener',
-        'lookup',
         'mountListener',
         'num',
         'obj',

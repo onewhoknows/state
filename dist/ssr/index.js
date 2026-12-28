@@ -1,8 +1,6 @@
-// src/runtime/registry.ts
-var registry = /* @__PURE__ */ new Map();
-function entries() {
-  return Array.from(registry.entries());
-}
+import {
+  entries
+} from "../chunk-FBLS2P3W.js";
 
 // src/ssr/serialize.ts
 function serializeState(overrides) {
