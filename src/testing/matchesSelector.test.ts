@@ -193,3 +193,52 @@ describe('matchesSelector — function tags (Hono /dom intrinsics)', () => {
     expect(matchesSelector(vnode, { tag: 'form' })).toBe(false)
   })
 })
+
+describe('matchesSelector — attribute value', () => {
+  it('matches [type="submit"] against <button type="submit">', () => {
+    const vnode = { tag: 'button', props: { type: 'submit' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'type', attrValue: 'submit' })).toBe(true)
+  })
+
+  it('fails [type="submit"] against <button type="button">', () => {
+    const vnode = { tag: 'button', props: { type: 'button' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'type', attrValue: 'submit' })).toBe(false)
+  })
+
+  it('fails [type="submit"] against <button> with no type', () => {
+    const vnode = { tag: 'button', props: {}, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'type', attrValue: 'submit' })).toBe(false)
+  })
+
+  it('matches [disabled] (presence-only) against <button disabled="disabled">', () => {
+    const vnode = { tag: 'button', props: { disabled: 'disabled' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'disabled' })).toBe(true)
+  })
+
+  it('matches [disabled] (presence-only) against <button disabled>', () => {
+    // Attributes without a value are present as empty strings in JSX
+    const vnode = { tag: 'button', props: { disabled: '' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'disabled' })).toBe(true)
+  })
+
+  it('matches [data-x="a=b"] against exact-value prop', () => {
+    const vnode = { tag: 'div', props: { 'data-x': 'a=b' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'data-x', attrValue: 'a=b' })).toBe(true)
+  })
+
+  it('matches combined tag + attr + attrValue', () => {
+    const vnode = { tag: 'button', props: { type: 'submit' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'button', attr: 'type', attrValue: 'submit' })).toBe(true)
+  })
+
+  it('fails combined tag + attr + attrValue when the tag mismatches', () => {
+    const vnode = { tag: 'a', props: { type: 'submit' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'button', attr: 'type', attrValue: 'submit' })).toBe(false)
+  })
+
+  it('handles non-string prop values (number, boolean)', () => {
+    // A numeric prop value won't match a string attrValue
+    const vnode = { tag: 'input', props: { tabindex: 0 }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { attr: 'tabindex', attrValue: '0' })).toBe(false)
+  })
+})

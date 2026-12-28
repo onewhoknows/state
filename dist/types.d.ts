@@ -430,7 +430,14 @@ export type ParsedSelector = {
     tag?: string;
     className?: string;
     id?: string;
+    /** Attribute name to check presence for. */
     attr?: string;
+    /**
+     * When present, the attribute's value must equal this string.
+     * Absent → presence-only check (via `attr`).
+     * Parsed from `[attr="value"]`, `[attr='value']`, or `[attr=value]`.
+     */
+    attrValue?: string;
 };
 /** Structural shape of asymmetric matchers (`expect.objectContaining`, etc.). */
 export type AsymmetricMatcher = {

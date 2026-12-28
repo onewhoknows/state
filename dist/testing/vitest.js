@@ -265,9 +265,12 @@ function parseSelector(selector) {
 function parseSingle(s) {
   const result = {};
   let str = s;
-  const attrMatch = str.match(/\[([^\]]+)\]/);
+  const attrMatch = str.match(/\[([^\]=]+)(?:=["']?([^"'\]]*)["']?)?\]/);
   if (attrMatch) {
     result.attr = attrMatch[1];
+    if (attrMatch[2] !== void 0) {
+      result.attrValue = attrMatch[2];
+    }
     str = str.replace(attrMatch[0], "");
   }
   const classMatch = str.match(/\.([\w-]+)/);
@@ -295,7 +298,10 @@ function matchesSelector(node, sel) {
     if (!cls.split(/\s+/).includes(sel.className)) return false;
   }
   if (sel.id && props.id !== sel.id) return false;
-  if (sel.attr && !(sel.attr in props)) return false;
+  if (sel.attr) {
+    if (!(sel.attr in props)) return false;
+    if (sel.attrValue !== void 0 && props[sel.attr] !== sel.attrValue) return false;
+  }
   return true;
 }
 

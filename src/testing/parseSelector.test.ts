@@ -107,3 +107,67 @@ describe('parseSelector — edge cases', () => {
     expect(parseSelector('h1')).toEqual([{ tag: 'h1' }])
   })
 })
+
+describe('parseSelector — attribute values', () => {
+  it('parses [attr="value"] with double quotes', () => {
+    expect(parseSelector('[type="submit"]')).toEqual([
+      { attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it("parses [attr='value'] with single quotes", () => {
+    expect(parseSelector("[type='submit']")).toEqual([
+      { attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it('parses [attr=value] with no quotes', () => {
+    expect(parseSelector('[type=submit]')).toEqual([
+      { attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it('parses [attr] as presence-only (no attrValue)', () => {
+    expect(parseSelector('[disabled]')).toEqual([
+      { attr: 'disabled' },
+    ])
+  })
+
+  it('parses tag + [attr="value"]', () => {
+    expect(parseSelector('button[type="submit"]')).toEqual([
+      { tag: 'button', attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it('parses class + [attr="value"]', () => {
+    expect(parseSelector('.btn[type="submit"]')).toEqual([
+      { className: 'btn', attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it('parses [attr="value"] + .class + #id in any order', () => {
+    expect(parseSelector('button.btn#go[type="submit"]')).toEqual([
+      { tag: 'button', className: 'btn', id: 'go', attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it('parses a chain with attr-value parts', () => {
+    expect(parseSelector('#calculator form button[type="submit"]')).toEqual([
+      { id: 'calculator' },
+      { tag: 'form' },
+      { tag: 'button', attr: 'type', attrValue: 'submit' },
+    ])
+  })
+
+  it('handles value with = inside (quoted)', () => {
+    expect(parseSelector('[data-x="a=b"]')).toEqual([
+      { attr: 'data-x', attrValue: 'a=b' },
+    ])
+  })
+
+  it('handles empty attr value', () => {
+    expect(parseSelector('[data-x=""]')).toEqual([
+      { attr: 'data-x', attrValue: '' },
+    ])
+  })
+})
