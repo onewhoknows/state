@@ -5,7 +5,7 @@
 1. ✅ **Surgical DOM updates**
     - **What**: When a prop of an object changes, only that DOM elements that reference that prop update.
     - **Why**: Change `person.name` and only the `<span>` showing the name updates. The `<span>` showing `person.email` is left alone, to help us work as optimal as possible.
-    - **vs best**: Surgical DOM updates: at parity with Solid, Svelte 5, and MobX. Ahead of Vue 3 (marginally — Vue still does a diff pass). **At parity with some and marginally ahead of some.**
+    - **vs best**: Surgical DOM updates: at parity with Solid, Svelte 5, and MobX. Ahead of Vue 3 marginally because Vue does a diff pass. **At parity with some and marginally ahead of some.**
 
 1. ✅ **Variable-specific signal factories for discoverability** *(str / num / bool / arr / obj)*
     - **What**:
@@ -20,7 +20,7 @@
 1. ✅ **`localStorage` / `sessionStorage` on signal creation**
     - **What**: All signal factories (e.g., `const example = str('', { localStorage: 'example' })`) support initial values loading from storage with write persistance.
     - **Why**: No separate `persist()` call or `useLocalStorage` hook required. The `localStorage` option lets us persist through browser refresh, browser restart and sync across tabs.
-    - **vs best**: Nuxt / SvelteKit / Vue use external `useLocalStorage` composables. **At parity**
+    - **vs best**: Nuxt, SvelteKit and Vue use external `useLocalStorage` composables. **At parity**
 
 1. ✅ **SSR template cloning — `each()` with a `<template>`**
     - **What**: On the server, `each()` renders a `<template />` (blueprint). On the client, new children clone the template, add data and add it to the DOM.

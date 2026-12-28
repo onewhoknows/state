@@ -6,6 +6,7 @@ export { computed } from './computed.ts';
 export { createSignals } from './createSignals.ts';
 export { domSettled } from './scheduler/domSettled.ts';
 export { eventListener } from './eventListener.ts';
+export { getEachState } from '../runtime/eachState.ts';
 export { mountListener } from './mountListener.ts';
 export { num } from './num/num.ts';
 export { obj } from './obj/obj.ts';
