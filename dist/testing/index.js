@@ -177,25 +177,30 @@ function invokeMountListener(listener, overrides) {
 
 // src/testing/parseSelector.ts
 function parseSelector(selector) {
+  const parts = selector.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return [{}];
+  return parts.map(parseSingle);
+}
+function parseSingle(s) {
   const result = {};
-  let s = selector;
-  const attrMatch = s.match(/\[([^\]]+)\]/);
+  let str = s;
+  const attrMatch = str.match(/\[([^\]]+)\]/);
   if (attrMatch) {
     result.attr = attrMatch[1];
-    s = s.replace(attrMatch[0], "");
+    str = str.replace(attrMatch[0], "");
   }
-  const classMatch = s.match(/\.([\w-]+)/);
+  const classMatch = str.match(/\.([\w-]+)/);
   if (classMatch) {
     result.className = classMatch[1];
-    s = s.replace(classMatch[0], "");
+    str = str.replace(classMatch[0], "");
   }
-  const idMatch = s.match(/#([\w-]+)/);
+  const idMatch = str.match(/#([\w-]+)/);
   if (idMatch) {
     result.id = idMatch[1];
-    s = s.replace(idMatch[0], "");
+    str = str.replace(idMatch[0], "");
   }
-  s = s.trim();
-  if (s) result.tag = s;
+  str = str.trim();
+  if (str) result.tag = str;
   return result;
 }
 
@@ -213,29 +218,47 @@ function matchesSelector(node, sel) {
   return true;
 }
 
+// src/testing/matchesChain.ts
+function matchesChain(node, ancestors, chain) {
+  if (chain.length === 0) return false;
+  if (!matchesSelector(node, chain[chain.length - 1])) return false;
+  let partIdx = chain.length - 2;
+  for (let i = ancestors.length - 1; i >= 0 && partIdx >= 0; i--) {
+    if (matchesSelector(ancestors[i], chain[partIdx])) {
+      partIdx--;
+    }
+  }
+  return partIdx < 0;
+}
+
 // src/testing/walkVnode.ts
-function walkVnode(node, visit) {
+function walkVnode(node, visit, ancestors = []) {
   if (node == null || typeof node === "string" || typeof node === "number" || typeof node === "boolean") {
     return false;
   }
   if (Array.isArray(node)) {
     for (const child of node) {
-      if (walkVnode(child, visit)) return true;
+      if (walkVnode(child, visit, ancestors)) return true;
     }
     return false;
   }
   const v = node;
-  if (visit(v) === true) return true;
-  if (v.children !== void 0) return walkVnode(v.children, visit);
+  if (visit(v, ancestors) === true) return true;
+  if (v.children !== void 0) {
+    ancestors.push(v);
+    const stopped = walkVnode(v.children, visit, ancestors);
+    ancestors.pop();
+    return stopped;
+  }
   return false;
 }
 
 // src/testing/find.ts
 function find(vnode, selector) {
-  const sel = parseSelector(selector);
+  const chain = parseSelector(selector);
   let found = null;
-  walkVnode(vnode, (node) => {
-    if (matchesSelector(node, sel)) {
+  walkVnode(vnode, (node, ancestors) => {
+    if (matchesChain(node, ancestors, chain)) {
       found = node;
       return true;
     }
@@ -245,10 +268,10 @@ function find(vnode, selector) {
 
 // src/testing/findAll.ts
 function findAll(vnode, selector) {
-  const sel = parseSelector(selector);
+  const chain = parseSelector(selector);
   const results = [];
-  walkVnode(vnode, (node) => {
-    if (matchesSelector(node, sel)) results.push(node);
+  walkVnode(vnode, (node, ancestors) => {
+    if (matchesChain(node, ancestors, chain)) results.push(node);
   });
   return results;
 }

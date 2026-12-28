@@ -1,12 +1,15 @@
 import type { Child } from 'hono/jsx';
 import type { Vnode } from '../types.ts';
 /**
- * Depth-first pre-order traversal. Returns `true` when traversal was halted
- * because `visit` returned `true` — the parent array loop uses this return
- * value to propagate the stop across siblings.
+ * Depth-first pre-order traversal.
  *
- * Callers that don't care about the return value can ignore it (the function
- * is still effectively void for them).
+ * The `visit` callback receives the current node AND its ancestor chain
+ * (root-first, immediate parent last). Ancestors are push/pop'd as the
+ * walk descends and returns — do NOT retain the array reference across
+ * callback invocations.
+ *
+ * Returns `true` when traversal was halted because `visit` returned `true`
+ * — the parent array loop uses this to propagate the stop across siblings.
  */
-export declare function walkVnode(node: Child, visit: (v: Vnode) => boolean | void): boolean;
+export declare function walkVnode(node: Child, visit: (v: Vnode, ancestors: Vnode[]) => boolean | void, ancestors?: Vnode[]): boolean;
 //# sourceMappingURL=walkVnode.d.ts.map

@@ -3,93 +3,107 @@
 import { describe, it, expect } from 'vitest'
 import { parseSelector } from './parseSelector.ts'
 
-describe('parseSelector — single dimensions', () => {
-  it('parses a bare tag', () => {
-    expect(parseSelector('form')).toEqual({ tag: 'form' })
+describe('parseSelector — single-part selectors', () => {
+  it('wraps a bare tag as a one-element chain', () => {
+    expect(parseSelector('form')).toEqual([{ tag: 'form' }])
   })
 
-  it('parses a bare class', () => {
-    expect(parseSelector('.calc-form')).toEqual({ className: 'calc-form' })
+  it('wraps a bare class as a one-element chain', () => {
+    expect(parseSelector('.calc-form')).toEqual([{ className: 'calc-form' }])
   })
 
-  it('parses a bare id', () => {
-    expect(parseSelector('#main')).toEqual({ id: 'main' })
+  it('wraps a bare id as a one-element chain', () => {
+    expect(parseSelector('#main')).toEqual([{ id: 'main' }])
   })
 
-  it('parses a bare attribute selector', () => {
-    expect(parseSelector('[data-state-on-click]')).toEqual({ attr: 'data-state-on-click' })
+  it('wraps a bare attribute as a one-element chain', () => {
+    expect(parseSelector('[data-state-on-click]')).toEqual([{ attr: 'data-state-on-click' }])
   })
 
-  it('parses an attribute with hyphens', () => {
-    expect(parseSelector('[data-each-item]')).toEqual({ attr: 'data-each-item' })
+  it('wraps tag + class', () => {
+    expect(parseSelector('form.calc-form')).toEqual([{ tag: 'form', className: 'calc-form' }])
+  })
+
+  it('wraps tag + id', () => {
+    expect(parseSelector('form#main')).toEqual([{ tag: 'form', id: 'main' }])
+  })
+
+  it('wraps all four: tag + class + id + attribute', () => {
+    expect(parseSelector('button.calc-btn#submit[data-state-on-click]')).toEqual([
+      { tag: 'button', className: 'calc-btn', id: 'submit', attr: 'data-state-on-click' },
+    ])
   })
 })
 
-describe('parseSelector — combinations', () => {
-  it('parses tag + class', () => {
-    expect(parseSelector('form.calc-form')).toEqual({ tag: 'form', className: 'calc-form' })
+describe('parseSelector — descendant chains', () => {
+  it('splits on space into a chain', () => {
+    expect(parseSelector('#calculator .buttons button')).toEqual([
+      { id: 'calculator' },
+      { className: 'buttons' },
+      { tag: 'button' },
+    ])
   })
 
-  it('parses tag + id', () => {
-    expect(parseSelector('form#main')).toEqual({ tag: 'form', id: 'main' })
+  it('handles two-part chain', () => {
+    expect(parseSelector('form input')).toEqual([
+      { tag: 'form' },
+      { tag: 'input' },
+    ])
   })
 
-  it('parses class + id', () => {
-    expect(parseSelector('.calc-form#main')).toEqual({ className: 'calc-form', id: 'main' })
+  it('handles four-part chain', () => {
+    expect(parseSelector('#calculator form .buttons button')).toEqual([
+      { id: 'calculator' },
+      { tag: 'form' },
+      { className: 'buttons' },
+      { tag: 'button' },
+    ])
   })
 
-  it('parses all three: tag + class + id', () => {
-    expect(parseSelector('form.calc-form#main')).toEqual({
-      tag: 'form',
-      className: 'calc-form',
-      id: 'main',
-    })
+  it('each part can have multiple constraints', () => {
+    expect(parseSelector('form.calc-form .buttons button.calc-btn#submit')).toEqual([
+      { tag: 'form', className: 'calc-form' },
+      { className: 'buttons' },
+      { tag: 'button', className: 'calc-btn', id: 'submit' },
+    ])
   })
 
-  it('parses tag + class + attribute', () => {
-    expect(parseSelector('button.calc-btn[data-state-on-click]')).toEqual({
-      tag: 'button',
-      className: 'calc-btn',
-      attr: 'data-state-on-click',
-    })
+  it('collapses multiple spaces between parts', () => {
+    expect(parseSelector('#calculator   .buttons    button')).toEqual([
+      { id: 'calculator' },
+      { className: 'buttons' },
+      { tag: 'button' },
+    ])
   })
 
-  it('parses tag + id + attribute', () => {
-    expect(parseSelector('button#submit[data-state-on-click]')).toEqual({
-      tag: 'button',
-      id: 'submit',
-      attr: 'data-state-on-click',
-    })
-  })
-
-  it('parses all four: tag + class + id + attribute', () => {
-    expect(parseSelector('button.calc-btn#submit[data-state-on-click]')).toEqual({
-      tag: 'button',
-      className: 'calc-btn',
-      id: 'submit',
-      attr: 'data-state-on-click',
-    })
+  it('handles leading and trailing whitespace', () => {
+    expect(parseSelector('  #calculator .buttons button  ')).toEqual([
+      { id: 'calculator' },
+      { className: 'buttons' },
+      { tag: 'button' },
+    ])
   })
 })
 
 describe('parseSelector — edge cases', () => {
-  it('returns an empty object for an empty string', () => {
-    expect(parseSelector('')).toEqual({})
+  it('returns a single empty part for an empty string (matches anything)', () => {
+    // Backward-compatible: empty selector still matches any node
+    expect(parseSelector('')).toEqual([{}])
+  })
+
+  it('returns a single empty part for whitespace-only', () => {
+    expect(parseSelector('   ')).toEqual([{}])
   })
 
   it('handles class names with multiple hyphens', () => {
-    expect(parseSelector('.calc-row-btn-remove')).toEqual({ className: 'calc-row-btn-remove' })
+    expect(parseSelector('.calc-row-btn-remove')).toEqual([{ className: 'calc-row-btn-remove' }])
   })
 
   it('handles ids with hyphens', () => {
-    expect(parseSelector('#my-form')).toEqual({ id: 'my-form' })
+    expect(parseSelector('#my-form')).toEqual([{ id: 'my-form' }])
   })
 
   it('handles tag names with digits', () => {
-    expect(parseSelector('h1')).toEqual({ tag: 'h1' })
-  })
-
-  it('trims whitespace around the selector', () => {
-    expect(parseSelector('  form  ')).toEqual({ tag: 'form' })
+    expect(parseSelector('h1')).toEqual([{ tag: 'h1' }])
   })
 })

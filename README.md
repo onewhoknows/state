@@ -3,23 +3,23 @@
 ## Comparison
 
 1. ✅ **Surgical DOM updates**
-    - **What**: When a prop of an object changes, only that specific DOM element updates. Other props on the same object, don't re-render.
-    - **Why**: Change `user.name` and only the `<span>` showing the name updates. The `<span>` showing `user.email` is not touched to work as optimal as possible.
-    - **vs best**: Solid's fine-grained reactivity updates per-signal. Vue/Svelte batch at the component level (coarser). **Ahead — matches Solid's fine-grained approach.**
+    - **What**: When a prop of an object changes, only that DOM elements that reference that prop update.
+    - **Why**: Change `person.name` and only the `<span>` showing the name updates. The `<span>` showing `person.email` is left alone, to help us work as optimal as possible.
+    - **vs best**: Solid's fine-grained reactivity updates per-signal. Vue and Svelte batch at the component level (coarser). **Surgical DOM updates: at parity with Solid, Svelte 5, and MobX. Ahead of Vue 3 (marginally — Vue still does a diff pass)**
 
 1. ✅ **Variable-specific signal factories for discoverability** *(str / num / bool / arr / obj)*
     - **What**:
-        - `bool()` provides a signal w/ `.flip()`
-        - `obj()` provides a signal w/ `.assign()`
-        - `str()` provides a signal w/ `.prepend()`, `.append()`, `.trim()`, etc.,
-        - `num()` provides a signal w/ `.inc()`, `.dec()`, `.clamp()`, etc.,
-        - `arr()` provides a signal w/ `.push()`, `.unshift()`, `.removeWhere()`, etc., 
-    - **Why**: Editor provides discoverability. Type `myArr.` and see everything an array can do. Same for strings, booleans, numbers and objects.
-    - **vs best**: Solid has separate `createSignal`, `createStore`, `createMemo`. Svelte 5 has `$state` (one type). MobX has `observable`. **Unique — the domain-specific methods are built in, discoverable, and typed.**
+        - `bool()` provides a signal w/ `flip()`
+        - `obj()` provides a signal w/ `assign()`
+        - `str()` provides a signal w/ `prepend()`, `append()`, `trim()`, etc.,
+        - `num()` provides a signal w/ `add()`, `sub()`, `clamp()`, etc.,
+        - `arr()` provides a signal w/ `push()`, `unshift()`, `removeWhere()`, etc., 
+    - **Why**: Type `myArr.` and discover everything a signal array can do. Same for signal strings, booleans, numbers and objects.
+    - **vs best**: Solid has separate `createSignal`, `createStore` and `createMemo`. Svelte 5 has `$state` (one type). MobX has `observable`. **Unique — the domain-specific methods are built in, discoverable and typed.**
 
 1. ✅ **`localStorage` / `sessionStorage` on signal creation**
-    - **What**: All signal factories (e.g., `const example = str('', { localStorage: 'example' })`) support initial value loading from the defined storage location, and every write persists
-    - **Why**: No separate `persist()` call or `useLocalStorage` hook. Declared once at the signal, works everywhere. The `localStorage` option let's us persist through browser refresh, browser restart and sync across tabs.
+    - **What**: All signal factories (e.g., `const example = str('', { localStorage: 'example' })`) support initial values loading from storage with write persistance.
+    - **Why**: No separate `persist()` call or `useLocalStorage` hook required. The `localStorage` option lets us persist through browser refresh, browser restart and sync across tabs.
     - **vs best**: Nuxt / SvelteKit / Vue use external `useLocalStorage` composables. **At parity**
 
 1. ✅ **SSR template cloning — `each()` with a `<template>`**
@@ -105,7 +105,7 @@
 
 
 ## Example
-- `src/calculator.state.ts`
+- **src/calculator.state.ts**
     ```ts
     import { arr, str, computed, eventListener, changeListener, batch } from '@onewhoknows/state/fe'
 
@@ -151,7 +151,7 @@
     // types
     type Calculation = { id: string; sum: number }
     ```
-- `src/Calculator.tsx`
+- **src/Calculator.tsx**
     ```ts
     import type { FC } from 'hono/jsx'
     import { css, Style } from 'hono/css'
@@ -195,7 +195,7 @@
 
 
     const style = css`
-      .calc {
+      #calculator {
         display: flex;
         flex-direction: column;
         gap: 1.6rem;
@@ -205,127 +205,129 @@
         border: 1px solid #484848;
         border-radius: 0.6rem;
         background: #2a2a2a;
-      }
 
-      .calc-form {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.8rem;
-      }
+        form {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.8rem;
 
-      .calc-input {
-        width: 10rem;
-      }
+          input {
+            width: 10rem;
+          }
 
-      .calc-op {
-        color: #888;
-        font-size: 105%;
-        user-select: none;
-      }
+          .op {
+            color: #888;
+            font-size: 105%;
+            user-select: none;
+          }
 
-      .calc-sum {
-        min-width: 4rem;
-        color: #72f536;
-        font-weight: 600;
-        font-size: 110%;
-      }
+          .sum {
+            min-width: 4rem;
+            color: #72f536;
+            font-weight: 600;
+            font-size: 110%;
+          }
 
-      .calc-actions {
-        display: flex;
-        gap: 0.6rem;
-        margin-left: auto;
-      }
+          .buttons {
+            display: flex;
+            gap: 0.6rem;
+            margin-left: auto;
 
-      .calc-btn {
-        cursor: pointer;
-        border: 1px solid #484848;
-        border-radius: 0.3rem;
-        background: #3a3a3a;
-        color: inherit;
-        padding: 0.5rem 1rem;
-        font-size: 95%;
-        transition: background-color 0.15s;
-        &:hover {
-          background: #4a4a4a;
+            button {
+              cursor: pointer;
+              border: 1px solid #484848;
+              border-radius: 0.3rem;
+              background: #3a3a3a;
+              color: inherit;
+              padding: 0.45rem 0.9rem;
+              font-size: 95%;
+              transition: background-color 0.15s;
+              &:hover {
+                background: #4a4a4a;
+              }
+              &[type="submit"] {
+                background: #1a5c11;
+                border-color: #2d8a20;
+                &:hover {
+                  background: #24701a;
+                }
+              }
+            }
+          }
         }
-      }
 
-      .calc-btn-save {
-        background: #1a5c11;
-        border-color: #2d8a20;
-        &:hover {
-          background: #24701a;
+        .empty {
+          margin: 0;
+          padding: 1.2rem;
+          text-align: center;
+          font-style: italic;
+          font-size: 95%;
+          color: #888;
+          border: 1px dashed #484848;
+          border-radius: 0.3rem;
         }
-      }
 
-      .calc-empty {
-        margin: 0;
-        padding: 1.2rem;
-        text-align: center;
-        font-style: italic;
-        font-size: 95%;
-        color: #888;
-        border: 1px dashed #484848;
-        border-radius: 0.3rem;
-      }
+        .list {
+          display: flex;
+          flex-direction: column;
+          gap: 0.6rem;
+          padding: 0;
+          margin: 0;
+          list-style: none;
 
-      .calc-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.6rem;
-        padding: 0;
-        margin: 0;
-        list-style: none;
-      }
+          .item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 1.2rem;
+            border: 1px solid #484848;
+            border-radius: 0.3rem;
+            background: #1f1f1f;
+            justify-content: space-between;
 
-      .calc-row {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        padding: 1rem 1.2rem;
-        border: 1px solid #484848;
-        border-radius: 0.3rem;
-        background: #1f1f1f;
-      }
+            .sum {
+              flex: 1;
+              color: #72f536;
+              font-weight: 500;
+              font-size: 105%;
+            }
 
-      .calc-row-sum {
-        flex: 1;
-        color: #72f536;
-        font-weight: 500;
-        font-size: 105%;
-      }
+            .buttons {
+              display: flex;
+              gap: 0.4rem;
 
-      .calc-row-actions {
-        display: flex;
-        gap: 0.4rem;
-      }
+              button {
+                cursor: pointer;
+                border: 1px solid #484848;
+                background: #3a3a3a;
+                color: inherit;
+                font-size: 75%;
+                width: 3rem;
+                height: 3rem;
+                border-radius: 50%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                &:hover {
+                  background: #4a4a4a;
+                }
+              }
 
-      .calc-row-btn {
-        cursor: pointer;
-        border: 1px solid #484848;
-        border-radius: 0.3rem;
-        background: #3a3a3a;
-        color: inherit;
-        padding: 0.3rem 0.8rem;
-        font-size: 95%;
-        min-width: 3rem;
-        &:hover {
-          background: #4a4a4a;
-        }
-      }
-
-      .calc-row-btn-remove {
-        background: #5c1a1a;
-        border-color: #8a2020;
-
-        &:hover {
-          background: #701a1a;
+              .remove {
+                background: #5c1a1a;
+                border-color: #8a2020;
+                &:hover {
+                  background: #701a1a;
+                }
+              }
+            }
+          }
         }
       }
     `
     ```
-    - `src/renderer.tsx`
+- **src/renderer.tsx**
     ```tsx
     import { css, Style } from 'hono/css'
     import { jsxRenderer } from 'hono/jsx-renderer'
@@ -374,13 +376,9 @@
           box-shadow: 0 0 0 0.3rem rgb(114 245 54 / 43%);
         }
       }
-
-      button {
-        padding: 0.45rem 0.9rem;
-      }
     `
     ```
-- `src/client.ts`
+- **src/client.ts**
     ```ts
     import '@onewhoknows/state/compiled'
     import { runOnPageLoad } from '@onewhoknows/state/fe'

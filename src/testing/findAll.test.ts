@@ -118,3 +118,49 @@ describe('findAll — edge cases', () => {
     expect(first).toEqual(second)
   })
 })
+
+describe('findAll — descendant combinator', () => {
+  const tree = v('div', { id: 'calculator' }, [
+    v('form', {}, [
+      v('div', { class: 'buttons' }, [
+        v('button', { id: 'save' }),
+        v('button', { id: 'reset' }),
+      ]),
+    ]),
+    v('ul', { class: 'list' }, [
+      v('li', { class: 'item' }, [
+        v('div', { class: 'buttons' }, [
+          v('button', { id: 'move-up' }),
+          v('button', { id: 'move-down' }),
+        ]),
+      ]),
+    ]),
+  ])
+
+  it('finds all buttons inside any .buttons inside #calculator', () => {
+    const buttons = findAll(tree, '#calculator .buttons button')
+    expect(buttons.map(b => b.props.id)).toEqual(['save', 'reset', 'move-up', 'move-down'])
+  })
+
+  it('finds only form buttons', () => {
+    const buttons = findAll(tree, 'form .buttons button')
+    expect(buttons.map(b => b.props.id)).toEqual(['save', 'reset'])
+  })
+
+  it('finds only row buttons', () => {
+    const buttons = findAll(tree, '.item .buttons button')
+    expect(buttons.map(b => b.props.id)).toEqual(['move-up', 'move-down'])
+  })
+
+  it('returns empty array when chain is not satisfied', () => {
+    expect(findAll(tree, '#calculator .other button')).toEqual([])
+  })
+
+  it('respects document order (outer ancestors first)', () => {
+    // Both buttons live inside #calculator > .buttons > button
+    // Pre-order: save before reset
+    const buttons = findAll(tree, '#calculator .buttons button')
+    expect(buttons[0].props.id).toBe('save')
+    expect(buttons[1].props.id).toBe('reset')
+  })
+})

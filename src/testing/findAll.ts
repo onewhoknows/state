@@ -1,15 +1,20 @@
+// src/testing/findAll.ts
+
 import type { Child } from 'hono/jsx'
 import type { Vnode } from '../types.ts'
 import { parseSelector } from './parseSelector.ts'
-import { matchesSelector } from './matchesSelector.ts'
+import { matchesChain } from './matchesChain.ts'
 import { walkVnode } from './walkVnode.ts'
 
-/** Find every vnode matching a CSS-lite selector, in document order. */
+/**
+ * Find every vnode matching a CSS-lite selector (with descendant combinator
+ * support), in document order.
+ */
 export function findAll(vnode: Child, selector: string): Vnode[] {
-  const sel = parseSelector(selector)
+  const chain = parseSelector(selector)
   const results: Vnode[] = []
-  walkVnode(vnode, (node) => {
-    if (matchesSelector(node, sel)) results.push(node)
+  walkVnode(vnode, (node, ancestors) => {
+    if (matchesChain(node, ancestors, chain)) results.push(node)
   })
   return results
 }

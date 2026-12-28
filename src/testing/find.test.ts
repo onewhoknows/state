@@ -144,3 +144,53 @@ describe('find — edge cases', () => {
     expect(result!.tag).toBe('div')
   })
 })
+
+describe('find — descendant combinator', () => {
+  const tree = v('div', { id: 'calculator' }, [
+    v('form', {}, [
+      v('div', { class: 'buttons' }, [
+        v('button', { id: 'save' }),
+        v('button', { id: 'reset' }),
+      ]),
+    ]),
+    v('ul', { class: 'list' }, [
+      v('li', { class: 'item' }, [
+        v('div', { class: 'buttons' }, [
+          v('button', { id: 'move-up' }),
+        ]),
+      ]),
+    ]),
+  ])
+
+  it('finds the first button in any .buttons inside #calculator', () => {
+    const result = find(tree, '#calculator .buttons button')
+    expect(result).not.toBeNull()
+    expect(result!.props.id).toBe('save')
+  })
+
+  it('finds a button specifically inside form .buttons', () => {
+    const result = find(tree, 'form .buttons button')
+    expect(result).not.toBeNull()
+    expect(result!.props.id).toBe('save')
+  })
+
+  it('finds a button inside a list item', () => {
+    const result = find(tree, '.item .buttons button')
+    expect(result).not.toBeNull()
+    expect(result!.props.id).toBe('move-up')
+  })
+
+  it('returns null when the chain is not satisfied', () => {
+    expect(find(tree, '#calculator .other button')).toBeNull()
+  })
+
+  it('returns null when the outer part does not match', () => {
+    expect(find(tree, '#nonexistent .buttons button')).toBeNull()
+  })
+
+  it('handles multi-part chains with more depth', () => {
+    const result = find(tree, '#calculator form .buttons button#save')
+    expect(result).not.toBeNull()
+    expect(result!.props.id).toBe('save')
+  })
+})
