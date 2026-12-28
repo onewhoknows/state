@@ -27,7 +27,14 @@ function isFragment(node: { tag?: unknown }): boolean {
  * symbols) are not elements.
  */
 function isElement(node: { tag?: unknown }): boolean {
-  return typeof node.tag === 'string'
+  if (typeof node.tag === 'string') return true
+  // Hono /dom intrinsics — form, input, button, select, textarea, label.
+  // Their function names are lowercase, matching HTML tag convention.
+  if (typeof node.tag === 'function') {
+    const name = (node.tag as Function).name
+    return name.length > 0 && name === name.toLowerCase()
+  }
+  return false
 }
 
 export function stateSnapshot(
@@ -62,8 +69,11 @@ export function stateSnapshot(
   }
 
   const children = stateSnapshot(v.children ?? null)
+  
   return {
-    tag: v.tag as string,
+    tag: typeof v.tag === 'function' && v.tag.name
+      ? v.tag.name
+      : (v.tag as string),
     props,
     children: children === null ? [] : (Array.isArray(children) ? children : [children]),
   }

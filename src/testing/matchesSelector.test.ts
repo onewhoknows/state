@@ -135,3 +135,61 @@ describe('matchesSelector — non-element vnodes', () => {
     expect(matchesSelector(noProps, { className: 'x' })).toBe(false)
   })
 })
+
+describe('matchesSelector — function tags (Hono /dom intrinsics)', () => {
+  it('matches a function tag by its name (form)', () => {
+    const formFn = function form() { }
+    const vnode = { tag: formFn, props: {}, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'form' })).toBe(true)
+  })
+
+  it('matches a function tag by its name (input)', () => {
+    const inputFn = function input() { }
+    const vnode = { tag: inputFn, props: { type: 'text' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'input' })).toBe(true)
+  })
+
+  it('matches a function tag by its name (button)', () => {
+    const buttonFn = function button() { }
+    const vnode = { tag: buttonFn, props: {}, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'button' })).toBe(true)
+  })
+
+  it('does not match a function tag with a different name', () => {
+    const buttonFn = function button() { }
+    const vnode = { tag: buttonFn, props: {}, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'form' })).toBe(false)
+  })
+
+  it('matches by tag + class for a function-tagged element', () => {
+    const formFn = function form() { }
+    const vnode = { tag: formFn, props: { class: 'calc-form' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'form', className: 'calc-form' })).toBe(true)
+  })
+
+  it('does not match a function tag when className mismatches', () => {
+    const formFn = function form() { }
+    const vnode = { tag: formFn, props: { class: 'other' }, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'form', className: 'calc-form' })).toBe(false)
+  })
+
+  it('handles a symbol tag gracefully (no crash)', () => {
+    const vnode = { tag: Symbol('x'), props: {}, children: [] } as unknown as Vnode
+    expect(matchesSelector(vnode, { tag: 'div' })).toBe(false)
+  })
+
+  it('handles an anonymous function tag (empty name) — no false match', () => {
+    // `const anon = () => {}` would give `.name === 'anon'` via binding
+    // inference — not actually anonymous. Explicitly clear the name so
+    // `node.tag.name || undefined` on the source hits the `|| undefined`
+    // branch.
+    const anon = (() => { }) as Function
+    Object.defineProperty(anon, 'name', { value: '' })
+    const vnode = { tag: anon, props: {}, children: [] } as unknown as Vnode
+
+    // tagName resolves to `undefined` → no match for any explicit tag,
+    // including the empty string
+    expect(matchesSelector(vnode, { tag: '' })).toBe(false)
+    expect(matchesSelector(vnode, { tag: 'form' })).toBe(false)
+  })
+})

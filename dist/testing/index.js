@@ -201,7 +201,8 @@ function parseSelector(selector) {
 
 // src/testing/matchesSelector.ts
 function matchesSelector(node, sel) {
-  if (sel.tag && node.tag !== sel.tag) return false;
+  const tagName = typeof node.tag === "string" ? node.tag : typeof node.tag === "function" ? node.tag.name || void 0 : void 0;
+  if (sel.tag !== void 0 && tagName !== sel.tag) return false;
   const props = node.props ?? {};
   if (sel.className) {
     const cls = String(props.class ?? "");
@@ -1413,7 +1414,12 @@ function isFragment(node) {
   return node.tag === Fragment;
 }
 function isElement(node) {
-  return typeof node.tag === "string";
+  if (typeof node.tag === "string") return true;
+  if (typeof node.tag === "function") {
+    const name = node.tag.name;
+    return name.length > 0 && name === name.toLowerCase();
+  }
+  return false;
 }
 function stateSnapshot(node) {
   if (node == null) return null;
@@ -1438,7 +1444,7 @@ function stateSnapshot(node) {
   }
   const children = stateSnapshot(v.children ?? null);
   return {
-    tag: v.tag,
+    tag: typeof v.tag === "function" && v.tag.name ? v.tag.name : v.tag,
     props,
     children: children === null ? [] : Array.isArray(children) ? children : [children]
   };

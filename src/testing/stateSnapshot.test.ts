@@ -195,8 +195,13 @@ describe('stateSnapshot — arrays at root', () => {
 })
 
 describe('stateSnapshot — non-element tags', () => {
-  it('skips vnodes whose tag is a function (unresolved component)', () => {
-    const fnVnode = { tag: () => { }, props: {}, children: [] }
+  it('skips vnodes whose tag is an anonymous function (empty name)', () => {
+    // Break function-name inference so `.name === ''` — otherwise
+    // `{ tag: () => {} }` would infer the name from the property ('tag',
+    // lowercase) and be treated as a /dom intrinsic.
+    const anon = () => { }
+    Object.defineProperty(anon, 'name', { value: '' })
+    const fnVnode = { tag: anon, props: {}, children: [] }
     expect(stateSnapshot(fnVnode as any)).toBeNull()
   })
 
@@ -270,5 +275,36 @@ describe('stateSnapshot — single non-array children', () => {
     expect(snap.children).toHaveLength(1)
     expect(snap.children[0].tag).toBe('span')
     expect(snap.children[0].props).toEqual({ 'data-state-text': 'x' })
+  })
+})
+
+describe('stateSnapshot — function-tagged elements (Hono /dom intrinsics)', () => {
+  it('treats lowercase-named function tags as elements', () => {
+    const formFn = function form() { }
+    const node = {
+      tag: formFn,
+      props: { class: 'calc-form', 'data-state-on-submit': '{"id":"x"}' },
+      children: [],
+    }
+    const snap = stateSnapshot(node as any) as any
+    expect(snap).not.toBeNull()
+    expect(snap.tag).toBe('form')          // ← string, not the function
+    expect(snap.props['data-state-on-submit']).toBe('{"id":"x"}')
+  })
+
+  it('descends into function-tagged element children', () => {
+    const formFn = function form() { }
+    const inputFn = function input() { }
+    const inner = { tag: inputFn, props: { 'data-state-model': 'x.y' }, children: [] }
+    const outer = { tag: formFn, props: {}, children: [inner] }
+    const snap = stateSnapshot(outer as any) as any
+    expect(snap.children).toHaveLength(1)
+    expect(snap.children[0].tag).toBe('input')  // ← string, not the function
+  })
+
+  it('still skips capitalized function tags (user components)', () => {
+    const MyComponent = function MyComponent() { }
+    const node = { tag: MyComponent, props: {}, children: [] }
+    expect(stateSnapshot(node as any)).toBeNull()
   })
 })

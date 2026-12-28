@@ -282,7 +282,8 @@ function parseSelector(selector) {
 
 // src/testing/matchesSelector.ts
 function matchesSelector(node, sel) {
-  if (sel.tag && node.tag !== sel.tag) return false;
+  const tagName = typeof node.tag === "string" ? node.tag : typeof node.tag === "function" ? node.tag.name || void 0 : void 0;
+  if (sel.tag !== void 0 && tagName !== sel.tag) return false;
   const props = node.props ?? {};
   if (sel.className) {
     const cls = String(props.class ?? "");
