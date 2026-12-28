@@ -226,7 +226,7 @@ export type ResolveSpecFeEachItem<S extends {
 }> = S extends {
     feEachItem: infer T;
 } ? T extends {
-    readonly __kind: 'eachItem';
+    readonly __kind: 'feEachItem';
 } ? T : EachItemAccessor<T> : unknown;
 export type ResolveSpecBeArgs<S extends {
     beArgs?: Record<string, unknown>;
@@ -254,7 +254,7 @@ export type EachField<V> = {
 export type EachItemAccessor<T> = {
     (): T;
     <K extends keyof T>(key: K): EachField<T[K]>;
-    readonly __kind: 'eachItem';
+    readonly __kind: 'feEachItem';
     readonly __eachItemKey: string | number;
     /** 0-based child index in the enclosing list. `-1` for template children */
     readonly __index: number;
@@ -382,5 +382,76 @@ export type EachState = {
     childrenOrder?: string[];
     /** Unsubscribe from the list signal — called when this wrapper is removed. */
     cleanup?: () => void;
+};
+/** Parsed payload for `data-state-on-<event>` attributes. */
+export type OnEventPayload = {
+    id: string;
+    beArgs: Record<string, unknown>;
+    options?: ListenerOptions;
+    feEachItem?: true;
+};
+/** Parsed payload for `data-state-on-change` attributes. */
+export type OnChangePayload = {
+    id: string;
+    beArgs?: Record<string, unknown>;
+    feEachItem?: true;
+};
+/** Parsed payload for `data-state-on-mount` attributes. */
+export type OnMountPayload = {
+    id: string;
+    beArgs: Record<string, unknown>;
+    feEachItem?: true;
+};
+/** Parsed payload for `data-state-attribute` attributes. */
+export type SetAttributePayload = {
+    condition: string;
+    name: string;
+    value?: string;
+    valueSignal?: string;
+};
+/** Parsed each-wrapper config from `data-state-each` + `data-state-key`. */
+export type EachConfigPayload = {
+    list: string;
+    key: string;
+};
+/**
+ * A hono/jsx vnode — the shape `find`, `findAll`, and the attribute getters
+ * traverse. Structurally what `hono/jsx` produces; not a class.
+ */
+export type Vnode = {
+    readonly tag: string | symbol | Function;
+    readonly props: Record<string, unknown>;
+    readonly children: Child;
+};
+/** Either a hono/jsx vnode or a DOM Element — input to all attribute getters. */
+export type StateNode = Vnode | Element;
+/** Parsed CSS-lite selector for `find` / `findAll`. */
+export type ParsedSelector = {
+    tag?: string;
+    className?: string;
+    id?: string;
+    attr?: string;
+};
+/** Structural shape of asymmetric matchers (`expect.objectContaining`, etc.). */
+export type AsymmetricMatcher = {
+    asymmetricMatch: (other: unknown) => boolean;
+};
+/** Return value of `renderToDom` — the wired DOM plus a cleanup callback. */
+export type RenderedDom = {
+    root: Element;
+    cleanup: () => void;
+};
+/**
+ * A state-only snapshot of a vnode tree. Only `tag`, `props` (filtered to
+ * `data-state-*` and `data-each-*` attributes), and `children` survive.
+ * Text, class, id, style, aria, and every other prop are stripped.
+ *
+ * The result is a plain object graph — safe for `toMatchSnapshot()`,
+ * `toMatchInlineSnapshot()`, `toEqual()`, and JSON serialization.
+ */
+export type StateSnapshotNode = {
+    tag: string;
+    props: Record<string, string>;
+    children: StateSnapshotNode[];
 };
 //# sourceMappingURL=types.d.ts.map

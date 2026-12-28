@@ -5,19 +5,17 @@ import { flushPersistWrites } from '../fe/persist/writePersist.ts'
 import { resetBatch } from '../fe/batch.ts'
 import { resetScheduler } from '../fe/scheduler/resetScheduler.ts'
 
-export function testState(): void {
+/**
+ * Reset all testing-relevant global state: registry, persistence,
+ * scheduler, batch, and browser storage. Call in `beforeEach`.
+ */
+export function resetTestState(): void {
   clearRegistry()
   signalsByKey.clear()
   resetStorageSync()
   resetScheduler()
   resetBatch()
-  try {
-    flushPersistWrites()  // commit any pending writes before clearing
-  } catch { /* ignore */ }
-  try {
-    localStorage.clear()
-  } catch { /* ignore */ }
-  try {
-    sessionStorage.clear()
-  } catch { /* ignore */ }
+  try { flushPersistWrites() } catch { /* ignore */ }
+  try { localStorage.clear() } catch { /* ignore */ }
+  try { sessionStorage.clear() } catch { /* ignore */ }
 }

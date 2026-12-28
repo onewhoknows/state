@@ -4,6 +4,13 @@ import path5 from "node:path";
 // src/compile/writeIndex.ts
 import fs from "node:fs";
 import path from "node:path";
+
+// src/compile/pascalCase.ts
+function pascalCase(s) {
+  return s.replace(/[_-]+/g, " ").split(" ").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+}
+
+// src/compile/writeIndex.ts
 function writeIndex(compiled, options) {
   const outDirAbs = path.resolve(options.outDir);
   const srcDirAbs = path.resolve(options.srcDir);
@@ -29,7 +36,9 @@ function writeIndex(compiled, options) {
   for (const file of compiled) {
     const relFromSrc = path.relative(srcDirAbs, file.filePath);
     const relProxy = relFromSrc.replace(/\.state\.ts$/, ".js").replace(/\\/g, "/");
+    const pascalBase = pascalCase(file.fileBase);
     lines.push(`export { ${file.fileBase} } from ${JSON.stringify(`./${relProxy}`)}`);
+    lines.push(`export type { ${pascalBase}ActionIds, ${pascalBase}Ids } from ${JSON.stringify(`./${relProxy}`)}`);
   }
   lines.push(``);
   const content = lines.join("\n");
@@ -123,6 +132,10 @@ async function compileStateFiles(filePaths) {
 // src/compile/writeCompiledState.ts
 import fs3 from "node:fs";
 import path3 from "node:path";
+function buildIdUnion(keys, fileBase) {
+  if (keys.length === 0) return "never";
+  return keys.map((k) => JSON.stringify(`${fileBase}.${k.key}`)).join(" | ");
+}
 function writeCompiledState(compiled, options) {
   const srcDirAbs = path3.resolve(options.srcDir);
   const outDirAbs = path3.resolve(options.outDir);
@@ -175,6 +188,11 @@ function writeCompiledState(compiled, options) {
     dtsLines.push(`  ${key}: typeof _${key} & { readonly __id: ${JSON.stringify(id)} }`);
   }
   dtsLines.push(`}`);
+  dtsLines.push(``);
+  const actionKeys = compiled.keys.filter((k) => k.kind === "action");
+  const pascalBase = pascalCase(compiled.fileBase);
+  dtsLines.push(`export type ${pascalBase}ActionIds = ${buildIdUnion(actionKeys, compiled.fileBase)}`);
+  dtsLines.push(`export type ${pascalBase}Ids = ${buildIdUnion(compiled.keys, compiled.fileBase)}`);
   dtsLines.push(``);
   const jsContent = jsLines.join("\n");
   const dtsContent = dtsLines.join("\n");

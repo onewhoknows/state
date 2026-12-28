@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CompiledStateFile } from '../types.ts'
+import { pascalCase } from './pascalCase.ts'
 
 export type WriteIndexOptions = {
   outDir: string
@@ -43,7 +44,9 @@ export function writeIndex(
   for (const file of compiled) {
     const relFromSrc = path.relative(srcDirAbs, file.filePath)
     const relProxy = relFromSrc.replace(/\.state\.ts$/, '.js').replace(/\\/g, '/')
+    const pascalBase = pascalCase(file.fileBase)
     lines.push(`export { ${file.fileBase} } from ${JSON.stringify(`./${relProxy}`)}`)
+    lines.push(`export type { ${pascalBase}ActionIds, ${pascalBase}Ids } from ${JSON.stringify(`./${relProxy}`)}`)
   }
 
   lines.push(``)

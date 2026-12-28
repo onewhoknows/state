@@ -1,0 +1,1 @@
+{"version":3,"file":"stateSnapshot.d.ts","sources":["../../src/testing/stateSnapshot.ts"],"names":[],"mappings":"AAGA,OAAO,KAAK,EAAE,KAAK,EAAE,MAAM,UAAU,CAAA;AACrC,OAAO,KAAK,EAAE,iBAAiB,EAAE,MAAM,aAAa,CAAA;AA4BpD,wBAAgB,aAAa,CAC3B,IAAI,EAAE,KAAK,GACV,iBAAiB,GAAG,iBAAiB,EAAE,GAAG,IAAI,CAmChD"}

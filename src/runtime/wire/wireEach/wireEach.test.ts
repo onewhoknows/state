@@ -3,7 +3,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { wireEach } from './wireEach.ts'
-import { getEachState, type EachState } from '../../eachState.ts'
+import { getEachState } from '../../eachState.ts'
 import { register, clearRegistry } from '../../registry.ts'
 import { signal } from '../../../fe/signal.ts'
 import { arr } from '../../../fe/arr/arr.ts'

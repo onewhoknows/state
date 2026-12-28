@@ -45,7 +45,7 @@ function mockFeEachItem<T>(key: string): EachItemAccessor<T> {
     }
   }) as unknown as EachItemAccessor<T>
   Object.assign(feEachItem, {
-    __kind: 'eachItem' as const,
+    __kind: 'feEachItem' as const,
     __eachItemKey: key,
     __index: 0,
   })

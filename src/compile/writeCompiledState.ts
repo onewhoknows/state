@@ -2,11 +2,18 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import type { CompiledStateFile } from '../types.ts'
+import type { CompiledStateFile, StateKey } from '../types.ts'
+import { pascalCase } from './pascalCase.ts'
 
 export type WriteCompiledStateOptions = {
   outDir: string
   srcDir: string
+}
+
+/** Build a TS union of `"<base>.<key>"` string literals. Returns `never` for empty. */
+function buildIdUnion(keys: StateKey[], fileBase: string): string {
+  if (keys.length === 0) return 'never'
+  return keys.map((k) => JSON.stringify(`${fileBase}.${k.key}`)).join(' | ')
 }
 
 export function writeCompiledState(
@@ -74,6 +81,13 @@ export function writeCompiledState(
     dtsLines.push(`  ${key}: typeof _${key} & { readonly __id: ${JSON.stringify(id)} }`)
   }
   dtsLines.push(`}`)
+  dtsLines.push(``)
+
+  // ID unions — for typo-safe string references in tests + autocomplete
+  const actionKeys = compiled.keys.filter((k) => k.kind === 'action')
+  const pascalBase = pascalCase(compiled.fileBase)
+  dtsLines.push(`export type ${pascalBase}ActionIds = ${buildIdUnion(actionKeys, compiled.fileBase)}`)
+  dtsLines.push(`export type ${pascalBase}Ids = ${buildIdUnion(compiled.keys, compiled.fileBase)}`)
   dtsLines.push(``)
 
   const jsContent = jsLines.join('\n')

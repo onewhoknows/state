@@ -4,10 +4,10 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { obj } from './obj.ts'
 import { prop } from './prop.ts'
 import { computed } from '../computed.ts'
-import { testState } from '../../testing/testState.ts'
+import { resetTestState } from '../../testing/resetTestState.ts'
 import type { ObjState, ObjDelta } from '../../types.ts'
 
-beforeEach(() => { testState() })
+beforeEach(() => { resetTestState() })
 
 // ─── basic shape ──────────────────────────────────────────────────────
 

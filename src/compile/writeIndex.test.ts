@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { writeIndex } from './writeIndex.ts'
-import type { CompiledStateFile } from './types.ts'
+import type { CompiledStateFile } from '../types.ts'
 
 let tmpDir: string
 
