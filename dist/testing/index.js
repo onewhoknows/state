@@ -1160,6 +1160,9 @@ function primeEachStateFromList(state2, initialList) {
     if (!record) continue;
     record.item = item;
     record.index = i;
+    for (const binding of record.bindings) {
+      binding.apply(item[binding.field]);
+    }
   }
 }
 

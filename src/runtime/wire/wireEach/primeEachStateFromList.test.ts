@@ -2,9 +2,10 @@
 
 // src/runtime/wire/wireEach/primeEachStateFromList.test.ts
 
+import { vi } from 'vitest'
 import { describe, it, expect } from 'vitest'
-import { primeEachStateFromList } from './primeEachStateFromList.ts'
 import type { EachState } from '../../eachState.ts'
+import { primeEachStateFromList } from './primeEachStateFromList.ts'
 
 function freshState(order?: string[]): EachState {
   const records = new Map()
@@ -127,5 +128,81 @@ describe('primeEachStateFromList', () => {
     expect(state.records.get('c')!.index).toBe(2)
     expect(state.records.get('d')!.index).toBe(3)
     expect(state.records.get('e')!.index).toBe(4)
+  })
+})
+
+describe('primeEachStateFromList — binding apply', () => {
+  it('applies a registered binding with the primed item value', () => {
+    const state = freshState(['a'])
+    const apply = vi.fn()
+    state.records.get('a')!.bindings = [{ field: 'name', apply }]
+
+    primeEachStateFromList(state, [{ id: 'a', name: 'Alice' }])
+
+    expect(apply).toHaveBeenCalledTimes(1)
+    expect(apply).toHaveBeenCalledWith('Alice')
+  })
+
+  it('applies multiple bindings on the same record', () => {
+    const state = freshState(['a'])
+    const applyName = vi.fn()
+    const applySum = vi.fn()
+    state.records.get('a')!.bindings = [
+      { field: 'name', apply: applyName },
+      { field: 'sum', apply: applySum },
+    ]
+
+    primeEachStateFromList(state, [{ id: 'a', name: 'Alice', sum: 5 }])
+
+    expect(applyName).toHaveBeenCalledWith('Alice')
+    expect(applySum).toHaveBeenCalledWith(5)
+  })
+
+  it('does not apply bindings for items without a matching record', () => {
+    // Records map is empty — the loop body hits the `if (!record) continue`
+    // branch before any binding.apply call.
+    const state = freshState()
+    const apply = vi.fn()
+    // Can't wire this to the loop (no record to attach), but ensure no
+    // throw when the loop encounters a missing record.
+    expect(() => primeEachStateFromList(state, [{ id: 'missing', name: 'X' }])).not.toThrow()
+  })
+
+  it('does nothing when a record has no bindings', () => {
+    const state = freshState(['a'])
+    // bindings array is empty by default (freshState builds `bindings: []`)
+    expect(() => primeEachStateFromList(state, [{ id: 'a', name: 'Alice' }])).not.toThrow()
+    expect(state.records.get('a')!.item).toEqual({ id: 'a', name: 'Alice' })
+  })
+
+  it('applies bindings with undefined for a field missing on the item', () => {
+    const state = freshState(['a'])
+    const apply = vi.fn()
+    state.records.get('a')!.bindings = [{ field: 'missing', apply }]
+
+    primeEachStateFromList(state, [{ id: 'a', name: 'Alice' }])
+
+    // The item has no 'missing' property — apply is called with undefined.
+    expect(apply).toHaveBeenCalledWith(undefined)
+  })
+
+  it('applies bindings for every item in the list', () => {
+    const state = freshState(['a', 'b', 'c'])
+    const applyA = vi.fn()
+    const applyB = vi.fn()
+    const applyC = vi.fn()
+    state.records.get('a')!.bindings = [{ field: 'name', apply: applyA }]
+    state.records.get('b')!.bindings = [{ field: 'name', apply: applyB }]
+    state.records.get('c')!.bindings = [{ field: 'name', apply: applyC }]
+
+    primeEachStateFromList(state, [
+      { id: 'a', name: 'Alice' },
+      { id: 'b', name: 'Bob' },
+      { id: 'c', name: 'Carol' },
+    ])
+
+    expect(applyA).toHaveBeenCalledWith('Alice')
+    expect(applyB).toHaveBeenCalledWith('Bob')
+    expect(applyC).toHaveBeenCalledWith('Carol')
   })
 })
