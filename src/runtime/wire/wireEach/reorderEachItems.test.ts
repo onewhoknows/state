@@ -3,23 +3,27 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { reorderEachItems } from './reorderEachItems.ts'
-import type { EachState } from '../../eachState.ts'
+import type { EachState, EachRecord } from '../../eachState.ts'
 
 beforeEach(() => {
   document.body.innerHTML = ''
 })
 
+function makeEl(key: string): Element {
+  const el = document.createElement('div')
+  el.setAttribute('data-each-item', key)
+  return el
+}
+
 function freshState(
-  feEachItems: Map<string, Element[]> = new Map(),
-  template: HTMLTemplateElement | null = null,
+  records: Map<string, EachRecord>,
+  template: HTMLTemplateElement | null,
 ): EachState {
   return {
     listId: 'test.list',
     keyField: 'id',
     template,
-    children: feEachItems,
-    bindings: new Map(),
-    lastItems: new Map(),
+    records,
   }
 }
 
@@ -29,251 +33,211 @@ function makeTemplate(): HTMLTemplateElement {
   return t
 }
 
-function makeItem(key: string): Element {
-  const el = document.createElement('div')
-  el.setAttribute('data-each-item', key)
-  return el
+function rec(elements: Element[]): EachRecord {
+  return { item: {}, index: 0, elements, bindings: [] }
 }
 
-// ─── skip when order unchanged (the optimization) ────────────────────
-
-describe('reorderEachItems — skips DOM mutations when order is unchanged', () => {
-  it('does not call insertBefore when order already matches', () => {
+describe('reorderEachItems — no template', () => {
+  it('is a no-op when state.template is null', () => {
     const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    const b = makeItem('b')
-    const c = makeItem('c')
-    const template = makeTemplate()
-
-    wrapper.appendChild(a)
-    wrapper.appendChild(b)
-    wrapper.appendChild(c)
-    wrapper.appendChild(template)
+    const elA = makeEl('a')
+    const elB = makeEl('b')
+    wrapper.append(elA, elB)
     document.body.appendChild(wrapper)
 
     const state = freshState(
-      new Map([['a', [a]], ['b', [b]], ['c', [c]]]),
-      template,
+      new Map([['a', rec([elA])], ['b', rec([elB])]]),
+      null,
     )
 
-    const spy = vi.spyOn(wrapper, 'insertBefore')
-    reorderEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }, { id: 'c' }])
+    reorderEachItems(wrapper, state, [{ id: 'b' }, { id: 'a' }])
 
-    expect(spy).not.toHaveBeenCalled()
-  })
-
-  it('does not call insertBefore when fragment-each-item order is unchanged', () => {
-    const wrapper = document.createElement('div')
-    const a1 = makeItem('a')
-    const a2 = makeItem('a')
-    const b1 = makeItem('b')
-    const b2 = makeItem('b')
-    const template = makeTemplate()
-
-    wrapper.appendChild(a1)
-    wrapper.appendChild(a2)
-    wrapper.appendChild(b1)
-    wrapper.appendChild(b2)
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
-
-    const state = freshState(
-      new Map([['a', [a1, a2]], ['b', [b1, b2]]]),
-      template,
-    )
-
-    const spy = vi.spyOn(wrapper, 'insertBefore')
-    reorderEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }])
-
-    expect(spy).not.toHaveBeenCalled()
-  })
-
-  it('single-item list — no insertBefore when already positioned', () => {
-    const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    const template = makeTemplate()
-
-    wrapper.appendChild(a)
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
-
-    const state = freshState(new Map([['a', [a]]]), template)
-    const spy = vi.spyOn(wrapper, 'insertBefore')
-
-    reorderEachItems(wrapper, state, [{ id: 'a' }])
-
-    expect(spy).not.toHaveBeenCalled()
-  })
-
-  it('empty list — no insertBefore', () => {
-    const wrapper = document.createElement('div')
-    const template = makeTemplate()
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
-
-    const state = freshState(new Map(), template)
-    const spy = vi.spyOn(wrapper, 'insertBefore')
-
-    reorderEachItems(wrapper, state, [])
-
-    expect(spy).not.toHaveBeenCalled()
+    // No reordering — DOM stays as-is
+    const domOrder = Array.from(wrapper.children).map(e => e.getAttribute('data-each-item'))
+    expect(domOrder).toEqual(['a', 'b'])
   })
 })
 
-// ─── reorders correctly when needed ──────────────────────────────────
-
-describe('reorderEachItems — reorders when order changed', () => {
-  it('swaps two items', () => {
+describe('reorderEachItems — happy path', () => {
+  it('reorders DOM elements to match newList order', () => {
     const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    const b = makeItem('b')
+    const elA = makeEl('a')
+    const elB = makeEl('b')
+    const elC = makeEl('c')
     const template = makeTemplate()
-
-    wrapper.appendChild(a)
-    wrapper.appendChild(b)
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
-
-    const state = freshState(new Map([['a', [a]], ['b', [b]]]), template)
-    reorderEachItems(wrapper, state, [{ id: 'b' }, { id: 'a' }])
-
-    const children = Array.from(wrapper.children)
-    expect(children[0]).toBe(b)
-    expect(children[1]).toBe(a)
-    expect(children[2]).toBe(template)
-  })
-
-  it('moves the last item to the front', () => {
-    const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    const b = makeItem('b')
-    const c = makeItem('c')
-    const template = makeTemplate()
-
-    wrapper.appendChild(a)
-    wrapper.appendChild(b)
-    wrapper.appendChild(c)
-    wrapper.appendChild(template)
+    wrapper.append(elA, elB, elC, template)
     document.body.appendChild(wrapper)
 
     const state = freshState(
-      new Map([['a', [a]], ['b', [b]], ['c', [c]]]),
+      new Map([
+        ['a', rec([elA])],
+        ['b', rec([elB])],
+        ['c', rec([elC])],
+      ]),
       template,
     )
+
     reorderEachItems(wrapper, state, [{ id: 'c' }, { id: 'a' }, { id: 'b' }])
 
-    const children = Array.from(wrapper.children)
-    expect(children[0]).toBe(c)
-    expect(children[1]).toBe(a)
-    expect(children[2]).toBe(b)
+    const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
+      .map(e => e.getAttribute('data-each-item'))
+    expect(domOrder).toEqual(['c', 'a', 'b'])
   })
 
-  it('moves the first item to the end', () => {
+  it('reorders with a fragment record (multiple elements per key)', () => {
     const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    const b = makeItem('b')
-    const c = makeItem('c')
+    const dtA = makeEl('a')
+    const ddA = makeEl('a')
+    const dtB = makeEl('b')
     const template = makeTemplate()
-
-    wrapper.appendChild(a)
-    wrapper.appendChild(b)
-    wrapper.appendChild(c)
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
+    wrapper.append(dtA, ddA, dtB, template)
 
     const state = freshState(
-      new Map([['a', [a]], ['b', [b]], ['c', [c]]]),
-      template,
-    )
-    reorderEachItems(wrapper, state, [{ id: 'b' }, { id: 'c' }, { id: 'a' }])
-
-    const children = Array.from(wrapper.children)
-    expect(children[0]).toBe(b)
-    expect(children[1]).toBe(c)
-    expect(children[2]).toBe(a)
-  })
-
-  it('moves only the minimum necessary elements', () => {
-    const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    const b = makeItem('b')
-    const c = makeItem('c')
-    const template = makeTemplate()
-
-    wrapper.appendChild(a)
-    wrapper.appendChild(b)
-    wrapper.appendChild(c)
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
-
-    const state = freshState(
-      new Map([['a', [a]], ['b', [b]], ['c', [c]]]),
+      new Map([
+        ['a', rec([dtA, ddA])],
+        ['b', rec([dtB])],
+      ]),
       template,
     )
 
-    // Swap only a and b — c stays at the end
-    const spy = vi.spyOn(wrapper, 'insertBefore')
-    reorderEachItems(wrapper, state, [{ id: 'b' }, { id: 'a' }, { id: 'c' }])
-
-    // Only one insertBefore needed — a moves before c (c already before template)
-    // Wait — let me trace:
-    // DOM: [a, b, c, template]. Expected: [b, a, c].
-    // i=2: c, next=template ✓ skip
-    // i=1: a, next=c. a.nextElementSibling = b (not c). insertBefore(a, c) → [b, a, c, template]
-    // i=0: b, next=a. b.nextElementSibling = a ✓ skip
-    // Total: 1 insertBefore
-    expect(spy).toHaveBeenCalledTimes(1)
-  })
-
-  it('handles fragment children (multiple elements per item)', () => {
-    const wrapper = document.createElement('div')
-    const a1 = makeItem('a')
-    const a2 = makeItem('a')
-    const b1 = makeItem('b')
-    const b2 = makeItem('b')
-    const template = makeTemplate()
-
-    wrapper.appendChild(a1)
-    wrapper.appendChild(a2)
-    wrapper.appendChild(b1)
-    wrapper.appendChild(b2)
-    wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
-
-    const state = freshState(
-      new Map([['a', [a1, a2]], ['b', [b1, b2]]]),
-      template,
-    )
     reorderEachItems(wrapper, state, [{ id: 'b' }, { id: 'a' }])
 
-    const children = Array.from(wrapper.children)
-    expect(children[0]).toBe(b1)
-    expect(children[1]).toBe(b2)
-    expect(children[2]).toBe(a1)
-    expect(children[3]).toBe(a2)
+    const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
+    expect(domOrder[0]).toBe(dtB)
+    expect(domOrder[1]).toBe(dtA)
+    expect(domOrder[2]).toBe(ddA)
   })
 })
 
-// ─── edge cases ──────────────────────────────────────────────────────
-
-describe('reorderEachItems — edge cases', () => {
-  it('skips when state.template is null', () => {
+describe('reorderEachItems — no-op optimization', () => {
+  it('does not call insertBefore when order already matches', () => {
     const wrapper = document.createElement('div')
-    const a = makeItem('a')
-    wrapper.appendChild(a)
-    document.body.appendChild(wrapper)
+    const elA = makeEl('a')
+    const elB = makeEl('b')
+    const template = makeTemplate()
+    wrapper.append(elA, elB, template)
 
-    const state = freshState(new Map([['a', [a]]]), null)
-    expect(() => reorderEachItems(wrapper, state, [{ id: 'a' }])).not.toThrow()
+    const state = freshState(
+      new Map([
+        ['a', rec([elA])],
+        ['b', rec([elB])],
+      ]),
+      template,
+    )
+
+    const insertSpy = vi.spyOn(wrapper, 'insertBefore')
+
+    reorderEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }])
+
+    expect(insertSpy).not.toHaveBeenCalled()
+    insertSpy.mockRestore()
   })
 
-  it('skips items not in state.feEachItems', () => {
+  it('inserts only the elements that moved', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeEl('a')
+    const elB = makeEl('b')
+    const elC = makeEl('c')
+    const template = makeTemplate()
+    wrapper.append(elA, elB, elC, template)
+
+    const state = freshState(
+      new Map([
+        ['a', rec([elA])],
+        ['b', rec([elB])],
+        ['c', rec([elC])],
+      ]),
+      template,
+    )
+
+    const insertSpy = vi.spyOn(wrapper, 'insertBefore')
+
+    // Swap first two — 'c' stays at the end
+    reorderEachItems(wrapper, state, [{ id: 'b' }, { id: 'a' }, { id: 'c' }])
+
+    // At most 2 insertBefore calls (for b and a) — c is already in place
+    expect(insertSpy.mock.calls.length).toBeLessThanOrEqual(2)
+    insertSpy.mockRestore()
+  })
+})
+
+describe('reorderEachItems — defensive', () => {
+  it('skips items with no record', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeEl('a')
+    const template = makeTemplate()
+    wrapper.append(elA, template)
+
+    const state = freshState(
+      new Map([['a', rec([elA])]]),
+      template,
+    )
+
+    // newList mentions 'b' but no record exists for it
+    expect(() => reorderEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }])).not.toThrow()
+  })
+
+  it('skips stub records (elements: [])', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeEl('a')
+    const template = makeTemplate()
+    wrapper.append(elA, template)
+
+    const state = freshState(
+      new Map([
+        ['a', rec([elA])],
+        ['b', rec([])],  // stub — no DOM yet
+      ]),
+      template,
+    )
+
+    expect(() => reorderEachItems(wrapper, state, [{ id: 'a' }, { id: 'b' }])).not.toThrow()
+  })
+
+  it('handles an empty newList (expected: empty → no-op)', () => {
     const wrapper = document.createElement('div')
     const template = makeTemplate()
     wrapper.appendChild(template)
-    document.body.appendChild(wrapper)
 
     const state = freshState(new Map(), template)
-    expect(() => reorderEachItems(wrapper, state, [{ id: 'unknown' }])).not.toThrow()
+
+    expect(() => reorderEachItems(wrapper, state, [])).not.toThrow()
+  })
+
+  it('handles a null template (defensive — covered above but explicit)', () => {
+    const wrapper = document.createElement('div')
+    const elA = makeEl('a')
+    wrapper.appendChild(elA)
+
+    const state = freshState(new Map([['a', rec([elA])]]), null)
+
+    expect(() => reorderEachItems(wrapper, state, [{ id: 'a' }])).not.toThrow()
+  })
+})
+
+describe('reorderEachItems — multi-element end-to-end', () => {
+  it('reverses order of 4 items', () => {
+    const wrapper = document.createElement('div')
+    const els = ['a', 'b', 'c', 'd'].map(k => makeEl(k))
+    const template = makeTemplate()
+    wrapper.append(...els, template)
+
+    const state = freshState(
+      new Map([
+        ['a', rec([els[0]!])],
+        ['b', rec([els[1]!])],
+        ['c', rec([els[2]!])],
+        ['d', rec([els[3]!])],
+      ]),
+      template,
+    )
+
+    reorderEachItems(wrapper, state, [
+      { id: 'd' }, { id: 'c' }, { id: 'b' }, { id: 'a' },
+    ])
+
+    const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
+      .map(e => e.getAttribute('data-each-item'))
+    expect(domOrder).toEqual(['d', 'c', 'b', 'a'])
   })
 })

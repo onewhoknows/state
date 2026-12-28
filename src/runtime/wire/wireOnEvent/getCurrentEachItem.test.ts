@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-
 // src/runtime/wire/wireOnEvent/getCurrentEachItem.test.ts
 
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -9,6 +8,7 @@ import { setEachState } from '../../eachState.ts'
 import { signal } from '../../../fe/signal.ts'
 import { eventListener } from '../../../fe/eventListener.ts'
 import type { EachItemAccessor } from '../../../types.ts'
+import type { EachRecord } from '../../eachState.ts'
 
 beforeEach(() => {
   clearRegistry()
@@ -19,6 +19,10 @@ function makeEvent(target: Element, currentTarget: Element | null): Event {
   const e = new Event('click')
   Object.defineProperty(e, 'currentTarget', { value: currentTarget, configurable: true })
   return e
+}
+
+function rec(item: unknown, index: number, elements: Element[]): EachRecord {
+  return { item, index, elements, bindings: [] }
 }
 
 describe('getCurrentEachItem — early returns', () => {
@@ -89,8 +93,7 @@ describe('getCurrentEachItem — early returns', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['a', rec(undefined, -1, [child])]]),
     })
 
     clearRegistry()
@@ -114,8 +117,7 @@ describe('getCurrentEachItem — early returns', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['a', rec(undefined, -1, [child])]]),
     })
 
     expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
@@ -138,14 +140,13 @@ describe('getCurrentEachItem — early returns', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['zzz', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['zzz', rec(undefined, -1, [child])]]),
     })
 
     expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
   })
 
-  it('returns undefined when itemsByKey fast-exits (item removed from map)', () => {
+  it('returns undefined when records fast-exits (item removed from map)', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
@@ -158,10 +159,7 @@ describe('getCurrentEachItem — early returns', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['gone', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
-      itemsByKey: new Map([['a', { id: 'a' }]]),  // 'gone' not present
-      indexByKey: new Map([['a', 0]]),
+      records: new Map([['a', rec({ id: 'a' }, 0, [])]]),  // 'gone' not present
     })
 
     expect(getCurrentEachItem(makeEvent(button, button))).toBeUndefined()
@@ -187,8 +185,7 @@ describe('getCurrentEachItem — happy path (fallback scan)', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['a', rec(undefined, -1, [child])]]),
     })
 
     const result = getCurrentEachItem(makeEvent(button, button)) as EachItemAccessor<{ id: string; name: string }>
@@ -233,13 +230,11 @@ describe('getCurrentEachItem — happy path (fallback scan)', () => {
 
     setEachState(outerWrapper, {
       listId: 'test.folders', keyField: 'id', template: null,
-      children: new Map([['f1', [folderChild]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['f1', rec(undefined, -1, [folderChild])]]),
     })
     setEachState(innerWrapper, {
       listId: 'test.files', keyField: 'id', template: null,
-      children: new Map([['x', [fileChild]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['x', rec(undefined, -1, [fileChild])]]),
     })
 
     const result = getCurrentEachItem(makeEvent(button, button)) as EachItemAccessor<{ id: string; name: string }>
@@ -247,7 +242,7 @@ describe('getCurrentEachItem — happy path (fallback scan)', () => {
     expect(result.__index).toBe(0)
   })
 
-  it('falls back to list scan when itemsByKey is not populated', () => {
+  it('falls back to list scan when records is empty (unprimed)', () => {
     const list = signal([{ id: 'a', name: 'Alice' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -264,8 +259,7 @@ describe('getCurrentEachItem — happy path (fallback scan)', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map(),  // empty — falls back to scan
     })
 
     const result = getCurrentEachItem(makeEvent(button, button)) as EachItemAccessor<{ id: string; name: string }>
@@ -275,7 +269,7 @@ describe('getCurrentEachItem — happy path (fallback scan)', () => {
 })
 
 describe('getCurrentEachItem — happy path (O(1) fast path)', () => {
-  it('resolves via itemsByKey + indexByKey without touching the registry', () => {
+  it('resolves via records without touching the registry', () => {
     // Note: no register() call. If the impl hits lookup(), this fails.
     const itemA = { id: 'a', name: 'From fast path' }
     const itemB = { id: 'b', name: 'Second' }
@@ -292,15 +286,9 @@ describe('getCurrentEachItem — happy path (O(1) fast path)', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['b', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
-      itemsByKey: new Map<string, unknown>([
-        ['a', itemA],
-        ['b', itemB],
-      ]),
-      indexByKey: new Map<string, number>([
-        ['a', 0],
-        ['b', 1],
+      records: new Map([
+        ['a', rec(itemA, 0, [])],
+        ['b', rec(itemB, 1, [child])],
       ]),
     })
 
@@ -310,7 +298,7 @@ describe('getCurrentEachItem — happy path (O(1) fast path)', () => {
     expect(result.__index).toBe(1)
   })
 
-  it('nested each — inner fast path wins (uses inner state maps)', () => {
+  it('nested each — inner fast path wins (uses inner state records)', () => {
     const folderItem = { id: 'f1', name: 'Folder' }
     const fileItem = { id: 'x', name: 'File' }
 
@@ -336,17 +324,11 @@ describe('getCurrentEachItem — happy path (O(1) fast path)', () => {
 
     setEachState(outerWrapper, {
       listId: 'test.folders', keyField: 'id', template: null,
-      children: new Map([['f1', [folderChild]]]),
-      bindings: new Map(), lastItems: new Map(),
-      itemsByKey: new Map([['f1', folderItem]]),
-      indexByKey: new Map([['f1', 0]]),
+      records: new Map([['f1', rec(folderItem, 0, [folderChild])]]),
     })
     setEachState(innerWrapper, {
       listId: 'test.files', keyField: 'id', template: null,
-      children: new Map([['x', [fileChild]]]),
-      bindings: new Map(), lastItems: new Map(),
-      itemsByKey: new Map([['x', fileItem]]),
-      indexByKey: new Map([['x', 3]]),
+      records: new Map([['x', rec(fileItem, 3, [fileChild])]]),
     })
 
     const result = getCurrentEachItem(makeEvent(button, button)) as EachItemAccessor<{ id: string; name: string }>

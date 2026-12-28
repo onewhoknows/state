@@ -6,9 +6,10 @@ export function checkOrderChanged(
   state: EachState,
   newList: Array<Record<string, unknown>>,
 ): boolean {
-  // Array/delta path: feEachItemOrder is the authoritative order.
-  // Signal path: feEachItemOrder is undefined, so fall back to DOM order.
-  const currentOrder = state.childrenOrder ?? Array.from(state.children.keys())
+  // Array/delta path: childrenOrder is the authoritative order.
+  // Signal path: childrenOrder is undefined — fall back to records insertion
+  // order (matches old `children.keys()` semantics).
+  const currentOrder = state.childrenOrder ?? Array.from(state.records.keys())
 
   if (currentOrder.length !== newList.length) return true
 

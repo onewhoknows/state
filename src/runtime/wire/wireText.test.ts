@@ -79,19 +79,15 @@ describe('wireText', () => {
     document.body.appendChild(wrapper)
 
     const { setEachState } = await import('../eachState.ts')  // dynamic if module-level import isn't in place
-    // ... or add setEachState to imports
-    // set up fake state
+    
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['a', { item: { id: 'a', name: 'Alice' }, index: 0, elements: [child], bindings: [] }]]),
     })
-
     wireText(text)
-
     const state = getEachState(wrapper)!
-    expect(state.bindings.get('a')).toHaveLength(1)
-    expect(state.bindings.get('a')![0]!.field).toBe('name')
+    expect(state.records.get('a')!.bindings).toHaveLength(1)
+    expect(state.records.get('a')!.bindings[0]!.field).toBe('name')
   })
 
   it('skips each-item-field registration when there is no enclosing wrapper', () => {

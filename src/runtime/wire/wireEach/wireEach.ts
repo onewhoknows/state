@@ -9,7 +9,7 @@ import { wireEachFromArray } from './wireEachFromArray.ts'
 import { subscribeSkipFirst } from './subscribeSkipFirst.ts'
 import { primeEachStateFromList } from './primeEachStateFromList.ts'
 import { findTemplateInChildren } from './findTemplateInChildren.ts'
-import { setEachState, getEachState, type EachState } from '../../eachState.ts'
+import { setEachState, getEachState, type EachState, type EachRecord } from '../../eachState.ts'
 
 const KEY_ATTR = 'data-state-key'
 const EACH_ATTR = 'data-state-each'
@@ -35,15 +35,19 @@ export function wireEach(wrapper: Element): void {
   const template = findTemplateInChildren(wrapper)
   const feEachItems = collectEachItems(wrapper)
 
+  // Build records BEFORE wireTree — registerEachBinding looks up
+  // `state.records.get(keyValue)` and pushes into `.bindings`. Records
+  // must exist for every key by the time any wiring runs.
+  const records = new Map<string, EachRecord>()
+  for (const [keyValue, elements] of feEachItems) {
+    records.set(keyValue, { item: undefined, index: -1, elements, bindings: [] })
+  }
+
   const state: EachState = {
     listId,
     keyField,
     template,
-    children: feEachItems,
-    bindings: new Map(),
-    lastItems: new Map(),
-    itemsByKey: new Map(),
-    indexByKey: new Map(),
+    records,
   }
   setEachState(wrapper, state)
 

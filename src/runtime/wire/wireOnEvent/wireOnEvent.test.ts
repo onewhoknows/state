@@ -29,9 +29,9 @@ function setupChild(button: HTMLButtonElement, keyValue: string): Element {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    children: new Map([[keyValue, [feEachItem]]]),
-    bindings: new Map(),
-    lastItems: new Map(),
+    records: new Map([
+      [keyValue, { item: undefined, index: -1, elements: [feEachItem], bindings: [] }],
+    ]),
   })
 
   return wrapper
@@ -322,9 +322,9 @@ describe('wireOnEvent — feEachItem support', () => {
       listId: 'test.list',
       keyField: 'id',
       template: null,
-      children: new Map([['b', [bChild]]]),
-      bindings: new Map(),
-      lastItems: new Map(),
+      records: new Map([
+        ['b', { item: undefined, index: -1, elements: [bChild], bindings: [] }],
+      ]),
     })
 
     wireOnEvent(bButton)

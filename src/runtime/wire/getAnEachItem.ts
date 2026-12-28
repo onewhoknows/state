@@ -5,11 +5,11 @@
 // and wraps it in an EachItemAccessor via `makeEachItem`.
 //
 // Lookup strategy (in order):
-//   1. O(1) fast path — itemsByKey + indexByKey both populated and contain
-//      childKey. Two Map lookups + one makeEachItem, no list scan, no lookup.
-//   2. O(1) fast-exit — itemsByKey populated, key absent → item removed.
+//   1. O(1) fast path — records populated and contain childKey with a
+//      primed item. One Map.get + one makeEachItem, no list scan, no lookup.
+//   2. O(1) fast-exit — records populated, key absent → item removed.
 //      Returns undefined without touching the registry.
-//   3. O(n) fallback — maps empty/unpopulated (older wireEach, hydration in
+//   3. O(n) fallback — records empty/unprimed (older wireEach, hydration in
 //      progress, partial test setup). Look up list signal + findIndex.
 //
 // Handles Signal<T[]> and ArraySignal<T>. Returns undefined if any link is
@@ -32,23 +32,21 @@ export function getAnEachItem(el: Element): unknown {
   const state = getEachState(wrapper)
   if (!state) return undefined
 
-  // ─── Fast path: parallel maps populated by wireEach ─────────────────
-  const itemsMap = state.itemsByKey
-  const indexMap = state.indexByKey
-  if (itemsMap !== undefined && itemsMap.size > 0) {
-    const item = itemsMap.get(childKey)
-    if (item === undefined) {
-      // Fast-exit: key not in map → item gone. No registry lookup.
+  // ─── Fast path: records populated ────────────────────────────────────
+  if (state.records.size > 0) {
+    const record = state.records.get(childKey)
+    if (!record) {
+      // Fast-exit: key absent from records → item removed. No lookup.
       return undefined
     }
-    const index = indexMap?.get(childKey)
-    if (index !== undefined) {
-      const rawKey = (item as Record<string, unknown>)[state.keyField]
+    if (record.item !== undefined) {
+      // Primed — record has both item and index.
+      const rawKey = (record.item as Record<string, unknown>)[state.keyField]
       const keyValue: string | number =
         typeof rawKey === 'string' || typeof rawKey === 'number' ? rawKey : childKey
-      return makeEachItem(keyValue, item, index)
+      return makeEachItem(keyValue, record.item, record.index)
     }
-    // Item present but indexMap missing / no entry — defensive fallthrough.
+    // Record exists but item is undefined (not primed) — fall through to scan
   }
 
   // ─── Fallback: scan the list (O(n)) ─────────────────────────────────

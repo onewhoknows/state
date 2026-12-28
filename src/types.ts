@@ -457,3 +457,42 @@ export type EachConfig<T> = {
    */
   wrapper?: Child
 }
+
+// ─── Each — internal state ──────────────────────────────────────────
+//
+// Internal per-wrapper state (not part of the public API). Stored in a
+// WeakMap keyed by the wrapper element — see src/runtime/eachState.ts.
+// The 5 parallel maps of the pre-consolidation design (children, bindings,
+// lastItems, itemsByKey, indexByKey) are now one `records` map where each
+// entry carries item + index + elements + bindings together.
+
+export type EachBinding = {
+  field: string
+  apply: (value: unknown) => void
+}
+
+export type EachRecord = {
+  /** Current item reference — for change detection + O(1) resolution. */
+  item: unknown
+  /** 0-based position in the enclosing list. -1 until primed. */
+  index: number
+  /** Top-level child elements for this key (1 for singleton, N for fragment). */
+  elements: Element[]
+  /** Bindings registered by descendants of this row. */
+  bindings: EachBinding[]
+}
+
+export type EachState = {
+  /** List signal id — looked up fresh via `lookup()` on every diff (HMR-safe). */
+  listId: string
+  /** Key field name (e.g. `'id'`). */
+  keyField: string
+  /** Template element for cloning new children. */
+  template: HTMLTemplateElement | null
+  /** keyValue → record (item, index, elements, bindings). */
+  records: Map<string, EachRecord>
+  /** Array delta path only — keyValue at each index. */
+  childrenOrder?: string[]
+  /** Unsubscribe from the list signal — called when this wrapper is removed. */
+  cleanup?: () => void
+}

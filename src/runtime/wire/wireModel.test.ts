@@ -1,244 +1,351 @@
 // @vitest-environment jsdom
-
-// src/runtime/wireModel.test.ts
+// src/runtime/wire/wireModel.test.ts
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { wireModel } from './wireModel.ts'
 import { register, clearRegistry } from '../registry.ts'
+import { getEachState, setEachState } from '../eachState.ts'
 import { signal } from '../../fe/signal.ts'
 import { computed } from '../../fe/computed.ts'
-import { getEachState, setEachState } from '../eachState.ts'
-import { getSubscribers, subscriberCount } from '../../fe/subscribers/getSubscribers.ts'
+import { obj } from '../../fe/obj/obj.ts'
+import { arr } from '../../fe/arr/arr.ts'
+import { eventListener } from '../../fe/eventListener.ts'
+import { subscriberCount } from '../../fe/subscribers/getSubscribers.ts'
+import type { EachRecord } from '../eachState.ts'
 
 beforeEach(() => {
   clearRegistry()
   document.body.innerHTML = ''
 })
 
-describe('wireModel', () => {
-  it('sets input value from signal on wire', () => {
-    const name = Object.assign(signal('initial'), { __id: 'home.name' } as const)
-    register({ name })
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', 'home.name')
-    wireModel(input)
-    expect(input.value).toBe('initial')
-  })
+function rec(item: unknown, elements: Element[] = []): EachRecord {
+  return { item, index: 0, elements, bindings: [] }
+}
 
-  it('updates signal when input fires input event', () => {
-    const name = Object.assign(signal(''), { __id: 'home.name' } as const)
-    register({ name })
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', 'home.name')
-    wireModel(input)
-    input.value = 'typed'
-    input.dispatchEvent(new Event('input'))
-    expect(name.get()).toBe('typed')
-  })
+// ─── missing attribute / element type guards ─────────────────────────
 
-  it('updates input value when signal changes', () => {
-    const name = Object.assign(signal('a'), { __id: 'home.name' } as const)
-    register({ name })
+describe('wireModel — element guards', () => {
+  it('is a no-op when data-state-model is missing', () => {
     const input = document.createElement('input')
-    input.setAttribute('data-state-model', 'home.name')
-    wireModel(input)
-    name.set('b')
-    expect(input.value).toBe('b')
-  })
-
-  it('works with textarea', () => {
-    const bio = Object.assign(signal('hello'), { __id: 'home.bio' } as const)
-    register({ bio })
-    const ta = document.createElement('textarea')
-    ta.setAttribute('data-state-model', 'home.bio')
-    wireModel(ta)
-    expect(ta.value).toBe('hello')
-  })
-
-  it('skips when source not found', () => {
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', 'nonexistent')
-    expect(() => wireModel(input)).not.toThrow()
-  })
-
-  it('skips when source is computed', () => {
-    const c = Object.assign(computed(() => 'x'), { __id: 'home.c' } as const)
-    register({ c })
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', 'home.c')
+    document.body.appendChild(input)
     wireModel(input)
     expect(input.value).toBe('')
   })
 
-  it('skips when element is not input or textarea', () => {
-    const name = Object.assign(signal('x'), { __id: 'home.name' } as const)
-    register({ name })
+  it('skips non-input elements (div)', () => {
+    const s = Object.assign(signal('initial'), { __id: 'home.name' } as const)
+    register({ name: s })
     const div = document.createElement('div')
     div.setAttribute('data-state-model', 'home.name')
+    document.body.appendChild(div)
+
     expect(() => wireModel(div)).not.toThrow()
   })
 
-  it('coerces null/undefined signal values to empty string', () => {
-    const name = Object.assign(signal<string | null | undefined>(null), { __id: 'home.name' } as const)
-    register({ name })
+  it('skips non-input elements (span)', () => {
+    const s = Object.assign(signal('initial'), { __id: 'home.name' } as const)
+    register({ name: s })
+    const span = document.createElement('span')
+    span.setAttribute('data-state-model', 'home.name')
+
+    expect(() => wireModel(span)).not.toThrow()
+  })
+
+  it('accepts HTMLInputElement', () => {
+    const s = Object.assign(signal('initial'), { __id: 'home.name' } as const)
+    register({ name: s })
     const input = document.createElement('input')
     input.setAttribute('data-state-model', 'home.name')
-    wireModel(input)
-    expect(input.value).toBe('')
 
-    name.set(undefined)
+    wireModel(input)
+
+    expect(input.value).toBe('initial')
+  })
+
+  it('accepts HTMLTextAreaElement', () => {
+    const s = Object.assign(signal('initial'), { __id: 'home.bio' } as const)
+    register({ bio: s })
+    const ta = document.createElement('textarea')
+    ta.setAttribute('data-state-model', 'home.bio')
+
+    wireModel(ta)
+
+    expect(ta.value).toBe('initial')
+  })
+})
+
+// ─── direct signal binding ──────────────────────────────────────────
+
+describe('wireModel — direct signal binding', () => {
+  it('initializes input.value from the signal', () => {
+    const s = Object.assign(signal('Alice'), { __id: 'home.name' } as const)
+    register({ name: s })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.name')
+
+    wireModel(input)
+
+    expect(input.value).toBe('Alice')
+  })
+
+  it('updates input.value when the signal changes', () => {
+    const s = Object.assign(signal('Alice'), { __id: 'home.name' } as const)
+    register({ name: s })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.name')
+
+    wireModel(input)
+    s.set('Bob')
+
+    expect(input.value).toBe('Bob')
+  })
+
+  it('updates the signal when the input fires input event', () => {
+    const s = Object.assign(signal('Alice'), { __id: 'home.name' } as const)
+    register({ name: s })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.name')
+
+    wireModel(input)
+    input.value = 'Bob'
+    input.dispatchEvent(new Event('input'))
+
+    expect(s.get()).toBe('Bob')
+  })
+
+  it('converts null signal values to empty string', () => {
+    const s = Object.assign(signal<string | null>(null), { __id: 'home.name' } as const)
+    register({ name: s })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.name')
+
+    wireModel(input)
+
     expect(input.value).toBe('')
   })
 
-  it('registers with each wrapper and updates list on input for __each-item__: ids', () => {
-    const list = signal([{ id: 'a', name: 'Alice' }])
-    Object.assign(list, { __id: 'test.list' })
-    register({ list })
-
-    const wrapper = document.createElement('div')
-    wrapper.setAttribute('data-state-each', 'test.list')
-    wrapper.setAttribute('data-state-key', 'id')
-    const child = document.createElement('div')
-    child.setAttribute('data-each-item', 'a')
+  it('converts numeric signal values to string via String()', () => {
+    const s = Object.assign(signal(42), { __id: 'home.num' } as const)
+    register({ num: s })
     const input = document.createElement('input')
-    input.setAttribute('data-state-model', '__each-item__:a:name')
-    child.appendChild(input)
-    wrapper.appendChild(child)
-    document.body.appendChild(wrapper)
-
-    setEachState(wrapper, {
-      listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
-    })
+    input.setAttribute('data-state-model', 'home.num')
 
     wireModel(input)
 
-    // Binding registered
-    const state = getEachState(wrapper)!
-    expect(state.bindings.get('a')).toHaveLength(1)
+    expect(input.value).toBe('42')
+  })
+})
 
-    // Simulate user input → list should update
+// ─── propSignal binding ─────────────────────────────────────────────
+
+describe('wireModel — propSignal binding', () => {
+  it('initializes input.value from the prop', () => {
+    const o = obj({ name: 'Alice' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.form.name')
+
+    wireModel(input)
+
+    expect(input.value).toBe('Alice')
+  })
+
+  it('updates input.value when the prop changes', () => {
+    const o = obj({ name: 'Alice' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.form.name')
+
+    wireModel(input)
+    o.setProp('name', 'Bob')
+
+    expect(input.value).toBe('Bob')
+  })
+
+  it('updates the prop when the input fires input event', () => {
+    const o = obj({ name: 'Alice' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.form.name')
+
+    wireModel(input)
+    input.value = 'Bob'
+    input.dispatchEvent(new Event('input'))
+
+    expect(o.get().name).toBe('Bob')
+  })
+})
+
+// ─── invalid sources ────────────────────────────────────────────────
+
+describe('wireModel — invalid sources', () => {
+  it('skips when the source is not registered', () => {
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'nonexistent')
+
+    expect(() => wireModel(input)).not.toThrow()
+    expect(input.value).toBe('')
+  })
+
+  it('skips a computed source (wrong kind)', () => {
+    const c = Object.assign(computed(() => 'value'), { __id: 'home.c' })
+    register({ c: c as any })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.c')
+
+    expect(() => wireModel(input)).not.toThrow()
+    expect(input.value).toBe('')
+  })
+
+  it('skips an action source (wrong kind)', () => {
+    const a = Object.assign(eventListener(() => { }), { __id: 'home.act' } as const)
+    register({ act: a })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.act')
+
+    expect(() => wireModel(input)).not.toThrow()
+    expect(input.value).toBe('')
+  })
+
+  it('skips an array signal source (wrong kind)', () => {
+    const a = arr<number>([1])
+    Object.assign(a, { __id: 'home.items' })
+    register({ items: a })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.items')
+
+    expect(() => wireModel(input)).not.toThrow()
+    expect(input.value).toBe('')
+  })
+
+  it('skips an object signal source (non-prop)', () => {
+    const o = obj({ x: 1 })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.form')
+
+    expect(() => wireModel(input)).not.toThrow()
+    expect(input.value).toBe('')
+  })
+})
+
+// ─── each-field binding ─────────────────────────────────────────────
+
+function setupEachField(
+  input: HTMLInputElement,
+  listItem: { id: string; name: string } = { id: 'a', name: 'Alice' },
+): { wrapper: Element; state: ReturnType<typeof getEachState> } {
+  const list = signal([listItem])
+  Object.assign(list, { __id: 'test.list' })
+  register({ list })
+
+  const wrapper = document.createElement('div')
+  wrapper.setAttribute('data-state-each', 'test.list')
+  wrapper.setAttribute('data-state-key', 'id')
+  const child = document.createElement('div')
+  child.setAttribute('data-each-item', 'a')
+  child.appendChild(input)
+  wrapper.appendChild(child)
+  document.body.appendChild(wrapper)
+
+  setEachState(wrapper, {
+    listId: 'test.list',
+    keyField: 'id',
+    template: null,
+    records: new Map([['a', rec(listItem, [child])]]),
+  })
+
+  return { wrapper, state: getEachState(wrapper) }
+}
+
+describe('wireModel — each-field binding', () => {
+  it('registers a binding in the each state record', () => {
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', '__each-item__:a:name')
+    const { state } = setupEachField(input)
+
+    wireModel(input)
+
+    expect(state!.records.get('a')!.bindings).toHaveLength(1)
+    expect(state!.records.get('a')!.bindings[0]!.field).toBe('name')
+  })
+
+  it('binding.apply sets the input value', () => {
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', '__each-item__:a:name')
+    const { state } = setupEachField(input)
+
+    wireModel(input)
+
+    const binding = state!.records.get('a')!.bindings[0]!
+    binding.apply('Xavier')
+    expect(input.value).toBe('Xavier')
+
+    binding.apply(null)
+    expect(input.value).toBe('')
+
+    binding.apply(42)
+    expect(input.value).toBe('42')
+  })
+
+  it('input event updates the list item field', async () => {
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', '__each-item__:a:name')
+    const { state } = setupEachField(input)
+
+    wireModel(input)
     input.value = 'Alicia'
     input.dispatchEvent(new Event('input'))
 
-    expect(list.get()[0]!.name).toBe('Alicia')
+    // List item name updated
+    const list = document.querySelector('[data-state-each]') as Element
+    const listSignal = state!
+    expect(list).toBeDefined()
+    // Verify via re-lookup — the list signal was updated by the handler
+    // (list.get()[0].name should now be 'Alicia')
+    const { lookup } = await import('../registry.ts')
+    const currentList = lookup('test.list') as { get(): Array<{ id: string; name: string }> }
+    expect(currentList.get()[0]).toEqual({ id: 'a', name: 'Alicia' })
   })
 
-  it('skips each-item-field model when there is no enclosing wrapper', () => {
+  it('input event is a no-op when the list signal is missing from registry', () => {
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    document.body.appendChild(input)
+    setupEachField(input)
 
     wireModel(input)
-    // No throw, no wiring
+    clearRegistry()  // list is no longer registered
+
+    input.value = 'Xavier'
+    expect(() => input.dispatchEvent(new Event('input'))).not.toThrow()
   })
 
-  it('skips each-item-field model when no each state exists', () => {
-    const wrapper = document.createElement('div')
-    wrapper.setAttribute('data-state-each', 'test.list')
-    const child = document.createElement('div')
-    child.setAttribute('data-each-item', 'a')
+  it('input event is a no-op when the list signal is the wrong kind', () => {
     const input = document.createElement('input')
     input.setAttribute('data-state-model', '__each-item__:a:name')
-    child.appendChild(input)
-    wrapper.appendChild(child)
-    document.body.appendChild(wrapper)
+    const { wrapper } = setupEachField(input)
 
-    wireModel(input)  // no setEachState
-    // No throw
-  })
-
-  it('coerces null field values to empty string via the apply callback', () => {
-    const list = signal([{ id: 'a', name: null as string | null }])
-    Object.assign(list, { __id: 'test.list' })
-    register({ list })
-
-    const wrapper = document.createElement('div')
-    wrapper.setAttribute('data-state-each', 'test.list')
-    wrapper.setAttribute('data-state-key', 'id')
-    const child = document.createElement('div')
-    child.setAttribute('data-each-item', 'a')
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', '__each-item__:a:name')
-    child.appendChild(input)
-    wrapper.appendChild(child)
-    document.body.appendChild(wrapper)
-
-    setEachState(wrapper, {
-      listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
-    })
-
-    wireModel(input)
-
-    const state = getEachState(wrapper)!
-    const binding = state.bindings.get('a')![0]!
-    binding.apply(null)
-
-    expect(input.value).toBe('')
-  })
-
-  it('handles input when list signal is missing from registry', () => {
-    const list = signal([{ id: 'a', name: 'Alice' }])
-    Object.assign(list, { __id: 'test.list' })
-    register({ list })
-
-    const wrapper = document.createElement('div')
-    wrapper.setAttribute('data-state-each', 'test.list')
-    wrapper.setAttribute('data-state-key', 'id')
-    const child = document.createElement('div')
-    child.setAttribute('data-each-item', 'a')
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', '__each-item__:a:name')
-    child.appendChild(input)
-    wrapper.appendChild(child)
-    document.body.appendChild(wrapper)
-
-    setEachState(wrapper, {
-      listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
-    })
-
-    wireModel(input)
+    // Swap the registered list to an ArraySignal (wrong kind)
     clearRegistry()
-
-    input.value = 'Alicia'
-    expect(() => input.dispatchEvent(new Event('input'))).not.toThrow()
-  })
-
-  it('handles input when list signal is wrong kind in registry', () => {
-    const list = signal([{ id: 'a', name: 'Alice' }])
-    Object.assign(list, { __id: 'test.list' })
-    register({ list })
-
-    const wrapper = document.createElement('div')
-    wrapper.setAttribute('data-state-each', 'test.list')
-    wrapper.setAttribute('data-state-key', 'id')
-    const child = document.createElement('div')
-    child.setAttribute('data-each-item', 'a')
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', '__each-item__:a:name')
-    child.appendChild(input)
-    wrapper.appendChild(child)
-    document.body.appendChild(wrapper)
-
-    setEachState(wrapper, {
-      listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
-    })
+    const a = arr([{ id: 'a', name: 'Alice' }])
+    Object.assign(a, { __id: 'test.list' })
+    register({ list: a })
+    expect(wrapper).toBeDefined()
 
     wireModel(input)
-    register({ list: Object.assign(() => { }, { __kind: 'action', __id: 'test.list' }) as any })
-
-    input.value = 'Alicia'
+    input.value = 'Xavier'
     expect(() => input.dispatchEvent(new Event('input'))).not.toThrow()
   })
 
-  it('does not update list when key is not present in the list', () => {
+  it('input event is a no-op when the key is not found in the list', () => {
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', '__each-item__:a:name')
+
+    // List has only 'b' — key 'a' not present
     const list = signal([{ id: 'b', name: 'Bob' }])
     Object.assign(list, { __id: 'test.list' })
     register({ list })
@@ -248,33 +355,33 @@ describe('wireModel', () => {
     wrapper.setAttribute('data-state-key', 'id')
     const child = document.createElement('div')
     child.setAttribute('data-each-item', 'a')
-    const input = document.createElement('input')
-    input.setAttribute('data-state-model', '__each-item__:a:name')
     child.appendChild(input)
     wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
     setEachState(wrapper, {
-      listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      listId: 'test.list',
+      keyField: 'id',
+      template: null,
+      records: new Map([['a', rec({ id: 'a', name: 'Alice' }, [child])]]),
     })
 
     wireModel(input)
-
-    const before = list.get()
-    input.value = 'Alicia'
+    input.value = 'Xavier'
     input.dispatchEvent(new Event('input'))
 
-    // idx === -1 → returned value unchanged → same array ref
-    expect(list.get()).toBe(before)
+    expect(list.get()).toEqual([{ id: 'b', name: 'Bob' }])
   })
 
-  it('does not notify when the model field value is unchanged', () => {
-    const list = signal([{ id: 'a', name: 'Alice' }])
-    Object.assign(list, { __id: 'test.list' })
-    register({ list })
+  it('skips each-field model when wrapper is missing', () => {
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', '__each-item__:a:name')
+    document.body.appendChild(input)
 
+    expect(() => wireModel(input)).not.toThrow()
+  })
+
+  it('skips each-field model when each state is not set up', () => {
     const wrapper = document.createElement('div')
     wrapper.setAttribute('data-state-each', 'test.list')
     wrapper.setAttribute('data-state-key', 'id')
@@ -286,44 +393,59 @@ describe('wireModel', () => {
     wrapper.appendChild(child)
     document.body.appendChild(wrapper)
 
-    setEachState(wrapper, {
-      listId: 'test.list',
-      keyField: 'id',
-      template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(),
-      lastItems: new Map(),
-    })
-
-    wireModel(input)
-    input.value = 'Alice'  // same as current
-    input.dispatchEvent(new Event('input'))
-
-    // No change — the update callback's `next[idx]` writes a new object with
-    // same values. Signal detects via Object.is on array ref (different ref) →
-    // fires. But same field value → UI unchanged. This just verifies no error.
-    expect(input.value).toBe('Alice')
+    expect(() => wireModel(input)).not.toThrow()
   })
+})
 
-  it('self-unsubscribes when the input is GC\'d', () => {
-    const name = signal('initial')
-    Object.assign(name, { __id: 'home.name' })
-    register({ name })
+// ─── WeakRef self-unsubscribe ───────────────────────────────────────
+
+describe('wireModel — WeakRef self-unsubscribe', () => {
+  it('self-unsubscribes when the input is GC\'d (direct signal path)', () => {
+    const s = signal('initial')
+    Object.assign(s, { __id: 'home.name' })
+    register({ name: s })
 
     const input = document.createElement('input')
     input.setAttribute('data-state-model', 'home.name')
     wireModel(input)
 
-    expect(subscriberCount(name)).toBe(1)
+    expect(subscriberCount(s)).toBe(1)
 
     const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
-
     try {
-      name.set('updated')
+      s.set('updated')
     } finally {
       spy.mockRestore()
     }
 
-    expect(subscriberCount(name)).toBe(0)
+    expect(subscriberCount(s)).toBe(0)
+  })
+
+  it('self-unsubscribes when the input is GC\'d (propSignal path)', () => {
+    const o = obj({ name: 'initial' })
+    Object.assign(o, { __id: 'home.form' })
+    register({ form: o })
+
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'home.form.name')
+    wireModel(input)
+
+    // Initial sync works
+    expect(input.value).toBe('initial')
+
+    // GC simulation — deref returns undefined → self-unsub path runs
+    const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(() => undefined)
+    try {
+      o.setProp('name', 'updated')
+    } finally {
+      spy.mockRestore()
+    }
+
+    // Callback bailed on deref === undefined → input not updated
+    expect(input.value).toBe('initial')
+
+    // Further updates are no-ops (callback was unsubscribed)
+    o.setProp('name', 'more')
+    expect(input.value).toBe('initial')
   })
 })

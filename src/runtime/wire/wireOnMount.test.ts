@@ -29,9 +29,9 @@ function setupEachItem(el: Element, keyValue: string): Element {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    children: new Map([[keyValue, [eachItem]]]),
-    bindings: new Map(),
-    lastItems: new Map(),
+    records: new Map([
+      [keyValue, { item: undefined, index: -1, elements: [eachItem], bindings: [] }],
+    ]),
   })
 
   return wrapper

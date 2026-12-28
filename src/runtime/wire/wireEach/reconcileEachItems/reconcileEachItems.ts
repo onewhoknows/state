@@ -14,20 +14,11 @@ export function reconcileEachItems(
   state: EachState,
   newList: Array<Record<string, unknown>>,
 ): { orderChanged: boolean } {
-  const { newKeys, toAdd, matched } = scanAndUpdate(state, newList)
-  removeOrphans(state, newKeys, matched)
+  const { newKeys, toAdd } = scanAndUpdate(state, newList)
+  removeOrphans(state, newKeys)
   addNew(wrapper, state, toAdd)
 
-  // Sync feEachItemOrder BEFORE checkOrderChanged.
-  //
-  // `feEachItemOrder` is only set on the array/delta-protocol path
-  // (wireEachFromArray). For that path, order is reconciled by move deltas
-  // and the return value from reconcile here is only consulted on hydration
-  // mismatch — so reporting false after sync is correct.
-  //
-  // For the signal path (wireEach), `feEachItemOrder` is undefined and this
-  // block is skipped; checkOrderChanged falls back to its other source of
-  // truth (feEachItems / lastItems), so reorder detection still works there.
+  // Sync childrenOrder BEFORE checkOrderChanged.
   if (state.childrenOrder) {
     state.childrenOrder.length = 0
     for (const item of newList) {

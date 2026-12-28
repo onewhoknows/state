@@ -7,7 +7,7 @@ vi.mock('../wireTree.ts', () => ({ wireTree: vi.fn() }))
 
 import { addOneEachItem } from './addOneEachItem.ts'
 import { wireTree } from '../wireTree.ts'
-import type { EachState } from '../../eachState.ts'
+import type { EachState, EachRecord } from '../../eachState.ts'
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -22,38 +22,42 @@ function makeTemplate(html: string): HTMLTemplateElement {
 }
 
 function freshState(
-  childrenOrder: string[],
-  children: Map<string, Element[]>,
+  order: string[],
   template: HTMLTemplateElement | null,
+  records: Map<string, EachRecord> = new Map(),
 ): EachState {
-  const indexByKey = new Map<string, number>()
-  childrenOrder.forEach((k, i) => indexByKey.set(k, i))
   return {
     listId: 'test.list',
     keyField: 'id',
     template,
-    children,
-    childrenOrder,
-    bindings: new Map(),
-    lastItems: new Map(),
-    itemsByKey: new Map(),
-    indexByKey,
+    records,
+    childrenOrder: order,
   }
 }
 
-describe('addOneEachItem — append at end', () => {
-  it('appends at the end and updates order + maps', () => {
-    const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"><span data-state-text="__each-item__:__KEY__:name"></span></div>`)
-    wrapper.appendChild(template)
+function rec(item: unknown, index: number, elements: Element[] = []): EachRecord {
+  return { item, index, elements, bindings: [] }
+}
 
-    const state = freshState(['a'], new Map([['a', [document.createElement('div')]]]), template)
+describe('addOneEachItem — append at end', () => {
+  it('appends at end, splices order, and creates a record', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
+    wrapper.appendChild(template)
+    const elA = document.createElement('div')
+    elA.setAttribute('data-each-item', 'a')
+    wrapper.insertBefore(elA, template)
+
+    const records = new Map([['a', rec({ id: 'a' }, 0, [elA])]])
+    const state = freshState(['a'], template, records)
     const item = { id: 'b', name: 'Bob' }
 
     addOneEachItem(wrapper, state, item, 1, 'b')
 
     expect(state.childrenOrder).toEqual(['a', 'b'])
-    expect(state.children.get('b')).toHaveLength(1)
+    expect(state.records.has('b')).toBe(true)
+    expect(state.records.get('b')!.elements).toHaveLength(1)
+    expect(state.records.get('b')!.item).toBe(item)
     expect(wireTree).toHaveBeenCalled()
   })
 })
@@ -61,9 +65,8 @@ describe('addOneEachItem — append at end', () => {
 describe('addOneEachItem — insert at middle', () => {
   it('splices keyValue into order at index and inserts DOM before existing', () => {
     const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
     wrapper.appendChild(template)
-
     const elA = document.createElement('div')
     elA.setAttribute('data-each-item', 'a')
     const elC = document.createElement('div')
@@ -71,168 +74,168 @@ describe('addOneEachItem — insert at middle', () => {
     wrapper.insertBefore(elA, template)
     wrapper.insertBefore(elC, template)
 
-    const state = freshState(['a', 'c'], new Map([['a', [elA]], ['c', [elC]]]), template)
-    const item = { id: 'b', name: 'Bob' }
+    const records = new Map([
+      ['a', rec({ id: 'a' }, 0, [elA])],
+      ['c', rec({ id: 'c' }, 1, [elC])],
+    ])
+    const state = freshState(['a', 'c'], template, records)
 
-    addOneEachItem(wrapper, state, item, 1, 'b')
+    addOneEachItem(wrapper, state, { id: 'b', name: 'Bob' }, 1, 'b')
 
     expect(state.childrenOrder).toEqual(['a', 'b', 'c'])
-    const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]')).map(e => e.getAttribute('data-each-item'))
+    const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
+      .map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['a', 'b', 'c'])
+  })
+
+  it('does not shift existing record indices (handleArrayDelta owns that)', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
+    wrapper.appendChild(template)
+    const elB = document.createElement('div')
+    elB.setAttribute('data-each-item', 'b')
+    wrapper.insertBefore(elB, template)
+
+    const records = new Map([['b', rec({ id: 'b' }, 0, [elB])]])
+    const state = freshState(['b'], template, records)
+
+    addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')
+
+    // Existing record 'b' retains its original index — handleArrayDelta shifts
+    expect(state.records.get('b')!.index).toBe(0)
+    // New record has -1 sentinel — handleArrayDelta sets it
+    expect(state.records.get('a')!.index).toBe(-1)
+  })
+})
+
+describe('addOneEachItem — record shape', () => {
+  it('creates record with index: -1 sentinel (handleArrayDelta sets final index)', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
+    wrapper.appendChild(template)
+    const state = freshState([], template)
+
+    addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')
+
+    expect(state.records.get('a')!.index).toBe(-1)
+  })
+
+  it('preserves the item reference (no copy)', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
+    wrapper.appendChild(template)
+    const item = { id: 'a', name: 'Alice' }
+    const state = freshState([], template)
+
+    addOneEachItem(wrapper, state, item, 0, 'a')
+
+    expect(state.records.get('a')!.item).toBe(item)
   })
 })
 
 describe('addOneEachItem — no template', () => {
   it('is a no-op when state.template is null', () => {
     const wrapper = document.createElement('div')
-    const state = freshState([], new Map(), null)
+    const state = freshState([], null)
+
     addOneEachItem(wrapper, state, { id: 'x' }, 0, 'x')
-    expect(state.children.size).toBe(0)
+
+    expect(state.records.size).toBe(0)
+    expect(state.childrenOrder).toEqual([])
   })
 })
 
 describe('addOneEachItem — empty elements from template', () => {
-  it('is a no-op when cloneTemplateEachItem returns no elements (covers line 23)', () => {
-    // Empty template content — no [data-each-item] elements to clone.
-    // cloneTemplateEachItem returns [] → early return before DOM mutation.
+  it('is a no-op when cloneTemplateEachItem returns no elements', () => {
     const wrapper = document.createElement('div')
-    const template = makeTemplate('')  // empty content
+    const template = makeTemplate('')
     wrapper.appendChild(template)
+    const state = freshState([], template)
 
-    const state = freshState([], new Map(), template)
     addOneEachItem(wrapper, state, { id: 'x', name: 'X' }, 0, 'x')
 
-    // Nothing was mutated
-    expect(state.children.size).toBe(0)
+    expect(state.records.size).toBe(0)
     expect(state.childrenOrder).toEqual([])
-    expect(state.lastItems.size).toBe(0)
     expect(wireTree).not.toHaveBeenCalled()
-    // DOM untouched — only the template element remains
     expect(wrapper.children.length).toBe(1)
     expect(wrapper.children[0]).toBe(template)
   })
 })
 
 describe('addOneEachItem — reference element fallback', () => {
-  it('falls back to template when existingKey has no registered elements (covers line 29 ?? branch)', () => {
-    // order says 'c' lives at index 1, but feEachItems has no entry for 'c'.
-    // addOneEachItem must resolve the reference element via `?? template`
-    // instead of `feEachItems.get('c')[0]`.
+  it('falls back to template when existingKey has no registered record', () => {
     const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
     wrapper.appendChild(template)
-
     const elA = document.createElement('div')
     elA.setAttribute('data-each-item', 'a')
     wrapper.insertBefore(elA, template)
 
-    const state = freshState(['a', 'c'], new Map([['a', [elA]]]), template)
+    // order says 'c' lives at index 1, but records has no entry for 'c'
+    const records = new Map([['a', rec({ id: 'a' }, 0, [elA])]])
+    const state = freshState(['a', 'c'], template, records)
+
     addOneEachItem(wrapper, state, { id: 'b', name: 'Bob' }, 1, 'b')
 
-    // Inserted before the template (fallback) → appended after elA in DOM order
     const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
       .map(e => e.getAttribute('data-each-item'))
     expect(domOrder).toEqual(['a', 'b'])
     expect(state.childrenOrder).toEqual(['a', 'b', 'c'])
   })
+
+  it('uses existing record element as reference when present', () => {
+    const wrapper = document.createElement('div')
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
+    wrapper.appendChild(template)
+    const elA = document.createElement('div')
+    elA.setAttribute('data-each-item', 'a')
+    const elC = document.createElement('div')
+    elC.setAttribute('data-each-item', 'c')
+    wrapper.insertBefore(elA, template)
+    wrapper.insertBefore(elC, template)
+
+    const records = new Map([
+      ['a', rec({ id: 'a' }, 0, [elA])],
+      ['c', rec({ id: 'c' }, 1, [elC])],
+    ])
+    const state = freshState(['a', 'c'], template, records)
+
+    addOneEachItem(wrapper, state, { id: 'b' }, 1, 'b')
+
+    // 'b' inserted between 'a' and 'c' in DOM
+    const domOrder = Array.from(wrapper.querySelectorAll('[data-each-item]'))
+      .map(e => e.getAttribute('data-each-item'))
+    expect(domOrder).toEqual(['a', 'b', 'c'])
+  })
 })
 
 describe('addOneEachItem — binds new item', () => {
-  it('applies registered bindings to the new element', () => {
+  it('applies bindings registered during wireTree to the new record', () => {
     const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
     wrapper.appendChild(template)
-
+    const state = freshState([], template)
     const apply = vi.fn()
-    const state = freshState([], new Map(), template)
-    state.bindings.set('x', [{ field: 'name', apply }])
+
+    // wireTree pushes into record.bindings (registerEachBinding path)
+    vi.mocked(wireTree).mockImplementation(() => {
+      state.records.get('x')!.bindings.push({ field: 'name', apply })
+    })
 
     addOneEachItem(wrapper, state, { id: 'x', name: 'Xavier' }, 0, 'x')
 
     expect(apply).toHaveBeenCalledWith('Xavier')
   })
-})
 
-describe('addOneEachItem — indexByKey maintenance', () => {
-  it('append at end — O(1) path, no shift, records index', () => {
+  it('does not apply bindings when none were registered', () => {
     const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
+    const template = makeTemplate('<div data-each-item="__KEY__"></div>')
     wrapper.appendChild(template)
-    const elA = document.createElement('div')
-    elA.setAttribute('data-each-item', 'a')
-    wrapper.insertBefore(elA, template)
-    const state = freshState(['a'], new Map([['a', [elA]]]), template)
+    const state = freshState([], template)
 
-    addOneEachItem(wrapper, state, { id: 'b' }, 1, 'b')
+    // wireTree no-op — no bindings registered
+    addOneEachItem(wrapper, state, { id: 'x', name: 'Xavier' }, 0, 'x')
 
-    expect(state.indexByKey!.get('a')).toBe(0)
-    expect(state.indexByKey!.get('b')).toBe(1)
-  })
-
-  it('insert at start — shifts all existing entries up', () => {
-    const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
-    wrapper.appendChild(template)
-    const elB = document.createElement('div')
-    elB.setAttribute('data-each-item', 'b')
-    const elC = document.createElement('div')
-    elC.setAttribute('data-each-item', 'c')
-    wrapper.insertBefore(elB, template)
-    wrapper.insertBefore(elC, template)
-    const state = freshState(['b', 'c'], new Map([['b', [elB]], ['c', [elC]]]), template)
-
-    addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')
-
-    expect(state.indexByKey!.get('a')).toBe(0)
-    expect(state.indexByKey!.get('b')).toBe(1)
-    expect(state.indexByKey!.get('c')).toBe(2)
-  })
-
-  it('insert in middle — shifts entries at >= index only', () => {
-    const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
-    wrapper.appendChild(template)
-    const elA = document.createElement('div')
-    elA.setAttribute('data-each-item', 'a')
-    const elC = document.createElement('div')
-    elC.setAttribute('data-each-item', 'c')
-    wrapper.insertBefore(elA, template)
-    wrapper.insertBefore(elC, template)
-    const state = freshState(['a', 'c'], new Map([['a', [elA]], ['c', [elC]]]), template)
-
-    addOneEachItem(wrapper, state, { id: 'b' }, 1, 'b')
-
-    expect(state.indexByKey!.get('a')).toBe(0)
-    expect(state.indexByKey!.get('b')).toBe(1)
-    expect(state.indexByKey!.get('c')).toBe(2)
-  })
-
-  it('add to empty list — index 0', () => {
-    const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
-    wrapper.appendChild(template)
-    const state = freshState([], new Map(), template)
-
-    addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')
-
-    expect(state.indexByKey!.get('a')).toBe(0)
-  })
-
-  it('handles state without indexByKey (defensive)', () => {
-    const wrapper = document.createElement('div')
-    const template = makeTemplate(`<div data-each-item="__KEY__"></div>`)
-    wrapper.appendChild(template)
-    const state: EachState = {
-      listId: 'test.list',
-      keyField: 'id',
-      template,
-      children: new Map(),
-      childrenOrder: [],
-      bindings: new Map(),
-      lastItems: new Map(),
-    }
-
-    expect(() => addOneEachItem(wrapper, state, { id: 'a' }, 0, 'a')).not.toThrow()
-    expect(state.childrenOrder).toEqual(['a'])
+    expect(state.records.get('x')!.bindings).toEqual([])
   })
 })

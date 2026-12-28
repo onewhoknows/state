@@ -1,16 +1,7 @@
 // src/runtime/wire/wireEach/addOneEachItem.ts
-//
-// O(1) add at index. Extracts the keyValue, splices it into childrenOrder,
-// inserts cloned template elements before the existing element at index,
-// wires bindings, applies bindings for initial values.
-//
-// indexByKey maintenance:
-//   - append at end (index === size): O(1) — one Map.set, no shift
-//   - mid/start insert: O(n) — shift every entry at >= index up by 1
-// Small constant factor; matches the cost of the DOM insert on the same call.
 
 import { wireTree } from '../wireTree.ts'
-import type { EachState } from '../../eachState.ts'
+import type { EachState, EachRecord } from '../../eachState.ts'
 import { cloneTemplateEachItem } from './cloneTemplateEachItem.ts'
 
 export function addOneEachItem(
@@ -29,7 +20,7 @@ export function addOneEachItem(
 
   const existingKey = order[index]
   const referenceEl = existingKey
-    ? state.children.get(existingKey)?.[0] ?? template
+    ? state.records.get(existingKey)?.elements[0] ?? template
     : template
 
   for (const el of elements) {
@@ -37,29 +28,19 @@ export function addOneEachItem(
   }
 
   order.splice(index, 0, keyValue)
-  state.children.set(keyValue, elements)
-  state.lastItems.set(keyValue, item)
-  state.itemsByKey?.set(keyValue, item)
 
-  // Maintain indexByKey: shift entries at >= index up by 1, then record the
-  // new key. Append at end is O(1) — `index < indexByKey.size` is false,
-  // so no iteration runs.
-  const indexByKey = state.indexByKey
-  if (indexByKey) {
-    if (index < indexByKey.size) {
-      for (const [k, v] of indexByKey) {
-        if (v >= index) indexByKey.set(k, v + 1)
-      }
-    }
-    indexByKey.set(keyValue, index)
-  }
+  // Record created with `index: -1` — handleArrayDelta shifts existing
+  // records (skipping this one since -1 < delta.index) and sets the
+  // final index below.
+  const record: EachRecord = { item, index: -1, elements, bindings: [] }
+  state.records.set(keyValue, record)
 
+  // wireTree → registerEachBinding → record.bindings.push(...)
+  // Must run BEFORE we apply bindings — they're populated during wiring.
   for (const el of elements) wireTree(el)
 
-  const bindings = state.bindings.get(keyValue)
-  if (bindings) {
-    for (const binding of bindings) {
-      binding.apply((item as Record<string, unknown>)[binding.field])
-    }
+  // Apply newly-registered bindings for their initial values.
+  for (const binding of record.bindings) {
+    binding.apply((item as Record<string, unknown>)[binding.field])
   }
 }

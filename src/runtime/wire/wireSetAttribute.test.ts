@@ -138,15 +138,14 @@ describe('wireSetAttribute — dynamic value', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['a', { item: { id: 'a', isPositive: true }, index: 0, elements: [child], bindings: [] }]]),
     })
 
     wireSetAttribute(el)
 
     const state = getEachState(wrapper)!
-    expect(state.bindings.get('a')).toHaveLength(1)
-    expect(state.bindings.get('a')![0]!.field).toBe('isPositive')
+    expect(state.records.get('a')!.bindings).toHaveLength(1)
+    expect(state.records.get('a')!.bindings[0]!.field).toBe('isPositive')
   })
 
   it('skips each-item-field condition when there is no enclosing wrapper', () => {
@@ -274,15 +273,15 @@ describe('wireSetAttribute — invalid payloads', () => {
 
     setEachState(wrapper, {
       listId: 'test.list', keyField: 'id', template: null,
-      children: new Map([['a', [child]]]),
-      bindings: new Map(), lastItems: new Map(),
+      records: new Map([['a', { item: { id: 'a', isPositive: true }, index: 0, elements: [child], bindings: [] }]]),
     })
 
     wireSetAttribute(el)
 
     const state = getEachState(wrapper)!
-    const binding = state.bindings.get('a')![0]!
+    const binding = state.records.get('a')!.bindings[0]!
 
+    // ← these two calls were missing — they exercise lines 40-41
     binding.apply(true)
     expect(el.getAttribute('class')).toBe('positive')
 

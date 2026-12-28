@@ -1,25 +1,29 @@
+// @vitest-environment jsdom
+
 // src/runtime/wire/wireEach/primeEachStateFromList.test.ts
 
 import { describe, it, expect } from 'vitest'
 import { primeEachStateFromList } from './primeEachStateFromList.ts'
 import type { EachState } from '../../eachState.ts'
 
-function freshState(): EachState {
+function freshState(order?: string[]): EachState {
+  const records = new Map()
+  if (order) {
+    order.forEach((k, i) => {
+      records.set(k, { item: undefined, index: -1, elements: [], bindings: [] })
+    })
+  }
   return {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    children: new Map(),
-    bindings: new Map(),
-    lastItems: new Map(),
-    itemsByKey: new Map(),
-    indexByKey: new Map(),
+    records,
   }
 }
 
 describe('primeEachStateFromList', () => {
-  it('populates lastItems, itemsByKey, and indexByKey from the list', () => {
-    const state = freshState()
+  it('populates record.item and record.index from the list', () => {
+    const state = freshState(['a', 'b'])
     const items = [
       { id: 'a', name: 'Alice' },
       { id: 'b', name: 'Bob' },
@@ -27,47 +31,42 @@ describe('primeEachStateFromList', () => {
 
     primeEachStateFromList(state, items)
 
-    expect(state.lastItems.get('a')).toEqual({ id: 'a', name: 'Alice' })
-    expect(state.lastItems.get('b')).toEqual({ id: 'b', name: 'Bob' })
-    expect(state.itemsByKey!.get('a')).toEqual({ id: 'a', name: 'Alice' })
-    expect(state.itemsByKey!.get('b')).toEqual({ id: 'b', name: 'Bob' })
-    expect(state.indexByKey!.get('a')).toBe(0)
-    expect(state.indexByKey!.get('b')).toBe(1)
+    expect(state.records.get('a')!.item).toEqual({ id: 'a', name: 'Alice' })
+    expect(state.records.get('b')!.item).toEqual({ id: 'b', name: 'Bob' })
+    expect(state.records.get('a')!.index).toBe(0)
+    expect(state.records.get('b')!.index).toBe(1)
   })
 
   it('preserves item references (no copies)', () => {
-    const state = freshState()
+    const state = freshState(['a'])
     const itemA = { id: 'a', name: 'Alice' }
 
     primeEachStateFromList(state, [itemA])
 
-    expect(state.lastItems.get('a')).toBe(itemA)
-    expect(state.itemsByKey!.get('a')).toBe(itemA)
+    expect(state.records.get('a')!.item).toBe(itemA)
   })
 
   it('handles numeric key fields', () => {
-    const state = freshState()
+    const state = freshState(['1', '2'])
     const items = [{ id: 1 as unknown as string }, { id: 2 as unknown as string }]
 
     primeEachStateFromList(state, items)
 
-    expect(state.lastItems.get('1')).toEqual({ id: 1 })
-    expect(state.itemsByKey!.get('2')).toEqual({ id: 2 })
-    expect(state.indexByKey!.get('1')).toBe(0)
-    expect(state.indexByKey!.get('2')).toBe(1)
+    expect(state.records.get('1')!.item).toEqual({ id: 1 })
+    expect(state.records.get('2')!.item).toEqual({ id: 2 })
+    expect(state.records.get('1')!.index).toBe(0)
+    expect(state.records.get('2')!.index).toBe(1)
   })
 
-  it('handles empty list', () => {
+  it('handles an empty list', () => {
     const state = freshState()
     primeEachStateFromList(state, [])
 
-    expect(state.lastItems.size).toBe(0)
-    expect(state.itemsByKey!.size).toBe(0)
-    expect(state.indexByKey!.size).toBe(0)
+    expect(state.records.size).toBe(0)
   })
 
   it('uses the current keyField from state', () => {
-    const state = freshState()
+    const state = freshState(['x', 'y'])
     state.keyField = 'code'
     const items = [
       { code: 'x', value: 1 },
@@ -76,37 +75,57 @@ describe('primeEachStateFromList', () => {
 
     primeEachStateFromList(state, items)
 
-    expect(state.lastItems.get('x')).toEqual({ code: 'x', value: 1 })
-    expect(state.itemsByKey!.get('y')).toEqual({ code: 'y', value: 2 })
-    expect(state.indexByKey!.get('x')).toBe(0)
-    expect(state.indexByKey!.get('y')).toBe(1)
+    expect(state.records.get('x')!.item).toEqual({ code: 'x', value: 1 })
+    expect(state.records.get('y')!.item).toEqual({ code: 'y', value: 2 })
   })
 
   it('overwrites existing entries when called twice', () => {
-    const state = freshState()
+    const state = freshState(['a'])
     const itemA1 = { id: 'a', name: 'Old' }
     const itemA2 = { id: 'a', name: 'New' }
 
     primeEachStateFromList(state, [itemA1])
     primeEachStateFromList(state, [itemA2])
 
-    expect(state.lastItems.get('a')).toBe(itemA2)
-    expect(state.itemsByKey!.get('a')).toBe(itemA2)
-    expect(state.indexByKey!.get('a')).toBe(0)
+    expect(state.records.get('a')!.item).toBe(itemA2)
+    expect(state.records.get('a')!.index).toBe(0)
   })
 
-  it('indexByKey reflects the initial list positions for a longer list', () => {
+  it('skips items without a matching record (hydration mismatch)', () => {
+    // No records pre-built — prime is a no-op for unknown keys.
+    // Reconcile's addNew/removeOrphans settle the mismatch.
     const state = freshState()
+    const items = [{ id: 'a', name: 'Alice' }]
+
+    expect(() => primeEachStateFromList(state, items)).not.toThrow()
+    expect(state.records.size).toBe(0)
+  })
+
+  it('preserves record.elements and record.bindings while priming', () => {
+    const state = freshState(['a'])
+    const el = document.createElement('div')
+    const apply = () => { }
+    state.records.get('a')!.elements = [el]
+    state.records.get('a')!.bindings = [{ field: 'name', apply }]
+
+    primeEachStateFromList(state, [{ id: 'a', name: 'Alice' }])
+
+    expect(state.records.get('a')!.elements).toEqual([el])
+    expect(state.records.get('a')!.bindings).toEqual([{ field: 'name', apply }])
+  })
+
+  it('sets record.index to the list position for a 5-item list', () => {
+    const state = freshState(['a', 'b', 'c', 'd', 'e'])
     const items = [
       { id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' },
     ]
 
     primeEachStateFromList(state, items)
 
-    expect(state.indexByKey!.get('a')).toBe(0)
-    expect(state.indexByKey!.get('b')).toBe(1)
-    expect(state.indexByKey!.get('c')).toBe(2)
-    expect(state.indexByKey!.get('d')).toBe(3)
-    expect(state.indexByKey!.get('e')).toBe(4)
+    expect(state.records.get('a')!.index).toBe(0)
+    expect(state.records.get('b')!.index).toBe(1)
+    expect(state.records.get('c')!.index).toBe(2)
+    expect(state.records.get('d')!.index).toBe(3)
+    expect(state.records.get('e')!.index).toBe(4)
   })
 })

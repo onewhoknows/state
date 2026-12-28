@@ -7,15 +7,14 @@ export function updateOneEachItem(
   keyValue: string,
   item: unknown,
 ): void {
-  const oldItem = state.lastItems.get(keyValue)
-  if (Object.is(oldItem, item)) return
+  const record = state.records.get(keyValue)
+  if (!record) return
 
-  const bindings = state.bindings.get(keyValue)
-  if (bindings) {
-    for (const binding of bindings) {
-      binding.apply((item as Record<string, unknown>)[binding.field])
-    }
+  // Object.is baseline (previously lastItems.get(keyValue))
+  if (Object.is(record.item, item)) return
+
+  for (const binding of record.bindings) {
+    binding.apply((item as Record<string, unknown>)[binding.field])
   }
-  state.lastItems.set(keyValue, item)
-  state.itemsByKey?.set(keyValue, item)
+  record.item = item
 }

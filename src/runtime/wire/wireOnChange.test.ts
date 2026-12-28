@@ -30,9 +30,9 @@ function setupChild(el: Element, keyValue: string): Element {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    children: new Map([[keyValue, [child]]]),
-    bindings: new Map(),
-    lastItems: new Map(),
+    records: new Map([
+      [keyValue, { item: undefined, index: -1, elements: [child], bindings: [] }],
+    ]),
   })
 
   return wrapper

@@ -1,7 +1,7 @@
 // src/runtime/wire/wireEach/wireEachFromArray.ts
 
 import { wireTree } from '../wireTree.ts'
-import { setEachState, getEachState, type EachState } from '../../eachState.ts'
+import { setEachState, getEachState, type EachState, type EachRecord } from '../../eachState.ts'
 import { findTemplateInChildren } from './findTemplateInChildren.ts'
 import { collectEachItems } from './collectEachItems.ts'
 import { primeEachStateFromList } from './primeEachStateFromList.ts'
@@ -22,16 +22,18 @@ export function wireEachFromArray(
   const feEachItems = collectEachItems(wrapper)
   const feEachItemOrder = Array.from(feEachItems.keys())
 
+  // Build records BEFORE wireTree — see wireEach.ts comment.
+  const records = new Map<string, EachRecord>()
+  for (const [keyValue, elements] of feEachItems) {
+    records.set(keyValue, { item: undefined, index: -1, elements, bindings: [] })
+  }
+
   const state: EachState = {
     listId,
     keyField,
     template,
-    children: feEachItems,
+    records,
     childrenOrder: feEachItemOrder,
-    bindings: new Map(),
-    lastItems: new Map(),
-    itemsByKey: new Map(),
-    indexByKey: new Map(),
   }
   setEachState(wrapper, state)
 

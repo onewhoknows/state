@@ -13,6 +13,13 @@ export function addNew(
     const keyValue = String(item[state.keyField])
     if (!state.template) continue
 
+    // Defensive: stub record should exist (created by scanAndUpdate), but
+    // if it's missing (invariant violation, test setup error), skip silently
+    // rather than crash mid-DOM-work. Record check FIRST — before we clone
+    // or insert anything.
+    const record = state.records.get(keyValue)
+    if (!record) continue
+
     const template = state.template
     const elements = cloneTemplateEachItem(template, keyValue)
     if (elements.length === 0) continue
@@ -20,17 +27,15 @@ export function addNew(
     for (const el of elements) {
       wrapper.insertBefore(el, template)
     }
-    state.children.set(keyValue, elements)
 
+    // wireTree → registerEachBinding → record.bindings.push(...)
+    // Must run BEFORE we apply bindings — they're populated during wiring.
     for (const el of elements) wireTree(el)
-    state.lastItems.set(keyValue, item)
-    state.itemsByKey?.set(keyValue, item)
 
-    const bindings = state.bindings.get(keyValue)
-    if (bindings) {
-      for (const binding of bindings) {
-        binding.apply(item[binding.field])
-      }
+    record.elements = elements
+
+    for (const binding of record.bindings) {
+      binding.apply(item[binding.field])
     }
   }
 }

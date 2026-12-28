@@ -4,99 +4,102 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { scanAndUpdate } from './scanAndUpdate.ts'
-import type { EachState } from '../../../eachState.ts'
+import type { EachState, EachRecord } from '../../../eachState.ts'
 
-function freshState(): EachState {
+function freshState(order?: string[]): EachState {
+  const records = new Map<string, EachRecord>()
+  if (order) {
+    order.forEach((k, i) => {
+      records.set(k, {
+        item: undefined,
+        index: i,
+        elements: [document.createElement('div')],
+        bindings: [],
+      })
+    })
+  }
   return {
     listId: 'test.list',
     keyField: 'id',
     template: null,
-    children: new Map(),
-    bindings: new Map(),
-    lastItems: new Map(),
-    itemsByKey: new Map(),
+    records,
   }
 }
 
-describe('scanAndUpdate — matching items', () => {
-  it('skips binding apply when item reference is unchanged (Object.is)', () => {
-    const item = { id: 'a', name: 'Alice' }
-    const state = freshState()
-    state.children.set('a', [document.createElement('div')])
-    state.lastItems.set('a', item)
-    const apply = vi.fn()
-    state.bindings.set('a', [{ field: 'name', apply }])
-
-    const result = scanAndUpdate(state, [item])
-
-    expect(apply).not.toHaveBeenCalled()
-    expect(result.matched).toBe(1)
-  })
-
+describe('scanAndUpdate', () => {
   it('applies bindings when item reference changed', () => {
-    const state = freshState()
-    state.children.set('a', [document.createElement('div')])
-    state.lastItems.set('a', { id: 'a', name: 'Alice' })
     const apply = vi.fn()
-    state.bindings.set('a', [{ field: 'name', apply }])
+    const state = freshState(['a'])
+    state.records.get('a')!.item = { id: 'a', name: 'Alice' }
+    state.records.get('a')!.bindings = [{ field: 'name', apply }]
 
     scanAndUpdate(state, [{ id: 'a', name: 'Alicia' }])
 
     expect(apply).toHaveBeenCalledWith('Alicia')
   })
 
-  it('skips bindings when none are registered for the key', () => {
-    const state = freshState()
-    state.children.set('a', [document.createElement('div')])
-    state.lastItems.set('a', { id: 'a' })
+  it('skips binding application when item reference is unchanged (Object.is)', () => {
+    const apply = vi.fn()
+    const item = { id: 'a', name: 'Alice' }
+    const state = freshState(['a'])
+    state.records.get('a')!.item = item
+    state.records.get('a')!.bindings = [{ field: 'name', apply }]
+
+    scanAndUpdate(state, [item])
+
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('updates record.item to the new reference', () => {
+    const state = freshState(['a'])
+    state.records.get('a')!.item = { id: 'a', name: 'Alice' }
 
     scanAndUpdate(state, [{ id: 'a', name: 'new' }])
 
-    // No bindings for 'a' — no error, lastItems still updated
-    expect(state.lastItems.get('a')).toEqual({ id: 'a', name: 'new' })
+    expect(state.records.get('a')!.item).toEqual({ id: 'a', name: 'new' })
   })
 
-  it('updates itemsByKey when present', () => {
-    const state = freshState()
-    state.children.set('a', [document.createElement('div')])
-    state.lastItems.set('a', { id: 'a', n: 1 })
-    const newItem = { id: 'a', n: 2 }
+  it('assigns new record.item by reference (no copy)', () => {
+    const newItem = { id: 'a', name: 'New' }
+    const state = freshState(['a'])
+    state.records.get('a')!.item = { id: 'a', name: 'Old' }
 
     scanAndUpdate(state, [newItem])
 
-    expect(state.itemsByKey!.get('a')).toBe(newItem)
+    expect(state.records.get('a')!.item).toBe(newItem)
   })
 
-  it('skips itemsByKey update when itemsByKey is undefined', () => {
-    const state = freshState()
-    delete (state as { itemsByKey?: Map<string, unknown> }).itemsByKey
-    state.children.set('a', [document.createElement('div')])
-    state.lastItems.set('a', { id: 'a', n: 1 })
+  it('rebuilds record.index in newList order', () => {
+    const state = freshState(['a', 'b'])
+    state.records.get('a')!.item = { id: 'a' }
+    state.records.get('b')!.item = { id: 'b' }
 
-    expect(() => scanAndUpdate(state, [{ id: 'a', n: 2 }])).not.toThrow()
-  })
-})
+    scanAndUpdate(state, [{ id: 'b' }, { id: 'a' }])
 
-describe('scanAndUpdate — new items', () => {
-  it('collects new items into toAdd', () => {
-    const state = freshState()
-    const result = scanAndUpdate(state, [{ id: 'a' }, { id: 'b' }])
-
-    expect(result.toAdd).toEqual([{ id: 'a' }, { id: 'b' }])
-    expect(result.matched).toBe(0)
-    expect(result.newKeys.has('a')).toBe(true)
-    expect(result.newKeys.has('b')).toBe(true)
+    expect(state.records.get('b')!.index).toBe(0)
+    expect(state.records.get('a')!.index).toBe(1)
   })
 
-  it('handles mixed existing + new items', () => {
-    const state = freshState()
-    state.children.set('a', [document.createElement('div')])
-    state.lastItems.set('a', { id: 'a' })
+  it('creates stub records for new keys', () => {
+    const state = freshState(['a'])
+    const newItem = { id: 'b', name: 'Bob' }
 
-    const result = scanAndUpdate(state, [{ id: 'a' }, { id: 'b' }])
+    const result = scanAndUpdate(state, [{ id: 'a' }, newItem])
 
-    expect(result.matched).toBe(1)
-    expect(result.toAdd).toEqual([{ id: 'b' }])
-    expect(result.newKeys.size).toBe(2)
+    expect(result.toAdd).toEqual([newItem])
+    expect(state.records.has('b')).toBe(true)
+    expect(state.records.get('b')!.item).toBe(newItem)
+    expect(state.records.get('b')!.elements).toEqual([])
+    expect(state.records.get('b')!.bindings).toEqual([])
+  })
+
+  it('assigns index to new stub records from their position in newList', () => {
+    const state = freshState(['a'])
+    state.records.get('a')!.item = { id: 'a' }
+
+    scanAndUpdate(state, [{ id: 'a' }, { id: 'b' }, { id: 'c' }])
+
+    expect(state.records.get('b')!.index).toBe(1)
+    expect(state.records.get('c')!.index).toBe(2)
   })
 })
