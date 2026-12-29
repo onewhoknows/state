@@ -427,7 +427,7 @@ export type AsymmetricMatcher = {
 };
 /** Return value of `renderToDom` — the wired DOM plus a cleanup callback. */
 export type RenderedDom = {
-    root: Element;
+    root: HTMLElement;
     cleanup: () => void;
 };
 /**
