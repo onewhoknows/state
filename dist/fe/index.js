@@ -6,6 +6,7 @@ import {
   domSettled,
   flushScheduler,
   flushing,
+  getEachState,
   getSubscribers,
   makeDomContext,
   startStorageSync,
@@ -885,7 +886,6 @@ function hydrate() {
 // src/runtime/runOnPageLoad.ts
 var hmrObserver = null;
 async function runOnPageLoad() {
-  console.log("[runOnPageLoad] entry", { hasHot: !!import.meta.hot });
   if (typeof document === "undefined") return;
   if (document.readyState === "loading") {
     await new Promise((resolve) => {
@@ -896,7 +896,16 @@ async function runOnPageLoad() {
   wireTree(document);
   startStorageSync();
   installHmrRewire();
-  console.log("[runOnPageLoad] observer installed:", hmrObserver !== null);
+}
+function stateIsInSync(wrapper) {
+  const state2 = getEachState(wrapper);
+  if (!state2) return true;
+  for (const record of state2.records.values()) {
+    for (const el of record.elements) {
+      if (!wrapper.contains(el)) return false;
+    }
+  }
+  return true;
 }
 function installHmrRewire(hot = import.meta.hot) {
   if (!hot) return;
@@ -904,26 +913,29 @@ function installHmrRewire(hot = import.meta.hot) {
   if (typeof MutationObserver === "undefined") return;
   if (typeof document === "undefined" || !document.body) return;
   hmrObserver = new MutationObserver((mutations) => {
-    console.log("[installHmrRewire] observer FIRED", {
-      mutationCount: mutations.length,
-      summary: mutations.map((m) => ({
-        type: m.type,
-        added: m.addedNodes.length,
-        removed: m.removedNodes.length
-      }))
-    });
+    const toRewire = /* @__PURE__ */ new Set();
     for (const m of mutations) {
       for (const node of m.addedNodes) {
-        if (node.nodeType === 1) {
-          const el = node;
-          console.log("[installHmrRewire] wiring added element:", el.tagName, el.id || "(no id)");
-          wireTree(el);
+        if (node.nodeType === 1) wireTree(node);
+      }
+      if (m.removedNodes.length > 0) {
+        let ancestor = m.target;
+        while (ancestor && !ancestor.hasAttribute("data-state-each")) {
+          ancestor = ancestor.parentElement;
+        }
+        if (ancestor && ancestor.hasAttribute("data-state-wired")) {
+          if (!stateIsInSync(ancestor)) {
+            toRewire.add(ancestor);
+          }
         }
       }
     }
+    for (const el of toRewire) {
+      el.removeAttribute("data-state-wired");
+      wireTree(el);
+    }
   });
   hmrObserver.observe(document.body, { childList: true, subtree: true });
-  console.log("[installHmrRewire] installed");
 }
 
 // src/fe/str/str.ts

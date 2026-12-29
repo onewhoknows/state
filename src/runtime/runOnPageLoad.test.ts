@@ -5,6 +5,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { runOnPageLoad, installHmrRewire, stopHmrRewire } from './runOnPageLoad.ts'
 import { register, clearRegistry } from './registry.ts'
 import { signal } from '../fe/signal.ts'
+import { arr } from '../fe/arr/arr.ts'
+import { getEachState, setEachState } from './eachState.ts'
 
 beforeEach(() => {
   stopHmrRewire()
@@ -346,5 +348,235 @@ describe('installHmrRewire — edge cases', () => {
 
     // No crash, body is empty
     expect(document.body.children.length).toBe(0)
+  })
+})
+
+describe('installHmrRewire — detects HMR-style removals from each-wrappers', () => {
+  it('re-wires the ul when li children are removed externally (HMR swap)', async () => {
+    const list = Object.assign(arr<{ id: string }>([]), { __id: 'test.list' } as const)
+    register({ list })
+    list.set([{ id: 'a' }, { id: 'b' }])
+
+    const ul = document.createElement('ul')
+    ul.setAttribute('data-state-each', 'test.list')
+    ul.setAttribute('data-state-key', 'id')
+    ul.setAttribute('data-state-wired', '')
+
+    const li_a = document.createElement('li')
+    li_a.setAttribute('data-each-item', 'a')
+    const li_b = document.createElement('li')
+    li_b.setAttribute('data-each-item', 'b')
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = '<li data-each-item="__KEY__"></li>'
+
+    ul.append(li_a, li_b, template)
+    document.body.appendChild(ul)
+
+    setEachState(ul, {
+      listId: 'test.list',
+      keyField: 'id',
+      template,
+      records: new Map([
+        ['a', { item: { id: 'a' }, index: 0, elements: [li_a], bindings: [] }],
+        ['b', { item: { id: 'b' }, index: 1, elements: [li_b], bindings: [] }],
+      ]),
+      childrenOrder: ['a', 'b'],
+    })
+
+    installHmrRewire(true)
+
+    // Simulate the HMR swap: remove the real li's (bypassing state).
+    // Both are synchronous — records still reference the removed li's
+    // when the observer's microtask fires, so stateIsInSync returns false
+    // and the ul gets re-wired + reconciled.
+    ul.removeChild(li_a)
+    ul.removeChild(li_b)
+
+    await flushObserver()
+
+    expect(ul.querySelectorAll('li[data-each-item="a"]')).toHaveLength(1)
+    expect(ul.querySelectorAll('li[data-each-item="b"]')).toHaveLength(1)
+    expect(ul.hasAttribute('data-state-wired')).toBe(true)
+  })
+
+  it('does NOT re-wire when the ul is in sync (normal app removal)', async () => {
+    const list = Object.assign(arr<{ id: string }>([]), { __id: 'test.list' } as const)
+    register({ list })
+    list.set([{ id: 'a' }])
+
+    const ul = document.createElement('ul')
+    ul.setAttribute('data-state-each', 'test.list')
+    ul.setAttribute('data-state-key', 'id')
+    ul.setAttribute('data-state-wired', '')
+
+    const li_a = document.createElement('li')
+    li_a.setAttribute('data-each-item', 'a')
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = '<li data-each-item="__KEY__"></li>'
+
+    ul.append(li_a, template)
+    document.body.appendChild(ul)
+
+    setEachState(ul, {
+      listId: 'test.list',
+      keyField: 'id',
+      template,
+      records: new Map([
+        ['a', { item: { id: 'a' }, index: 0, elements: [li_a], bindings: [] }],
+      ]),
+      childrenOrder: ['a'],
+    })
+
+    installHmrRewire(true)
+
+    // Simulate removeOneEachItem — the record delete MUST happen
+    // synchronously in the same turn as the DOM removal, so the observer's
+    // microtask fires AFTER both have completed and stateIsInSync returns
+    // true (nothing left to re-wire).
+    ul.removeChild(li_a)
+    const state = getEachState(ul)!
+    state.records.delete('a')
+
+    await flushObserver()
+
+    // No re-wire happened — the ul was not touched
+    expect(ul.hasAttribute('data-state-wired')).toBe(true)
+    expect(ul.querySelectorAll('li[data-each-item="a"]')).toHaveLength(0)
+  })
+
+  it('does NOT re-wire when each-wrapper has no state (state is null guard)', async () => {
+    // ul has data-state-each + data-state-wired but NO setEachState call
+    // → getEachState returns undefined → stateIsInSync's `if (!state) return true` path
+    const ul = document.createElement('ul')
+    ul.setAttribute('data-state-each', 'test.list')
+    ul.setAttribute('data-state-key', 'id')
+    ul.setAttribute('data-state-wired', '')
+
+    const li = document.createElement('li')
+    li.setAttribute('data-each-item', 'a')
+    ul.appendChild(li)
+    document.body.appendChild(ul)
+
+    installHmrRewire(true)
+
+    ul.removeChild(li)
+    await flushObserver()
+
+    // stateIsInSync returned true (no state) — no re-wire
+    expect(ul.hasAttribute('data-state-wired')).toBe(true)
+    expect(ul.querySelectorAll('li')).toHaveLength(0)
+  })
+
+  it('does NOT re-wire when the removed node is unrelated (state is in sync)', async () => {
+    const list = Object.assign(arr<{ id: string }>([]), { __id: 'test.list' } as const)
+    register({ list })
+    list.set([{ id: 'a' }])
+
+    const ul = document.createElement('ul')
+    ul.setAttribute('data-state-each', 'test.list')
+    ul.setAttribute('data-state-key', 'id')
+    ul.setAttribute('data-state-wired', '')
+
+    const li_a = document.createElement('li')
+    li_a.setAttribute('data-each-item', 'a')
+    const unrelated = document.createElement('div')
+    unrelated.setAttribute('class', 'unrelated')
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = '<li data-each-item="__KEY__"></li>'
+
+    ul.append(li_a, unrelated, template)
+    document.body.appendChild(ul)
+
+    setEachState(ul, {
+      listId: 'test.list',
+      keyField: 'id',
+      template,
+      records: new Map([
+        ['a', { item: { id: 'a' }, index: 0, elements: [li_a], bindings: [] }],
+      ]),
+      childrenOrder: ['a'],
+    })
+
+    installHmrRewire(true)
+
+    // Remove the unrelated div — the state record's element (li_a) is still in DOM
+    ul.removeChild(unrelated)
+    await flushObserver()
+
+    // stateIsInSync iterated records, found li_a still in ul → returned true
+    expect(ul.hasAttribute('data-state-wired')).toBe(true)
+    expect(ul.querySelectorAll('li[data-each-item="a"]')).toHaveLength(1)
+  })
+
+  it('walks up from a descendant mutation to find the each-wrapper ancestor', async () => {
+    const list = Object.assign(arr<{ id: string }>([]), { __id: 'test.list' } as const)
+    register({ list })
+    list.set([{ id: 'a' }])
+
+    const ul = document.createElement('ul')
+    ul.setAttribute('data-state-each', 'test.list')
+    ul.setAttribute('data-state-key', 'id')
+    ul.setAttribute('data-state-wired', '')
+
+    const li_a = document.createElement('li')
+    li_a.setAttribute('data-each-item', 'a')
+
+    // A wrapper div inside ul, holding a removable span. Removing the span
+    // makes the mutation target the inner div (a DESCENDANT of ul), forcing
+    // the while-loop to walk up to find ul.
+    const innerDiv = document.createElement('div')
+    const removable = document.createElement('span')
+    innerDiv.appendChild(removable)
+    ul.appendChild(innerDiv)
+
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    template.innerHTML = '<li data-each-item="__KEY__"></li>'
+
+    ul.append(li_a, template)
+    document.body.appendChild(ul)
+
+    setEachState(ul, {
+      listId: 'test.list',
+      keyField: 'id',
+      template,
+      records: new Map([
+        ['a', { item: { id: 'a' }, index: 0, elements: [li_a], bindings: [] }],
+      ]),
+      childrenOrder: ['a'],
+    })
+
+    installHmrRewire(true)
+
+    // Remove span — mutation target = innerDiv (descendant of ul)
+    innerDiv.removeChild(removable)
+    await flushObserver()
+
+    // Ancestor walk: innerDiv → ul → found data-state-each
+    // stateIsInSync: li_a still in DOM → no re-wire
+    expect(ul.hasAttribute('data-state-wired')).toBe(true)
+    expect(ul.querySelectorAll('li[data-each-item="a"]')).toHaveLength(1)
+  })
+
+  it('walks ancestor chain to null when no each-wrapper surrounds the mutation', async () => {
+    installHmrRewire(true)
+
+    // A plain div with no data-state-each ancestor chain reaching it
+    const outer = document.createElement('div')
+    const inner = document.createElement('span')
+    outer.appendChild(inner)
+    document.body.appendChild(outer)
+
+    // Remove inner — mutation target = outer (plain div, no each ancestors)
+    outer.removeChild(inner)
+    await flushObserver()
+
+    // Ancestor walk: outer → body → html → null
+    // `if (ancestor && ...)` — ancestor null → no re-wire
+    expect(outer.hasAttribute('data-state-wired')).toBe(false)
+    expect(outer.hasChildNodes()).toBe(false)
   })
 })
