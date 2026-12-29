@@ -2,60 +2,76 @@
 
 ## Comparison
 
-1. ✅ **Surgical DOM updates**
-    - **What**: When a prop of an object changes, only that DOM elements that reference that prop update.
-    - **Why**: Change `person.name` and only the `<span>` showing the name updates. The `<span>` showing `person.email` is left alone, to help us work as optimal as possible.
-    - **vs best**: Surgical DOM updates: at parity with Solid, Svelte 5, and MobX. Ahead of Vue 3 marginally because Vue does a diff pass. **At parity with some and marginally ahead of some.**
+1. ✅ **Optimal Foundation (Signals):**
+    - **What**: A Signal is an object, that stores data and a list of subscribers to notify anytime the data changes.
+    - **Why**: We chose signals as our foundation because this architecture is simple, event driven just like JavaScript  and helps us keep our updates as specific as possible, example: Change `person.name` and only the `<span>` showing the name updates. The `<span>` showing `person.email` is left alone.
+    - **vs best**: Solid and Svelte have adopted signals but React's `useState()` stores state inside a component and re-runs the entire component on every change. **At Parity / Ahead**
 
-1. ✅ **Variable-specific signal factories for discoverability** *(str / num / bool / arr / obj)*
+
+1. ✅ **Optimal Hydration:**
+    - **What**: HTML arrives to the Browser with `data-*` attributes embedded in the markup. The browser walks the DOM tree and attaches listeners where the attributes say.
+    - **Why**: No virtual DOM is ever created maintained or destroyed.
+    - **vs best**: Svelte and Solid are both quick in this area, because all we do during hydration is bind listeners (e.g., `click`, `submit`, `scroll`) but React gets here with more ceremony required (i.e., build a Virtual DOM). **At Parity / Ahead**
+
+
+1. ✅ **Optimal Factories:**
     - **What**:
         - `bool()` provides a signal w/ `flip()`
         - `obj()` provides a signal w/ `assign()`
+        - `num()` provides a signal w/ `add()`, `sub()` and `clamp()`
         - `str()` provides a signal w/ `prepend()`, `append()`, `trim()`, etc.,
-        - `num()` provides a signal w/ `add()`, `sub()`, `clamp()`, etc.,
         - `arr()` provides a signal w/ `push()`, `unshift()`, `removeWhere()`, etc., 
-    - **Why**: Type `myArr.` and discover everything a signal array can do. Same for signal strings, booleans, numbers and objects.
-    - **vs best**: Solid has separate `createSignal`, `createStore` and `createMemo`. Svelte 5 has `$state` (one type). MobX has `observable`. **Unique — the domain-specific methods are built in, discoverable and typed.**
+    - **Why**: Type `myArr.` and discover everything a signal array can do. Same for strings, booleans, numbers and objects.
+    - **vs best**: No one else categorizes signals by data type. **Unique / Ahead**
+
 
 1. ✅ **`localStorage` / `sessionStorage` on signal creation**
-    - **What**: All signal factories (e.g., `const example = str('', { localStorage: 'example' })`) support initial values loading from storage with write persistance.
-    - **Why**: No separate `persist()` call or `useLocalStorage` hook required. The `localStorage` option lets us persist through browser refresh, browser restart and sync across tabs.
-    - **vs best**: Nuxt, SvelteKit and Vue use external `useLocalStorage` composables. **At parity**
+    - **What**: All signal factories (e.g., `const foo = str('bar', { localStorage: 'foo' })`) support initial values loading from storage with write persistance.
+    - **Why**: No separate `persist()` call or `useLocalStorage` hook required. The `localStorage` option lets us persist through browser refresh, through browser restart and sync data between browser tabs, just by writing and reading data to a local storage key by specifying `{ localStorage: <key> }`.
+    - **vs best**: Nuxt has the comparable `useLocalState()`, Svelte requires custom code and so does Solid. **At Parity / Ahead**
 
-1. ✅ **SSR template cloning — `each()` with a `<template>`**
-    - **What**: On the server, `each()` renders a `<template />` (blueprint). On the client, new children clone the template, add data and add it to the DOM.
-    - **Why**: Much less data transferred than frameworks that serialize full vnode trees.
-    - **vs best**: Solid's SSR re-renders on hydration (no template cloning). Vue serializes vnodes. **Ahead.**
 
-1. ✅ **Delta-based array updates**
-    - **What**: `arr()` tracks changes as `{ add, remove, move, update, set }` events. Each change does minimal DOM work — adding one item doesn't re-render the whole list.
-    - **Why**: Adding item 5 of 100 takes O(1) work for that item, not O(100) for the list. Reordering items moves the DOM nodes instead of recreating them.
-    - **vs best**: Solid's `<For>` does similar fine-grained work. Vue uses a "keyed diff" but re-walks the whole list. **At parity with Solid — ahead of Vue/Svelte.**
+1. ✅ **Optimal `each()` Item Creation:**
+    - **What**: In HTML, a template (`<template />`) is a built-in tag that holds hidden, reusable HTML markup, that the browser parses, but does not render when the page loads. On the server, `each()` renders a `<template />` that holds the blueprint for an each item. In the brower, new each items clone the template to create an HTML Element, add data into the element and than add the element to the DOM.
+    - **Why**: The blueprint is a live DOM element the browser already parsed, cloning is a native primitive and because the blueprint travels as real DOM, cloning is a swift native browser operation.
+    - **vs best**: Vue/React's hydration logic is different work, not harder work. The honest difference is how much work, becuase they construct vnodes + match, while we clone native DOM + attach listeners based on `data-*` tags. Not simpler operations, just fewer operations. **Ahead**
 
-1. ✅ **Small memory footprint — one Map per list, not five**
-    - **What**: Each row's data (`item`, `index`, `elements`, `bindings`) lives in a single record inside one Map. Before optimizing, this was five separate Maps.
-    - **Why**: ~176 bytes per row.
-    - **vs best**: Solid `<For>` is around 150-200 bytes/row. **At parity.**
 
-1. ✅ **Type-safe listeners**
-    - **What**: When you create an action (`eventListener<{ feEachItem: Calculation, beArgs: { way: 'up' | 'down' } }>`), you *declare* what data it accepts. TypeScript then checks every place you use it — the action body, the component, the tests.
-    - **Why**: If you write `{ way: 'sideways' }` where `'up' | 'down'` is expected, the editor flags it immediately. You can't accidentally send the wrong data, and you can't forget to pass required fields.
-    - **vs best**: **No competitor has this.** Solid, Svelte, Vue, MobX pass loose types or `any`. This is unique to us.
+1. ✅ **Optimal `each()` Item Append:**
+    - **What**: Our array signal creator `arr()` ensures any array change does minimal DOM work (e.g., adding one item does **NOT** re-render the whole list).
+    - **Why**: Adding item 5 of 100 takes O(1) work and reordering items moves DOM nodes instead of recreating them.
+    - **vs best**: Solid's `<For>` does similar fine-grained work. Vue uses a "keyed diff" but re-walks the whole list. **At Parity / Ahead**
 
-1. ✅ **Type safety across file boundaries** *(state file ↔ component file)*
-    - **What**: A `.state.ts` file declares a listener's shape; a `.tsx` file uses it in a component. TypeScript keeps the types in sync across both files — one is never out of date with the other.
-    - **Why**: You change the state file, and the component immediately shows a type error if the shape mismatched. No more "why is this prop always undefined?" bugs.
-    - **vs best**: Svelte & Vue propagate some types via templates but not for external event handlers. Solid has typed JSX only in-scope. MobX has nothing. **At parity with the best, ahead of most.**
+
+1. ✅ **Optimal `arr()` Memory Footprint**
+    - **What**: Each item within our array signal `arr()` lives as a single record inside one Map
+    - **Why**: ~176 bytes per item.
+    - **vs best**: Solid `<For />` runs ~150-200 bytes/item, Svelte 5 ~100-150 and Vue 3 ~250-400 bytes/item. **At Parity / Ahead**
+
+
+1. ✅ **Optimal Listeners**
+    - **What**: When we create a listener (e.g., `mountListener()`, `changeListener()`, `eventListener()`) we can pass the listener type-safe data from the server (e.g., configuration data that only the server knows) and type-safe live browser data that can change after server render (e.g., the current index of an item w/in `each()`).
+    - **Why**: Our editor flags `be` (backend / sever) and `fe` (frontend / browser) data errors at compile time. We don't need to run our app to know that a listener is not constructed correctly, we can't accidentally send the wrong data to a listener and we can't forget to pass required fields.
+    - **vs best**: Solid, Svelte and Vue pass loose types or `any`. This is unique to us. **Ahead**
+
+
+1. ✅ **Optimal Sharing**
+    - **What**: State (signals, computed signals and listeners) lives in `.state.ts` files. Any component can import them.
+    - **Why**: Modules are singletons in ES (e.g., importing the same signal into three components gives us one shared instance), so a `.state.ts` file is the natural place for shared state. 
+    - **vs best**: React's `useState()` cannot live outside a component and sharing state requires more ceremony (e.g., context, prop drilling, or a third-party store like Zustand, Redux or Jotai). Solid, Svelte and Vue all support module-level reactive state. **At Parity / Ahead**
+
 
 1. ✅ **HMR persistence — live state survives file edits**
     - **What**: When you edit a `.state.ts` file in dev, the compiler's HMR path calls `transferSignals` to copy the old signal values onto the new signals. `rewireChangeListeners` re-attaches every `onChange` element. No data lost.
     - **Why**: Edit a state file's formula, hit save, and the app keeps running with your existing data — no reset, no lost work. Nested `each()` state survives too.
     - **vs best**: Solid's HMR drops nested state on reload. Vue's HMR often resets. **Ahead.**
 
+
 1. ✅ **Explicit `get()` / `set()` — no proxies on the read path**
     - **What**: You read with `signal.get()` and write with `signal.set(v)`. No JavaScript `Proxy` objects wrap your state.
     - **Why**: Reading a value is a plain function call — no Proxy traps, no reflection, no runtime overhead. Proxies are ~5-10× slower than direct reads in benchmarks and can surprise debuggers.
     - **vs best**: Svelte and Vue rely heavily on Proxies (Svelte 5's `$state` is a Proxy underneath). Solid and Preact Signals are explicit like us. **At parity with the fastest — ahead of Vue.**
+
 
 1. ✅ **List rows accessed in O(1) — constant time regardless of list size**
     - **What**: Finding "which row clicked" is a single hash-map lookup, not a loop through the list. A 10,000-row list takes the same time as a 10-row list.
