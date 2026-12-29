@@ -15,11 +15,17 @@ export function wireEachFromArray(
   listId: string,
   keyField: string,
 ): void {
+  console.log('[wireEachFromArray] ENTRY', { listId, keyField })
   const prev = getEachState(wrapper)
+  console.log('[wireEachFromArray] prev state exists:', !!prev)
   prev?.cleanup?.()
 
   const template = findTemplateInChildren(wrapper)
   const feEachItems = collectEachItems(wrapper)
+  console.log('[wireEachFromArray] collected items', {
+    size: feEachItems.size,
+    keys: Array.from(feEachItems.keys()),
+  })
   const feEachItemOrder = Array.from(feEachItems.keys())
 
   // Build records BEFORE wireTree — see wireEach.ts comment.
@@ -42,10 +48,14 @@ export function wireEachFromArray(
   }
 
   const initialList = listSignal.get() as Array<Record<string, unknown>>
+  console.log('[wireEachFromArray] initialList length:', initialList.length)
   primeEachStateFromList(state, initialList)
 
   if (feEachItems.size !== initialList.length) {
+    console.log('[wireEachFromArray] → RECONCILE path (adding', initialList.length - feEachItems.size, 'new rows)')
     reconcileEachItems(wrapper, state, initialList)
+  } else {
+    console.log('[wireEachFromArray] → MATCHED path (no reconcile needed)')
   }
 
   state.cleanup = listSignal.subscribeDelta((delta) => {

@@ -13,7 +13,7 @@ import {
   wireOnChange,
   wireTree,
   writePersist
-} from "../chunk-2ASEGYB5.js";
+} from "../chunk-WJZF3ISV.js";
 import "../chunk-O5IV23JC.js";
 import {
   lookup,
@@ -885,6 +885,7 @@ function hydrate() {
 // src/runtime/runOnPageLoad.ts
 var hmrObserver = null;
 async function runOnPageLoad() {
+  console.log("[runOnPageLoad] entry", { hasHot: !!import.meta.hot });
   if (typeof document === "undefined") return;
   if (document.readyState === "loading") {
     await new Promise((resolve) => {
@@ -895,6 +896,7 @@ async function runOnPageLoad() {
   wireTree(document);
   startStorageSync();
   installHmrRewire();
+  console.log("[runOnPageLoad] observer installed:", hmrObserver !== null);
 }
 function installHmrRewire(hot = import.meta.hot) {
   if (!hot) return;
@@ -902,13 +904,26 @@ function installHmrRewire(hot = import.meta.hot) {
   if (typeof MutationObserver === "undefined") return;
   if (typeof document === "undefined" || !document.body) return;
   hmrObserver = new MutationObserver((mutations) => {
+    console.log("[installHmrRewire] observer FIRED", {
+      mutationCount: mutations.length,
+      summary: mutations.map((m) => ({
+        type: m.type,
+        added: m.addedNodes.length,
+        removed: m.removedNodes.length
+      }))
+    });
     for (const m of mutations) {
       for (const node of m.addedNodes) {
-        if (node.nodeType === 1) wireTree(node);
+        if (node.nodeType === 1) {
+          const el = node;
+          console.log("[installHmrRewire] wiring added element:", el.tagName, el.id || "(no id)");
+          wireTree(el);
+        }
       }
     }
   });
   hmrObserver.observe(document.body, { childList: true, subtree: true });
+  console.log("[installHmrRewire] installed");
 }
 
 // src/fe/str/str.ts
