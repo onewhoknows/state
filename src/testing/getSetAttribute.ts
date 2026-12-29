@@ -1,9 +1,10 @@
-import type { SetAttributePayload, StateNode } from '../types.ts'
-import { readAttr } from './readAttr.ts'
+// state/src/testing/getSetAttribute.ts
+
+import type { SetAttributePayload } from '../types.ts'
 
 /** Read and parse `data-state-attribute`. */
-export function getSetAttribute(node: StateNode): SetAttributePayload | null {
-  const raw = readAttr(node, 'data-state-attribute')
+export function getSetAttribute(el: Element): SetAttributePayload | null {
+  const raw = el.getAttribute('data-state-attribute')
   if (raw === null) return null
   try {
     const parsed = JSON.parse(raw)

@@ -1,11 +1,12 @@
-import type { StateNode } from '../../types.ts'
+// state/src/testing/matchers/toHaveHtml.ts
+
 import { getSetHtml } from '../getSetHtml.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
 /** Vitest matcher: assert `data-state-html` signal id matches expected. */
 export function toHaveHtml(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getSetHtml(received)

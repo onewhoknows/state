@@ -1,4 +1,5 @@
-import type { StateNode } from '../../types.ts'
+// state/src/testing/matchers/toHaveEach.ts
+
 import { getEachConfig } from '../getEachConfig.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
@@ -8,7 +9,7 @@ import { matchesPayload } from './matchesPayload.ts'
  */
 export function toHaveEach(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getEachConfig(received)

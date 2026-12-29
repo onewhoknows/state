@@ -1,11 +1,12 @@
-import type { StateNode } from '../../types.ts'
+// state/src/testing/matchers/toHaveAttribute.ts
+
 import { getSetAttribute } from '../getSetAttribute.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
 /** Vitest matcher: assert `data-state-attribute` payload matches expected. */
 export function toHaveAttribute(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getSetAttribute(received)

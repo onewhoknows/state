@@ -7,40 +7,44 @@
 
 import { describe, it, expect } from 'vitest'
 import '../vitest.ts'
+import type { StateRef } from '../../types.ts'
 
-function vnode(
-  tag: string,
-  props: Record<string, unknown>,
-  children: any[] = [],
-): any {
-  return { tag, props, children }
+function makeEl(tag: string, props: Record<string, string> = {}, children: Element[] = []): Element {
+  const el = document.createElement(tag)
+  for (const [k, v] of Object.entries(props)) el.setAttribute(k, v)
+  for (const c of children) el.appendChild(c)
+  return el
+}
+
+function state(id: string): StateRef {
+  return { __id: id }
 }
 
 // ─── toHaveEach ──────────────────────────────────────────────────────
 
 describe('toHaveEach — pass cases', () => {
   it('matches full { list, key }', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'calculator.calculations',
       'data-state-key': 'id',
     })
-    expect(node).toHaveEach({ list: 'calculator.calculations', key: 'id' })
+    expect(el).toHaveEach({ list: state('calculator.calculations'), key: 'id' })
   })
 
   it('matches a different key field name', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'home.rows',
       'data-state-key': 'uuid',
     })
-    expect(node).toHaveEach({ list: 'home.rows', key: 'uuid' })
+    expect(el).toHaveEach({ list: state('home.rows'), key: 'uuid' })
   })
 
   it('matches with asymmetric matcher on list', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'calculator.calculations',
       'data-state-key': 'id',
     })
-    expect(node).toHaveEach(expect.objectContaining({
+    expect(el).toHaveEach(expect.objectContaining({
       list: expect.stringContaining('calc'),
     }))
   })
@@ -48,132 +52,122 @@ describe('toHaveEach — pass cases', () => {
 
 describe('toHaveEach — fail cases', () => {
   it('fails when data-state-each is absent', () => {
-    const node = vnode('ul', { 'data-state-key': 'id' })
-    expect(() => expect(node).toHaveEach({ list: 'x', key: 'id' }))
+    const el = makeEl('ul', { 'data-state-key': 'id' })
+    expect(() => expect(el).toHaveEach({ list: state('x'), key: 'id' }))
       .toThrow(/data-state-each and data-state-key/)
   })
 
   it('fails when data-state-key is absent', () => {
-    const node = vnode('ul', { 'data-state-each': 'x' })
-    expect(() => expect(node).toHaveEach({ list: 'x', key: 'id' }))
+    const el = makeEl('ul', { 'data-state-each': 'x' })
+    expect(() => expect(el).toHaveEach({ list: state('x'), key: 'id' }))
       .toThrow(/data-state-each and data-state-key/)
   })
 
   it('fails when list mismatches', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'calculator.calculations',
       'data-state-key': 'id',
     })
-    expect(() => expect(node).toHaveEach({ list: 'other.list', key: 'id' }))
+    expect(() => expect(el).toHaveEach({ list: state('other.list'), key: 'id' }))
       .toThrow(/each config/)
   })
 
   it('fails when key mismatches', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'calculator.calculations',
       'data-state-key': 'id',
     })
-    expect(() => expect(node).toHaveEach({ list: 'calculator.calculations', key: 'uuid' }))
+    expect(() => expect(el).toHaveEach({ list: state('calculator.calculations'), key: 'uuid' }))
       .toThrow(/each config/)
   })
 })
 
 describe('toHaveEach — negated assertions', () => {
   it('.not.toHaveEach with wrong list passes', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'calculator.calculations',
       'data-state-key': 'id',
     })
-    expect(node).not.toHaveEach({ list: 'other.list', key: 'id' })
+    expect(el).not.toHaveEach({ list: state('other.list'), key: 'id' })
+  })
+
+  it('.not.toHaveEach with missing attributes passes', () => {
+    const el = makeEl('ul')
+    expect(el).not.toHaveEach({ list: state('calculator.calculations'), key: 'id' })
   })
 
   it('.not.toHaveEach with matching config fails', () => {
-    const node = vnode('ul', {
+    const el = makeEl('ul', {
       'data-state-each': 'calculator.calculations',
       'data-state-key': 'id',
     })
-    expect(() => expect(node).not.toHaveEach({
-      list: 'calculator.calculations',
+    expect(() => expect(el).not.toHaveEach({
+      list: state('calculator.calculations'),
       key: 'id',
     })).toThrow(/NOT to have each config/)
   })
 })
 
-describe('toHaveEach — DOM element input', () => {
-  it('works with a real DOM element', () => {
-    const el = document.createElement('ul')
-    el.setAttribute('data-state-each', 'calculator.calculations')
-    el.setAttribute('data-state-key', 'id')
+describe('toHaveEach — type safety', () => {
+  it('rejects raw string list at compile time', () => {
+    const el = makeEl('ul', {
+      'data-state-each': 'calculator.calculations',
+      'data-state-key': 'id',
+    })
+    // @ts-expect-error — list must be StateRef, not string
     expect(el).toHaveEach({ list: 'calculator.calculations', key: 'id' })
   })
 })
 
 // ─── toHaveEachTemplate ──────────────────────────────────────────────
 
-describe('toHaveEachTemplate — pass cases (vnode)', () => {
+describe('toHaveEachTemplate — pass cases', () => {
   it('matches when a direct template child exists', () => {
-    const node = vnode('ul', {}, [
-      vnode('template', { 'data-each-template': '' }),
-    ])
-    expect(node).toHaveEachTemplate()
+    const template = makeEl('template', { 'data-each-template': '' })
+    const el = makeEl('ul', {}, [template])
+    expect(el).toHaveEachTemplate()
   })
 
   it('matches when a template descendant exists', () => {
-    const node = vnode('ul', {}, [
-      vnode('div', {}, [
-        vnode('template', { 'data-each-template': '' }),
-      ]),
-    ])
-    expect(node).toHaveEachTemplate()
+    const template = makeEl('template', { 'data-each-template': '' })
+    const wrapper = makeEl('div', {}, [template])
+    const el = makeEl('ul', {}, [wrapper])
+    expect(el).toHaveEachTemplate()
   })
 })
 
-describe('toHaveEachTemplate — fail cases (vnode)', () => {
+describe('toHaveEachTemplate — fail cases', () => {
   it('fails when no template is present', () => {
-    const node = vnode('ul', {}, [vnode('li', {})])
-    expect(() => expect(node).toHaveEachTemplate())
+    const el = makeEl('ul', {}, [makeEl('li')])
+    expect(() => expect(el).toHaveEachTemplate())
       .toThrow(/template data-each-template/)
   })
 
   it('fails when a template exists but lacks data-each-template', () => {
-    const node = vnode('ul', {}, [vnode('template', {})])
-    expect(() => expect(node).toHaveEachTemplate())
+    const template = makeEl('template')  // no data-each-template
+    const el = makeEl('ul', {}, [template])
+    expect(() => expect(el).toHaveEachTemplate())
       .toThrow(/template data-each-template/)
   })
 
   it('fails when a div (not template) has the attribute', () => {
-    const node = vnode('ul', {}, [
-      vnode('div', { 'data-each-template': '' }),
-    ])
-    expect(() => expect(node).toHaveEachTemplate())
+    const div = makeEl('div', { 'data-each-template': '' })
+    const el = makeEl('ul', {}, [div])
+    expect(() => expect(el).toHaveEachTemplate())
       .toThrow(/template data-each-template/)
   })
 })
 
 describe('toHaveEachTemplate — negated assertions', () => {
   it('.not.toHaveEachTemplate passes when no template is present', () => {
-    const node = vnode('ul', {}, [vnode('li', {})])
-    expect(node).not.toHaveEachTemplate()
+    const el = makeEl('ul', {}, [makeEl('li')])
+    expect(el).not.toHaveEachTemplate()
   })
 
   it('.not.toHaveEachTemplate fails when a template IS present', () => {
-    const node = vnode('ul', {}, [vnode('template', { 'data-each-template': '' })])
-    expect(() => expect(node).not.toHaveEachTemplate())
+    const template = makeEl('template', { 'data-each-template': '' })
+    const el = makeEl('ul', {}, [template])
+    expect(() => expect(el).not.toHaveEachTemplate())
       .toThrow(/NOT to have a <template/)
-  })
-})
-
-describe('toHaveEachTemplate — DOM element input', () => {
-  it('works with a real DOM element', () => {
-    const el = document.createElement('ul')
-    const template = document.createElement('template')
-    template.setAttribute('data-each-template', '')
-    el.appendChild(template)
-    expect(el).toHaveEachTemplate()
-  })
-
-  it('fails on a DOM element without template', () => {
-    const el = document.createElement('ul')
-    expect(() => expect(el).toHaveEachTemplate()).toThrow(/template/)
   })
 })

@@ -28,47 +28,69 @@ describe('num — construction', () => {
   })
 })
 
-describe('num — inc() / dec()', () => {
-  it('inc increments by 1', () => {
+describe('num — add() / sub() defaults (by = 1)', () => {
+  it('add() increments by 1 (replaces old inc)', () => {
     const n = num(5)
-    n.inc()
+    n.add()
     expect(n.get()).toBe(6)
   })
 
-  it('dec decrements by 1', () => {
+  it('sub() decrements by 1 (replaces old dec)', () => {
     const n = num(5)
-    n.dec()
+    n.sub()
     expect(n.get()).toBe(4)
   })
 
-  it('inc on 0 → 1', () => {
+  it('add() on 0 → 1', () => {
     const n = num()
-    n.inc()
+    n.add()
     expect(n.get()).toBe(1)
   })
 
-  it('dec on 0 → -1', () => {
+  it('sub() on 0 → -1', () => {
     const n = num()
-    n.dec()
+    n.sub()
     expect(n.get()).toBe(-1)
   })
 
-  it('multiple inc calls accumulate', () => {
+  it('multiple add() calls accumulate', () => {
     const n = num()
-    n.inc(); n.inc(); n.inc()
+    n.add(); n.add(); n.add()
     expect(n.get()).toBe(3)
   })
 
-  it('inc then dec returns to original', () => {
+  it('multiple sub() calls accumulate', () => {
+    const n = num()
+    n.sub(); n.sub(); n.sub()
+    expect(n.get()).toBe(-3)
+  })
+
+  it('add() then sub() returns to original', () => {
     const n = num(10)
-    n.inc()
-    n.dec()
+    n.add()
+    n.sub()
     expect(n.get()).toBe(10)
+  })
+
+  it('add() is equivalent to add(1)', () => {
+    const a = num(5)
+    const b = num(5)
+    a.add()
+    b.add(1)
+    expect(a.get()).toBe(b.get())
+  })
+
+  it('sub() is equivalent to sub(1)', () => {
+    const a = num(5)
+    const b = num(5)
+    a.sub()
+    b.sub(1)
+    expect(a.get()).toBe(b.get())
   })
 })
 
-describe('num — add() / sub()', () => {
-  it('add adds the argument', () => {
+describe('num — add(by) / sub(by) with explicit values', () => {
+  it('add(5) adds 5', () => {
     const n = num(10)
     n.add(5)
     expect(n.get()).toBe(15)
@@ -80,7 +102,7 @@ describe('num — add() / sub()', () => {
     expect(n.get()).toBe(7)
   })
 
-  it('add 0 is a no-op for subscribers', () => {
+  it('add(0) is a no-op for subscribers', () => {
     const n = num(10)
     const cb = vi.fn()
     n.subscribe(cb)
@@ -90,7 +112,7 @@ describe('num — add() / sub()', () => {
     expect(cb).not.toHaveBeenCalled()
   })
 
-  it('sub subtracts the argument', () => {
+  it('sub(4) subtracts 4', () => {
     const n = num(10)
     n.sub(4)
     expect(n.get()).toBe(6)
@@ -102,7 +124,7 @@ describe('num — add() / sub()', () => {
     expect(n.get()).toBe(13)
   })
 
-  it('sub 0 is a no-op for subscribers', () => {
+  it('sub(0) is a no-op for subscribers', () => {
     const n = num(10)
     const cb = vi.fn()
     n.subscribe(cb)
@@ -183,15 +205,37 @@ describe('num — subscribe()', () => {
     expect(cb).toHaveBeenCalledWith(42)
   })
 
-  it('notifies on inc', () => {
+  it('notifies on add() (default by = 1)', () => {
     const n = num()
     const cb = vi.fn()
     n.subscribe(cb)
     cb.mockClear()
 
-    n.inc()
+    n.add()
     expect(cb).toHaveBeenCalledTimes(1)
     expect(cb).toHaveBeenCalledWith(1)
+  })
+
+  it('notifies on add(5)', () => {
+    const n = num()
+    const cb = vi.fn()
+    n.subscribe(cb)
+    cb.mockClear()
+
+    n.add(5)
+    expect(cb).toHaveBeenCalledTimes(1)
+    expect(cb).toHaveBeenCalledWith(5)
+  })
+
+  it('notifies on sub() (default by = 1)', () => {
+    const n = num(10)
+    const cb = vi.fn()
+    n.subscribe(cb)
+    cb.mockClear()
+
+    n.sub()
+    expect(cb).toHaveBeenCalledTimes(1)
+    expect(cb).toHaveBeenCalledWith(9)
   })
 
   it('unsubscribe stops notifications', () => {
@@ -201,15 +245,15 @@ describe('num — subscribe()', () => {
     cb.mockClear()
 
     unsub()
-    n.inc()
+    n.add()
     expect(cb).not.toHaveBeenCalled()
   })
 })
 
 describe('num — chained operations', () => {
-  it('inc + add + clamp in sequence', () => {
+  it('add() + add(5) + clamp in sequence', () => {
     const n = num(0)
-    n.inc()          // 1
+    n.add()          // 1
     n.add(5)         // 6
     n.clamp(0, 4)    // 4
     expect(n.get()).toBe(4)
@@ -221,13 +265,20 @@ describe('num — chained operations', () => {
     n.sub(100)
     expect(n.get()).toBe(0)
   })
+
+  it('add() then sub() (both default) cancels out', () => {
+    const n = num(0)
+    n.add()
+    n.sub()
+    expect(n.get()).toBe(0)
+  })
 })
 
 describe('num — untrack()', () => {
   it('returns the current value without tracking', () => {
     const n = num(7)
     expect(n.untrack()).toBe(7)
-    n.inc()
+    n.add()
     expect(n.untrack()).toBe(8)
   })
 })
@@ -237,5 +288,17 @@ describe('num — type compat', () => {
     const n: NumSignal = num()
     const asSignal = n as { get(): number; set(v: number): void }
     expect(asSignal.get()).toBe(0)
+  })
+
+  it('add() with no argument is valid (optional by)', () => {
+    const n = num(5)
+    n.add()
+    expect(n.get()).toBe(6)
+  })
+
+  it('sub() with no argument is valid (optional by)', () => {
+    const n = num(5)
+    n.sub()
+    expect(n.get()).toBe(4)
   })
 })

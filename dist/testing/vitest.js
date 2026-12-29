@@ -9,7 +9,7 @@ import {
   getSetHtml,
   getSetText,
   getStateAttrs
-} from "../chunk-PLSWBVXE.js";
+} from "../chunk-6IINJ74V.js";
 
 // src/testing/vitest.ts
 import { expect } from "vitest";

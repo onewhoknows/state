@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import { getEachTemplate } from './getEachTemplate.ts'
 
-describe('getEachTemplate — DOM element input', () => {
+describe('getEachTemplate — direct template child', () => {
   it('finds a template child with data-each-template', () => {
     const wrapper = document.createElement('ul')
     const template = document.createElement('template')
@@ -14,6 +14,20 @@ describe('getEachTemplate — DOM element input', () => {
     expect(getEachTemplate(wrapper)).toBe(template)
   })
 
+  it('finds the first template when multiple are present', () => {
+    const wrapper = document.createElement('div')
+    const t1 = document.createElement('template')
+    t1.setAttribute('data-each-template', '')
+    t1.setAttribute('data-first', '')
+    const t2 = document.createElement('template')
+    t2.setAttribute('data-each-template', '')
+    wrapper.append(t1, t2)
+
+    expect(getEachTemplate(wrapper)).toBe(t1)
+  })
+})
+
+describe('getEachTemplate — nested template descendant', () => {
   it('finds a template descendant (not a direct child)', () => {
     const wrapper = document.createElement('div')
     const inner = document.createElement('div')
@@ -25,6 +39,21 @@ describe('getEachTemplate — DOM element input', () => {
     expect(getEachTemplate(wrapper)).toBe(template)
   })
 
+  it('finds a deeply nested template (multiple levels down)', () => {
+    const wrapper = document.createElement('ul')
+    const li = document.createElement('li')
+    const div = document.createElement('div')
+    const template = document.createElement('template')
+    template.setAttribute('data-each-template', '')
+    div.appendChild(template)
+    li.appendChild(div)
+    wrapper.appendChild(li)
+
+    expect(getEachTemplate(wrapper)).toBe(template)
+  })
+})
+
+describe('getEachTemplate — null results', () => {
   it('returns null when no template is present', () => {
     const wrapper = document.createElement('ul')
     wrapper.appendChild(document.createElement('li'))
@@ -33,102 +62,26 @@ describe('getEachTemplate — DOM element input', () => {
 
   it('returns null for a template without the data-each-template attribute', () => {
     const wrapper = document.createElement('div')
-    const template = document.createElement('template')  // no data-each-template
+    const template = document.createElement('template')
     wrapper.appendChild(template)
     expect(getEachTemplate(wrapper)).toBeNull()
-  })
-
-  it('returns the first template when multiple are present', () => {
-    const wrapper = document.createElement('div')
-    const t1 = document.createElement('template')
-    t1.setAttribute('data-each-template', '')
-    t1.setAttribute('data-first', '')
-    const t2 = document.createElement('template')
-    t2.setAttribute('data-each-template', '')
-    wrapper.append(t1, t2)
-
-    expect(getEachTemplate(wrapper)).toBe(t1)
   })
 
   it('returns null for an empty Element', () => {
     expect(getEachTemplate(document.createElement('div'))).toBeNull()
   })
-})
 
-describe('getEachTemplate — Vnode input', () => {
-  it('finds a template child with data-each-template', () => {
-    const templateVnode: any = {
-      tag: 'template',
-      props: { 'data-each-template': '' },
-      children: [],
-    }
-    const wrapperVnode: any = {
-      tag: 'ul',
-      props: {},
-      children: [templateVnode],
-    }
-
-    expect(getEachTemplate(wrapperVnode)).toBe(templateVnode)
-  })
-
-  it('finds a template grandchild via deep traversal', () => {
-    const templateVnode: any = {
-      tag: 'template',
-      props: { 'data-each-template': '' },
-      children: [],
-    }
-    const innerVnode: any = {
-      tag: 'div',
-      props: {},
-      children: [templateVnode],
-    }
-    const wrapperVnode: any = {
-      tag: 'ul',
-      props: {},
-      children: [innerVnode],
-    }
-
-    expect(getEachTemplate(wrapperVnode)).toBe(templateVnode)
-  })
-
-  it('returns null when no template is present', () => {
-    const wrapperVnode: any = {
-      tag: 'ul',
-      props: {},
-      children: [{ tag: 'li', props: {}, children: [] }],
-    }
-    expect(getEachTemplate(wrapperVnode)).toBeNull()
-  })
-
-  it('returns null for a template without data-each-template', () => {
-    const wrapperVnode: any = {
-      tag: 'ul',
-      props: {},
-      children: [{ tag: 'template', props: {}, children: [] }],
-    }
-    expect(getEachTemplate(wrapperVnode)).toBeNull()
-  })
-
-  it('returns null for a vnode with no children', () => {
-    const wrapperVnode: any = { tag: 'ul', props: {} }
-    expect(getEachTemplate(wrapperVnode)).toBeNull()
+  it('returns null when a div (not template) has data-each-template', () => {
+    const wrapper = document.createElement('div')
+    const div = document.createElement('div')
+    div.setAttribute('data-each-template', '')
+    wrapper.appendChild(div)
+    // Only <template data-each-template> is a valid each template
+    expect(getEachTemplate(wrapper)).toBeNull()
   })
 })
 
-describe('getEachTemplate — selector specificity', () => {
-  it('matches only template tags (not div with the attribute)', () => {
-    const wrapperVnode: any = {
-      tag: 'ul',
-      props: {},
-      children: [
-        { tag: 'div', props: { 'data-each-template': '' }, children: [] },
-      ],
-    }
-    // Only `<template data-each-template>` matches — a <div> with the same
-    // attribute is not a valid each template.
-    expect(getEachTemplate(wrapperVnode)).toBeNull()
-  })
-
+describe('getEachTemplate — specificity', () => {
   it('matches a template with extra attributes', () => {
     const wrapper = document.createElement('div')
     const template = document.createElement('template')
@@ -137,5 +90,13 @@ describe('getEachTemplate — selector specificity', () => {
     wrapper.appendChild(template)
 
     expect(getEachTemplate(wrapper)).toBe(template)
+  })
+
+  it('ignores elements with different data-* attributes', () => {
+    const wrapper = document.createElement('div')
+    const el = document.createElement('div')
+    el.setAttribute('data-other-template', '')
+    wrapper.appendChild(el)
+    expect(getEachTemplate(wrapper)).toBeNull()
   })
 })

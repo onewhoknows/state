@@ -1,7 +1,7 @@
 // src/testing/matchers/toHaveOnMount.ts
 
-import type { ActionRef, StateNode } from '../../types.ts'
 import { getOnMount } from '../getOnMount.ts'
+import type { ActionRef } from '../../types.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
 function isActionRef(v: unknown): v is ActionRef {
@@ -22,7 +22,7 @@ function isActionRef(v: unknown): v is ActionRef {
  */
 export function toHaveOnMount(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getOnMount(received)

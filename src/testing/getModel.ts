@@ -1,7 +1,6 @@
-import type { StateNode } from '../types.ts'
-import { readAttr } from './readAttr.ts'
+// state/src/testing/getModel.ts
 
 /** Read `data-state-model` — the signal id bound to the input. */
-export function getModel(node: StateNode): string | null {
-  return readAttr(node, 'data-state-model')
+export function getModel(el: Element): string | null {
+  return el.getAttribute('data-state-model')
 }

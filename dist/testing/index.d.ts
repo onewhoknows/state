@@ -5,8 +5,6 @@ export { makeMountContext } from './makeMountContext.ts';
 export { invokeListener } from './invokeListener.ts';
 export { invokeChangeListener } from './invokeChangeListener.ts';
 export { invokeMountListener } from './invokeMountListener.ts';
-export { find } from './find.ts';
-export { findAll } from './findAll.ts';
 export { getOnEvent } from './getOnEvent.ts';
 export { getOnChange } from './getOnChange.ts';
 export { getOnMount } from './getOnMount.ts';
@@ -21,6 +19,5 @@ export { getStateAttrs } from './getStateAttrs.ts';
 export { resetTestState } from './resetTestState.ts';
 export { flush } from './flush.ts';
 export { renderToDom } from './renderToDom.ts';
-export { stateSnapshot } from './stateSnapshot.ts';
-export type { OnEventPayload, OnChangePayload, OnMountPayload, SetAttributePayload, EachConfigPayload, OnEventPayloadExpected, OnChangePayloadExpected, OnMountPayloadExpected, SetAttributePayloadExpected, EachConfigExpected, StateRef, ActionRef, AsymmetricMatcher, Vnode, StateNode, ParsedSelector, RenderedDom, StateSnapshotNode, } from '../types.ts';
+export type { OnEventPayload, OnChangePayload, OnMountPayload, SetAttributePayload, EachConfigPayload, OnEventPayloadExpected, OnChangePayloadExpected, OnMountPayloadExpected, SetAttributePayloadExpected, EachConfigExpected, StateRef, ActionRef, AsymmetricMatcher, RenderedDom, } from '../types.ts';
 //# sourceMappingURL=index.d.ts.map

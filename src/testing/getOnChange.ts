@@ -1,9 +1,10 @@
-import type { OnChangePayload, StateNode } from '../types.ts'
-import { readAttr } from './readAttr.ts'
+// state/src/testing/getOnChange.ts
+
+import type { OnChangePayload } from '../types.ts'
 
 /** Read and parse `data-state-on-change`. */
-export function getOnChange(node: StateNode): OnChangePayload | null {
-  const raw = readAttr(node, 'data-state-on-change')
+export function getOnChange(el: Element): OnChangePayload | null {
+  const raw = el.getAttribute('data-state-on-change')
   if (raw === null) return null
   try {
     const parsed = JSON.parse(raw)

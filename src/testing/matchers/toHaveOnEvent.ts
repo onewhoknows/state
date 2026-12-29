@@ -1,7 +1,7 @@
 // src/testing/matchers/toHaveOnEvent.ts
 
-import type { ActionRef, StateNode } from '../../types.ts'
 import { getOnEvent } from '../getOnEvent.ts'
+import type { ActionRef } from '../../types.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
 function isActionRef(v: unknown): v is ActionRef {
@@ -17,7 +17,7 @@ function isActionRef(v: unknown): v is ActionRef {
 
 export function toHaveOnEvent(
   this: any,
-  received: StateNode,
+  received: Element,
   eventName: string,
   expected: unknown,
 ): { pass: boolean; message: () => string } {

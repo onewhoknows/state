@@ -1,1 +1,1 @@
-{"version":3,"file":"getStateAttrs.d.ts","sources":["../../src/testing/getStateAttrs.ts"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAE,SAAS,EAAS,MAAM,aAAa,CAAA;AA8BnD;;;;;;;;;;;;;GAaG;AACH,wBAAgB,aAAa,CAAC,IAAI,EAAE,SAAS,GAAG,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,CAatE"}
+{"version":3,"file":"getStateAttrs.d.ts","sources":["../../src/testing/getStateAttrs.ts"],"names":[],"mappings":"AAgBA;;;;;GAKG;AACH,wBAAgB,aAAa,CAAC,EAAE,EAAE,OAAO,GAAG,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,CAalE"}

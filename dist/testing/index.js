@@ -16,7 +16,6 @@ import {
   signalsByKey
 } from "../chunk-FBLS2P3W.js";
 import {
-  find,
   getEachConfig,
   getEachTemplate,
   getModel,
@@ -26,12 +25,8 @@ import {
   getSetAttribute,
   getSetHtml,
   getSetText,
-  getStateAttrs,
-  matchesChain,
-  parseSelector,
-  readAttr,
-  walkVnode
-} from "../chunk-PLSWBVXE.js";
+  getStateAttrs
+} from "../chunk-6IINJ74V.js";
 
 // src/testing/makeEvent.ts
 function makeEvent(type = "click", overrides) {
@@ -165,19 +160,9 @@ function invokeMountListener(listener, overrides) {
   return ctx;
 }
 
-// src/testing/findAll.ts
-function findAll(vnode, selector) {
-  const chain = parseSelector(selector);
-  const results = [];
-  walkVnode(vnode, (node, ancestors) => {
-    if (matchesChain(node, ancestors, chain)) results.push(node);
-  });
-  return results;
-}
-
 // src/testing/getSetSignal.ts
-function getSetSignal(node, id) {
-  const raw = readAttr(node, `data-state-set-${id}`);
+function getSetSignal(el, id) {
+  const raw = el.getAttribute(`data-state-set-${id}`);
   if (raw === null) return null;
   try {
     return JSON.parse(raw);
@@ -245,58 +230,7 @@ function renderToDom(component) {
     }
   };
 }
-
-// src/testing/stateSnapshot.ts
-import { Fragment } from "hono/jsx";
-var STATE_ATTR_PREFIXES = ["data-state-", "data-each-"];
-function isStateAttr(name) {
-  for (const prefix of STATE_ATTR_PREFIXES) {
-    if (name.startsWith(prefix)) return true;
-  }
-  return false;
-}
-function isFragment(node) {
-  return node.tag === Fragment;
-}
-function isElement(node) {
-  if (typeof node.tag === "string") return true;
-  if (typeof node.tag === "function") {
-    const name = node.tag.name;
-    return name.length > 0 && name === name.toLowerCase();
-  }
-  return false;
-}
-function stateSnapshot(node) {
-  if (node == null) return null;
-  if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") return null;
-  if (Array.isArray(node)) {
-    const out = [];
-    for (const child of node) {
-      const snap = stateSnapshot(child);
-      if (snap === null) continue;
-      if (Array.isArray(snap)) out.push(...snap);
-      else out.push(snap);
-    }
-    return out.length === 0 ? null : out;
-  }
-  const v = node;
-  if (isFragment(v)) return stateSnapshot(v.children ?? null);
-  if (!isElement(v)) return null;
-  const props = {};
-  for (const [key, val] of Object.entries(v.props ?? {})) {
-    if (!isStateAttr(key)) continue;
-    if (typeof val === "string") props[key] = val;
-  }
-  const children = stateSnapshot(v.children ?? null);
-  return {
-    tag: typeof v.tag === "function" && v.tag.name ? v.tag.name : v.tag,
-    props,
-    children: children === null ? [] : Array.isArray(children) ? children : [children]
-  };
-}
 export {
-  find,
-  findAll,
   flush,
   getEachConfig,
   getEachTemplate,
@@ -317,6 +251,5 @@ export {
   makeEventContext,
   makeMountContext,
   renderToDom,
-  resetTestState,
-  stateSnapshot
+  resetTestState
 };

@@ -141,18 +141,11 @@ export type BoolSignal = Signal<boolean> & {
 
 
 export type NumSignal = Signal<number> & {
-  /** Increment by 1. */
-  inc(): void
-  /** Decrement by 1. */
-  dec(): void
-  /** Add `n`. */
-  add(n: number): void
-  /** Subtract `n`. */
-  sub(n: number): void
-  /**
-   * Clamp the current value into [min, max]. No-op if already in range —
-   * the underlying `set()` deduplicates via Object.is before notifying.
-   */
+  /** Add `by` (default 1) */
+  add(by?: number): void
+  /** Subtract `by` (default 1) */
+  sub(by?: number): void
+  /** clamp the current value into [min, max]. No-op if already in range */
   clamp(min: number, max: number): void
 }
 
@@ -368,10 +361,12 @@ export type OnChangeOptions<A extends Record<string, unknown> = Record<string, u
 
 export type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
+
 export type ParsedEachField = {
   keyValue: string
   field: string
 }
+
 
 export type MoveSubject = number | { readonly __index: number }
 
@@ -388,10 +383,12 @@ export type CreateSignalsOptions = {
 
 export type StateKind = 'signal' | 'computed' | 'action' | 'object' | 'array'
 
+
 export type StateKey = {
   key: string
   kind: StateKind
 }
+
 
 export type CompiledStateFile = {
   filePath: string
@@ -399,11 +396,13 @@ export type CompiledStateFile = {
   keys: StateKey[]
 }
 
+
 export type CompileAllOptions = {
   srcDir: string
   outDir: string
   exclude?: string[]
 }
+
 
 export type CompileAllResult = {
   files: CompiledStateFile[]
@@ -422,7 +421,6 @@ export type StatePluginOptions = {
 
 // ─── Persist ─────────────────────────────────────────────────────────
 
-
 export type PersistInfo = {
   type: 'localStorage' | 'sessionStorage'
   key: string
@@ -431,6 +429,7 @@ export type PersistInfo = {
 export type PersistOptions =
   | { localStorage: string }
   | { sessionStorage: string }
+
 
 export type PersistEntry = {
   signal: Signal<unknown>
@@ -458,18 +457,12 @@ export type EachConfig<T> = {
   wrapper?: Child
 }
 
-// ─── Each — internal state ──────────────────────────────────────────
-//
-// Internal per-wrapper state (not part of the public API). Stored in a
-// WeakMap keyed by the wrapper element — see src/runtime/eachState.ts.
-// The 5 parallel maps of the pre-consolidation design (children, bindings,
-// lastItems, itemsByKey, indexByKey) are now one `records` map where each
-// entry carries item + index + elements + bindings together.
 
 export type EachBinding = {
   field: string
   apply: (value: unknown) => void
 }
+
 
 export type EachRecord = {
   /** Current item reference — for change detection + O(1) resolution. */
@@ -481,6 +474,7 @@ export type EachRecord = {
   /** Bindings registered by descendants of this row. */
   bindings: EachBinding[]
 }
+
 
 export type EachState = {
   /** List signal id — looked up fresh via `lookup()` on every diff (HMR-safe). */
@@ -499,10 +493,6 @@ export type EachState = {
 
 
 // ─── Testing ─────────────────────────────────────────────────────────
-//
-// Public types for @onewhoknows/state/testing. Serialized payload shapes
-// for data-state-* attributes plus the vnode/element union that all
-// getters and traversal helpers accept.
 
 /** Parsed payload for `data-state-on-<event>` attributes. */
 export type OnEventPayload = {
@@ -512,6 +502,7 @@ export type OnEventPayload = {
   feEachItem?: true
 }
 
+
 /** Parsed payload for `data-state-on-change` attributes. */
 export type OnChangePayload = {
   id: string
@@ -519,12 +510,14 @@ export type OnChangePayload = {
   feEachItem?: true
 }
 
+
 /** Parsed payload for `data-state-on-mount` attributes. */
 export type OnMountPayload = {
   id: string
   beArgs: Record<string, unknown>
   feEachItem?: true
 }
+
 
 /** Parsed payload for `data-state-attribute` attributes. */
 export type SetAttributePayload = {
@@ -534,24 +527,13 @@ export type SetAttributePayload = {
   valueSignal?: string
 }
 
+
 /** Parsed each-wrapper config from `data-state-each` + `data-state-key`. */
 export type EachConfigPayload = {
   list: string
   key: string
 }
 
-/**
- * A hono/jsx vnode — the shape `find`, `findAll`, and the attribute getters
- * traverse. Structurally what `hono/jsx` produces; not a class.
- */
-export type Vnode = {
-  readonly tag: string | symbol | Function
-  readonly props: Record<string, unknown>
-  readonly children: Child
-}
-
-/** Either a hono/jsx vnode or a DOM Element — input to all attribute getters. */
-export type StateNode = Vnode | Element
 
 /** Parsed CSS-lite selector for `find` / `findAll`. */
 export type ParsedSelector = {
@@ -568,16 +550,19 @@ export type ParsedSelector = {
   attrValue?: string
 }
 
+
 /** Structural shape of asymmetric matchers (`expect.objectContaining`, etc.). */
 export type AsymmetricMatcher = {
   asymmetricMatch: (other: unknown) => boolean
 }
+
 
 /** Return value of `renderToDom` — the wired DOM plus a cleanup callback. */
 export type RenderedDom = {
   root: Element
   cleanup: () => void
 }
+
 
 /**
  * A state-only snapshot of a vnode tree. Only `tag`, `props` (filtered to
@@ -593,6 +578,7 @@ export type StateSnapshotNode = {
   children: StateSnapshotNode[]
 }
 
+
 /**
  * Any state primitive with a stable ID. Base type for type-safe test
  * assertions — pass the compiled signal/computed/action directly instead
@@ -604,6 +590,7 @@ export type StateSnapshotNode = {
  */
 export type StateRef = { readonly __id: string }
 
+
 /**
  * An action reference — a function tagged `__kind: 'action'` with a
  * string `__id`. Structurally distinguished from a `StateRef` by the
@@ -613,6 +600,7 @@ export type ActionRef = {
   readonly __kind: 'action'
   readonly __id: string
 }
+
 
 /**
  * Payload expectation types — mirror the runtime payloads but swap string
@@ -626,11 +614,13 @@ export type OnEventPayloadExpected = {
   feEachItem?: true | AsymmetricMatcher
 }
 
+
 export type OnChangePayloadExpected = {
   id?: ActionRef
   beArgs?: Record<string, unknown> | AsymmetricMatcher
   feEachItem?: true | AsymmetricMatcher
 }
+
 
 export type OnMountPayloadExpected = {
   id?: ActionRef
@@ -638,12 +628,14 @@ export type OnMountPayloadExpected = {
   feEachItem?: true | AsymmetricMatcher
 }
 
+
 export type SetAttributePayloadExpected = {
   condition?: StateRef
   name?: string | AsymmetricMatcher
   value?: string | AsymmetricMatcher
   valueSignal?: StateRef
 }
+
 
 export type EachConfigExpected = {
   list: StateRef

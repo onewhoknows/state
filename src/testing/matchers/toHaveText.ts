@@ -1,11 +1,12 @@
-import type { StateNode } from '../../types.ts'
+// state/src/testing/matchers/toHaveText.ts
+
 import { getSetText } from '../getSetText.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
 /** Vitest matcher: assert `data-state-text` signal id matches expected. */
 export function toHaveText(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getSetText(received)

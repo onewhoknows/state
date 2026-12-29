@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { setSignal } from './setSignal.ts'
 import { signal } from '../fe/signal.ts'
-import type { Signal } from '../fe/types.ts'
+import type { Signal } from '../types.ts'
 
 function mockSignal<T>(id: string): Signal<T> {
   return { __kind: 'signal', __id: id } as unknown as Signal<T>

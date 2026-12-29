@@ -1,4 +1,4 @@
-import type { OnChangePayload, StateNode } from '../types.ts';
+import type { OnChangePayload } from '../types.ts';
 /** Read and parse `data-state-on-change`. */
-export declare function getOnChange(node: StateNode): OnChangePayload | null;
+export declare function getOnChange(el: Element): OnChangePayload | null;
 //# sourceMappingURL=getOnChange.d.ts.map

@@ -5,8 +5,10 @@ import { describe, it, expect } from 'vitest'
 import '../vitest.ts'
 import type { ActionRef } from '../../types.ts'
 
-function vnode(props: Record<string, unknown>): any {
-  return { tag: 'button', props, children: [] }
+function makeEl(tag: string, props: Record<string, string> = {}): Element {
+  const el = document.createElement(tag)
+  for (const [k, v] of Object.entries(props)) el.setAttribute(k, v)
+  return el
 }
 
 function action(id: string): ActionRef {
@@ -15,72 +17,68 @@ function action(id: string): ActionRef {
 
 describe('toHaveOnEvent — pass cases', () => {
   it('matches with action shorthand (ActionRef directly)', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(node).toHaveOnEvent('click', action('home.save'))
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    expect(el).toHaveOnEvent('click', action('home.save'))
   })
 
   it('matches with payload form (action as id)', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(node).toHaveOnEvent('click', { id: action('home.save') })
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    expect(el).toHaveOnEvent('click', { id: action('home.save') })
   })
 
   it('matches with partial payload (id only, ignores beArgs)', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: { x: 1 } }) })
-    expect(node).toHaveOnEvent('click', { id: action('home.save') })
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: { x: 1 } }) })
+    expect(el).toHaveOnEvent('click', { id: action('home.save') })
   })
 
   it('matches with full payload including beArgs', () => {
-    const node = vnode({
+    const el = makeEl('button', {
       'data-state-on-click': JSON.stringify({
         id: 'home.move',
         beArgs: { way: 'up' },
       }),
     })
-    expect(node).toHaveOnEvent('click', {
+    expect(el).toHaveOnEvent('click', {
       id: action('home.move'),
       beArgs: { way: 'up' },
     })
   })
 
   it('matches with options field', () => {
-    const node = vnode({
+    const el = makeEl('button', {
       'data-state-on-click': JSON.stringify({
         id: 'home.click',
         beArgs: {},
         options: { capture: true },
       }),
     })
-    expect(node).toHaveOnEvent('click', {
+    expect(el).toHaveOnEvent('click', {
       id: action('home.click'),
       options: { capture: true },
     })
   })
 
   it('matches with feEachItem: true', () => {
-    const node = vnode({
+    const el = makeEl('button', {
       'data-state-on-click': JSON.stringify({
         id: 'home.remove',
         beArgs: {},
         feEachItem: true,
       }),
     })
-    expect(node).toHaveOnEvent('click', {
+    expect(el).toHaveOnEvent('click', {
       id: action('home.remove'),
       feEachItem: true,
     })
   })
 
   it('matches with asymmetric matcher (objectContaining)', () => {
-    // The expectation includes feEachItem: true — the payload must have it
-    // for objectContaining to succeed.
-    const node = vnode({
-      'data-state-on-click': JSON.stringify({
-        id: 'home.save',
-        beArgs: { x: 1 },
-        feEachItem: true,
-      }),
+    // objectContaining doesn't understand StateRefs — pass raw strings inside
+    // the objectContaining payload to test the matcher delegation.
+    const el = makeEl('button', {
+      'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: { x: 1 }, feEachItem: true }),
     })
-    expect(node).toHaveOnEvent('click', expect.objectContaining({
+    expect(el).toHaveOnEvent('click', expect.objectContaining({
       id: 'home.save',
       feEachItem: true,
     }))
@@ -89,59 +87,52 @@ describe('toHaveOnEvent — pass cases', () => {
 
 describe('toHaveOnEvent — fail cases', () => {
   it('fails when the attribute is absent', () => {
-    const node = vnode({})
-    expect(() => expect(node).toHaveOnEvent('click', action('home.save'))).toThrow(/data-state-on-click/)
+    const el = makeEl('button')
+    expect(() => expect(el).toHaveOnEvent('click', action('home.save'))).toThrow(/data-state-on-click/)
   })
 
   it('fails when the id is wrong', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(() => expect(node).toHaveOnEvent('click', action('home.wrong'))).toThrow(/onEvent/)
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    expect(() => expect(el).toHaveOnEvent('click', action('home.wrong'))).toThrow(/onEvent/)
   })
 
   it('fails when beArgs mismatches', () => {
-    const node = vnode({
+    const el = makeEl('button', {
       'data-state-on-click': JSON.stringify({ id: 'home.move', beArgs: { way: 'up' } }),
     })
-    expect(() => expect(node).toHaveOnEvent('click', {
+    expect(() => expect(el).toHaveOnEvent('click', {
       id: action('home.move'),
       beArgs: { way: 'down' },
     })).toThrow(/onEvent/)
   })
 
   it('fails when the event name differs from what was wired', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(() => expect(node).toHaveOnEvent('submit', action('home.save'))).toThrow(/data-state-on-submit/)
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    expect(() => expect(el).toHaveOnEvent('submit', action('home.save'))).toThrow(/data-state-on-submit/)
   })
 })
 
 describe('toHaveOnEvent — negated assertions', () => {
   it('.not.toHaveOnEvent with wrong id passes', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(node).not.toHaveOnEvent('click', action('home.wrong'))
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    expect(el).not.toHaveOnEvent('click', action('home.wrong'))
   })
 
   it('.not.toHaveOnEvent with missing attribute passes', () => {
-    const node = vnode({})
-    expect(node).not.toHaveOnEvent('click', action('home.save'))
+    const el = makeEl('button')
+    expect(el).not.toHaveOnEvent('click', action('home.save'))
   })
 
   it('.not.toHaveOnEvent with matching id fails (throws)', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(() => expect(node).not.toHaveOnEvent('click', action('home.save'))).toThrow(/NOT to have onEvent/)
-  })
-})
-
-describe('toHaveOnEvent — DOM element input', () => {
-  it('works with a real DOM element', () => {
-    const el = document.createElement('button')
-    el.setAttribute('data-state-on-click', JSON.stringify({ id: 'home.save', beArgs: {} }))
-    expect(el).toHaveOnEvent('click', action('home.save'))
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    expect(() => expect(el).not.toHaveOnEvent('click', action('home.save'))).toThrow(/NOT to have onEvent/)
   })
 })
 
 describe('toHaveOnEvent — type safety', () => {
   it('rejects raw string id at compile time', () => {
-    const node = vnode({ 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
-    expect(() => node.toHaveOnEvent('click', 'home.save')).toThrow()
+    const el = makeEl('button', { 'data-state-on-click': JSON.stringify({ id: 'home.save', beArgs: {} }) })
+    // @ts-expect-error — string not assignable to ActionRef | OnEventPayloadExpected | AsymmetricMatcher
+    expect(() => expect(el).toHaveOnEvent('click', 'home.save')).toThrow()
   })
 })

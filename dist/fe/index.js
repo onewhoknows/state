@@ -642,10 +642,8 @@ function num(initial = 0, options) {
   const sig = signal(initial, options);
   return {
     ...sig,
-    inc: () => sig.set(sig.get() + 1),
-    dec: () => sig.set(sig.get() - 1),
-    add: (n) => sig.set(sig.get() + n),
-    sub: (n) => sig.set(sig.get() - n),
+    add: (by = 1) => sig.set(sig.get() + by),
+    sub: (by = 1) => sig.set(sig.get() - by),
     clamp: (min, max) => sig.set(Math.max(min, Math.min(max, sig.get())))
   };
 }

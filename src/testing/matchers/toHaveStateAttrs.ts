@@ -1,6 +1,5 @@
 // src/testing/matchers/toHaveStateAttrs.ts
 
-import type { StateNode } from '../../types.ts'
 import { getStateAttrs } from '../getStateAttrs.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
@@ -22,7 +21,7 @@ import { matchesPayload } from './matchesPayload.ts'
  */
 export function toHaveStateAttrs(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getStateAttrs(received)

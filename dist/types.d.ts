@@ -124,18 +124,11 @@ export type BoolSignal = Signal<boolean> & {
     flip(): void;
 };
 export type NumSignal = Signal<number> & {
-    /** Increment by 1. */
-    inc(): void;
-    /** Decrement by 1. */
-    dec(): void;
-    /** Add `n`. */
-    add(n: number): void;
-    /** Subtract `n`. */
-    sub(n: number): void;
-    /**
-     * Clamp the current value into [min, max]. No-op if already in range —
-     * the underlying `set()` deduplicates via Object.is before notifying.
-     */
+    /** Add `by` (default 1) */
+    add(by?: number): void;
+    /** Subtract `by` (default 1) */
+    sub(by?: number): void;
+    /** clamp the current value into [min, max]. No-op if already in range */
     clamp(min: number, max: number): void;
 };
 export type StrSignal = Signal<string> & {
@@ -414,17 +407,6 @@ export type EachConfigPayload = {
     list: string;
     key: string;
 };
-/**
- * A hono/jsx vnode — the shape `find`, `findAll`, and the attribute getters
- * traverse. Structurally what `hono/jsx` produces; not a class.
- */
-export type Vnode = {
-    readonly tag: string | symbol | Function;
-    readonly props: Record<string, unknown>;
-    readonly children: Child;
-};
-/** Either a hono/jsx vnode or a DOM Element — input to all attribute getters. */
-export type StateNode = Vnode | Element;
 /** Parsed CSS-lite selector for `find` / `findAll`. */
 export type ParsedSelector = {
     tag?: string;

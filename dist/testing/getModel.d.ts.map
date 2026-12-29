@@ -1,1 +1,1 @@
-{"version":3,"file":"getModel.d.ts","sources":["../../src/testing/getModel.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,SAAS,EAAE,MAAM,aAAa,CAAA;AAG5C,kEAAkE;AAClE,wBAAgB,QAAQ,CAAC,IAAI,EAAE,SAAS,GAAG,MAAM,GAAG,IAAI,CAEvD"}
+{"version":3,"file":"getModel.d.ts","sources":["../../src/testing/getModel.ts"],"names":[],"mappings":"AAEA,kEAAkE;AAClE,wBAAgB,QAAQ,CAAC,EAAE,EAAE,OAAO,GAAG,MAAM,GAAG,IAAI,CAEnD"}

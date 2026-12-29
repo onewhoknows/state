@@ -11,11 +11,7 @@ export { invokeListener } from './invokeListener.ts'
 export { invokeChangeListener } from './invokeChangeListener.ts'
 export { invokeMountListener } from './invokeMountListener.ts'
 
-// Vnode traversal
-export { find } from './find.ts'
-export { findAll } from './findAll.ts'
-
-// Attribute getters
+// Attribute getters (Element-only now)
 export { getOnEvent } from './getOnEvent.ts'
 export { getOnChange } from './getOnChange.ts'
 export { getOnMount } from './getOnMount.ts'
@@ -28,19 +24,12 @@ export { getEachConfig } from './getEachConfig.ts'
 export { getEachTemplate } from './getEachTemplate.ts'
 export { getStateAttrs } from './getStateAttrs.ts'
 
-// Reset
+// Reset + async + full DOM integration
 export { resetTestState } from './resetTestState.ts'
-
-// Async flushing
 export { flush } from './flush.ts'
-
-// Full DOM integration
 export { renderToDom } from './renderToDom.ts'
 
-// Snapshot
-export { stateSnapshot } from './stateSnapshot.ts'
-
-// Re-export the payload types users will need to annotate assertions
+// Type re-exports
 export type {
   OnEventPayload,
   OnChangePayload,
@@ -55,9 +44,5 @@ export type {
   StateRef,
   ActionRef,
   AsymmetricMatcher,
-  Vnode,
-  StateNode,
-  ParsedSelector,
   RenderedDom,
-  StateSnapshotNode,
 } from '../types.ts'

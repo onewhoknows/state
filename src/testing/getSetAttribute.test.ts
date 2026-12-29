@@ -4,20 +4,18 @@
 import { describe, it, expect } from 'vitest'
 import { getSetAttribute } from './getSetAttribute.ts'
 
-describe('getSetAttribute — vnode input', () => {
+describe('getSetAttribute — valid payloads', () => {
   it('parses a static-value payload', () => {
-    const vnode: any = {
-      tag: 'p',
-      props: {
-        'data-state-attribute': JSON.stringify({
-          condition: 'home.hasCalc',
-          name: 'hidden',
-          value: '',
-        }),
-      },
-      children: [],
-    }
-    expect(getSetAttribute(vnode)).toEqual({
+    const el = document.createElement('p')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({
+        condition: 'home.hasCalc',
+        name: 'hidden',
+        value: '',
+      }),
+    )
+    expect(getSetAttribute(el)).toEqual({
       condition: 'home.hasCalc',
       name: 'hidden',
       value: '',
@@ -25,59 +23,41 @@ describe('getSetAttribute — vnode input', () => {
   })
 
   it('parses a dynamic valueSignal payload', () => {
-    const vnode: any = {
-      tag: 'div',
-      props: {
-        'data-state-attribute': JSON.stringify({
-          condition: 'home.isActive',
-          name: 'title',
-          valueSignal: 'home.title',
-        }),
-      },
-      children: [],
-    }
-    expect(getSetAttribute(vnode)).toEqual({
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({
+        condition: 'home.isActive',
+        name: 'title',
+        valueSignal: 'home.title',
+      }),
+    )
+    expect(getSetAttribute(el)).toEqual({
       condition: 'home.isActive',
       name: 'title',
       valueSignal: 'home.title',
     })
   })
 
-  it('parses a per-row condition payload', () => {
-    const vnode: any = {
-      tag: 'div',
-      props: {
-        'data-state-attribute': JSON.stringify({
-          condition: '__each-item__:a:isPositive',
-          name: 'class',
-          value: 'positive',
-        }),
-      },
-      children: [],
-    }
-    expect(getSetAttribute(vnode)).toEqual({
+  it('parses a per-row condition payload (__each-item__ prefix)', () => {
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({
+        condition: '__each-item__:a:isPositive',
+        name: 'class',
+        value: 'positive',
+      }),
+    )
+    expect(getSetAttribute(el)).toEqual({
       condition: '__each-item__:a:isPositive',
       name: 'class',
       value: 'positive',
     })
   })
-
-  it('returns null when the attribute is absent', () => {
-    const vnode: any = { tag: 'div', props: {}, children: [] }
-    expect(getSetAttribute(vnode)).toBeNull()
-  })
 })
 
-describe('getSetAttribute — DOM element input', () => {
-  it('parses a valid payload from an Element', () => {
-    const el = document.createElement('div')
-    el.setAttribute(
-      'data-state-attribute',
-      JSON.stringify({ condition: 'home.x', name: 'class', value: 'y' }),
-    )
-    expect(getSetAttribute(el)).toEqual({ condition: 'home.x', name: 'class', value: 'y' })
-  })
-
+describe('getSetAttribute — missing / absent', () => {
   it('returns null when the attribute is absent', () => {
     const el = document.createElement('div')
     expect(getSetAttribute(el)).toBeNull()
@@ -86,27 +66,51 @@ describe('getSetAttribute — DOM element input', () => {
 
 describe('getSetAttribute — invalid payloads', () => {
   it('returns null on invalid JSON', () => {
-    const vnode: any = { tag: 'div', props: { 'data-state-attribute': 'not json' }, children: [] }
-    expect(getSetAttribute(vnode)).toBeNull()
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', 'not json')
+    expect(getSetAttribute(el)).toBeNull()
   })
 
   it('returns null on non-object JSON (string)', () => {
-    const vnode: any = { tag: 'div', props: { 'data-state-attribute': '"string"' }, children: [] }
-    expect(getSetAttribute(vnode)).toBeNull()
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', '"string"')
+    expect(getSetAttribute(el)).toBeNull()
   })
 
   it('returns null on null JSON', () => {
-    const vnode: any = { tag: 'div', props: { 'data-state-attribute': 'null' }, children: [] }
-    expect(getSetAttribute(vnode)).toBeNull()
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', 'null')
+    expect(getSetAttribute(el)).toBeNull()
   })
 
   it('returns null on empty string attribute', () => {
-    const vnode: any = { tag: 'div', props: { 'data-state-attribute': '' }, children: [] }
-    expect(getSetAttribute(vnode)).toBeNull()
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', '')
+    expect(getSetAttribute(el)).toBeNull()
   })
 
   it('returns null on numeric JSON', () => {
-    const vnode: any = { tag: 'div', props: { 'data-state-attribute': '42' }, children: [] }
-    expect(getSetAttribute(vnode)).toBeNull()
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', '42')
+    expect(getSetAttribute(el)).toBeNull()
+  })
+
+  it('returns null on boolean JSON', () => {
+    const el = document.createElement('div')
+    el.setAttribute('data-state-attribute', 'true')
+    expect(getSetAttribute(el)).toBeNull()
+  })
+})
+
+describe('getSetAttribute — specificity', () => {
+  it('ignores other state attributes on the same element', () => {
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'a.b', name: 'class', value: 'y' }),
+    )
+    el.setAttribute('data-state-text', 'home.sum')
+    el.setAttribute('data-state-model', 'home.num1')
+    expect(getSetAttribute(el)).toEqual({ condition: 'a.b', name: 'class', value: 'y' })
   })
 })

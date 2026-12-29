@@ -1,4 +1,4 @@
-import type { EachConfigPayload, StateNode } from '../types.ts';
+import type { EachConfigPayload } from '../types.ts';
 /** Read the each-wrapper config: `data-state-each` + `data-state-key`. */
-export declare function getEachConfig(node: StateNode): EachConfigPayload | null;
+export declare function getEachConfig(el: Element): EachConfigPayload | null;
 //# sourceMappingURL=getEachConfig.d.ts.map

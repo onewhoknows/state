@@ -1,4 +1,3 @@
-import type { StateNode } from '../../types.ts';
 /**
  * Vitest matcher: assert the node carries state attributes matching the
  * expected partial map. Every key in `expected` must be present in actual
@@ -15,7 +14,7 @@ import type { StateNode } from '../../types.ts';
  *
  *     expect(getStateAttrs(el)).toEqual(exactExpected)
  */
-export declare function toHaveStateAttrs(this: any, received: StateNode, expected: unknown): {
+export declare function toHaveStateAttrs(this: any, received: Element, expected: unknown): {
     pass: boolean;
     message: () => string;
 };

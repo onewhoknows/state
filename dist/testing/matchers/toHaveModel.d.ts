@@ -1,6 +1,5 @@
-import type { StateNode } from '../../types.ts';
 /** Vitest matcher: assert `data-state-model` signal id matches expected. */
-export declare function toHaveModel(this: any, received: StateNode, expected: unknown): {
+export declare function toHaveModel(this: any, received: Element, expected: unknown): {
     pass: boolean;
     message: () => string;
 };

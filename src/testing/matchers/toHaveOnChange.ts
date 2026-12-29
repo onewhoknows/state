@@ -1,6 +1,6 @@
 // src/testing/matchers/toHaveOnChange.ts
 
-import type { ActionRef, StateNode } from '../../types.ts'
+import type { ActionRef } from '../../types.ts'
 import { getOnChange } from '../getOnChange.ts'
 import { matchesPayload } from './matchesPayload.ts'
 
@@ -22,7 +22,7 @@ function isActionRef(v: unknown): v is ActionRef {
  */
 export function toHaveOnChange(
   this: any,
-  received: StateNode,
+  received: Element,
   expected: unknown,
 ): { pass: boolean; message: () => string } {
   const actual = getOnChange(received)

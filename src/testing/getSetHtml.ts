@@ -1,7 +1,6 @@
-import type { StateNode } from '../types.ts'
-import { readAttr } from './readAttr.ts'
+//state/src/testing/getSetHtml.ts
 
 /** Read `data-state-html` — the signal id bound to innerHTML. */
-export function getSetHtml(node: StateNode): string | null {
-  return readAttr(node, 'data-state-html')
+export function getSetHtml(el: Element): string | null {
+  return el.getAttribute('data-state-html')
 }

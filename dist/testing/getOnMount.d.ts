@@ -1,4 +1,4 @@
-import type { OnMountPayload, StateNode } from '../types.ts';
+import type { OnMountPayload } from '../types.ts';
 /** Read and parse `data-state-on-mount`. */
-export declare function getOnMount(node: StateNode): OnMountPayload | null;
+export declare function getOnMount(el: Element): OnMountPayload | null;
 //# sourceMappingURL=getOnMount.d.ts.map
