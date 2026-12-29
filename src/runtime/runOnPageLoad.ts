@@ -4,6 +4,8 @@ import { hydrate } from './hydrate.ts'
 import { wireTree } from './wire/wireTree.ts'
 import { startStorageSync } from '../fe/persist/startStorageSync.ts'
 
+let hmrObserver: MutationObserver | null = null
+
 export async function runOnPageLoad(): Promise<void> {
   if (typeof document === 'undefined') return
 
@@ -16,4 +18,41 @@ export async function runOnPageLoad(): Promise<void> {
   hydrate()
   wireTree(document)
   startStorageSync()
+  installHmrRewire()
+}
+
+/**
+ * Dev-only re-wire observer. Idempotent — the first call installs the
+ * observer, subsequent calls no-op. `hot` defaults to `import.meta.hot`,
+ * so in production builds (where it's undefined) this is a fast no-op.
+ *
+ * Exported with an explicit `hot` param for testing — production callers
+ * don't need to pass it (the default reads `import.meta.hot`).
+ */
+export function installHmrRewire(
+  hot: unknown = (import.meta as { hot?: unknown }).hot,
+): void {
+  if (!hot) return
+  if (hmrObserver) return
+  if (typeof MutationObserver === 'undefined') return
+  if (typeof document === 'undefined' || !document.body) return
+
+  hmrObserver = new MutationObserver((mutations) => {
+    // Config only observes childList mutations, so `m.type` is always
+    // 'childList' here — no need to filter by type. `subtree: true` catches
+    // additions at any depth; `wireElement` is idempotent via the
+    // `data-state-wired` marker so already-wired elements are skipped.
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (node.nodeType === 1) wireTree(node as Element)
+      }
+    }
+  })
+
+  hmrObserver.observe(document.body, { childList: true, subtree: true })
+}
+
+export function stopHmrRewire(): void {
+  hmrObserver?.disconnect()
+  hmrObserver = null
 }

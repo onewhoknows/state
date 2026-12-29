@@ -3,13 +3,13 @@
 ## Comparison
 
 1. ✅ **Optimal Foundation (Signals):**
-    - **What**: A Signal is an object, that stores data and a list of subscribers to notify anytime the data changes.
-    - **Why**: We chose signals as our foundation because this architecture is simple, event driven just like JavaScript  and helps us keep our updates as specific as possible, example: Change `person.name` and only the `<span>` showing the name updates. The `<span>` showing `person.email` is left alone.
+    - **What**: A Signal is an object, it stores data and it stores a list of subscribers to notify on data change.
+    - **Why**: We chose signals as our foundation because this architecture helps us keep our updates as specific as possible, example: Change `person.name`, only the `<span>` showing the name updates and the `<span>` showing `person.email` is left alone.
     - **vs best**: Solid and Svelte have adopted signals but React's `useState()` stores state inside a component and re-runs the entire component on every change. **At Parity / Ahead**
 
 
 1. ✅ **Optimal Hydration:**
-    - **What**: HTML arrives to the Browser with `data-*` attributes embedded in the markup. The browser walks the DOM tree and attaches listeners where the attributes say.
+    - **What**: HTML arrives to the Browser with `data-*` attributes embedded in the markup. The browser walks the DOM tree **ONCE** to place listeners onto the elements how the attributes request.
     - **Why**: No virtual DOM is ever created maintained or destroyed.
     - **vs best**: Svelte and Solid are both quick in this area, because all we do during hydration is bind listeners (e.g., `click`, `submit`, `scroll`) but React gets here with more ceremony required (i.e., build a Virtual DOM). **At Parity / Ahead**
 
@@ -20,7 +20,7 @@
         - `obj()` provides a signal w/ `assign()`
         - `num()` provides a signal w/ `add()`, `sub()` and `clamp()`
         - `str()` provides a signal w/ `prepend()`, `append()`, `trim()`, etc.,
-        - `arr()` provides a signal w/ `push()`, `unshift()`, `removeWhere()`, etc., 
+        - `arr()` provides a signal w/ `push()`, `unshift()`, `move()`, etc., 
     - **Why**: Type `myArr.` and discover everything a signal array can do. Same for strings, booleans, numbers and objects.
     - **vs best**: No one else categorizes signals by data type. **Unique / Ahead**
 

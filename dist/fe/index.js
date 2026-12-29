@@ -883,6 +883,7 @@ function hydrate() {
 }
 
 // src/runtime/runOnPageLoad.ts
+var hmrObserver = null;
 async function runOnPageLoad() {
   if (typeof document === "undefined") return;
   if (document.readyState === "loading") {
@@ -893,6 +894,21 @@ async function runOnPageLoad() {
   hydrate();
   wireTree(document);
   startStorageSync();
+  installHmrRewire();
+}
+function installHmrRewire(hot = import.meta.hot) {
+  if (!hot) return;
+  if (hmrObserver) return;
+  if (typeof MutationObserver === "undefined") return;
+  if (typeof document === "undefined" || !document.body) return;
+  hmrObserver = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (node.nodeType === 1) wireTree(node);
+      }
+    }
+  });
+  hmrObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 // src/fe/str/str.ts
