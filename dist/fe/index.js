@@ -923,10 +923,8 @@ function installHmrRewire(hot = import.meta.hot) {
         while (ancestor && !ancestor.hasAttribute("data-state-each")) {
           ancestor = ancestor.parentElement;
         }
-        if (ancestor && ancestor.hasAttribute("data-state-wired")) {
-          if (!stateIsInSync(ancestor)) {
-            toRewire.add(ancestor);
-          }
+        if (ancestor && !stateIsInSync(ancestor)) {
+          toRewire.add(ancestor);
         }
       }
     }

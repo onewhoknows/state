@@ -26,9 +26,6 @@ export async function runOnPageLoad(): Promise<void> {
  * True when the each-wrapper's internal record state matches the DOM —
  * every record's elements are still descendants of the wrapper. Returns
  * true when there's no state (nothing to check).
- *
- * Distinguishes hot-reload removals (state retained, DOM gone → false)
- * from app-driven removals (both cleared → true).
  */
 function stateIsInSync(wrapper: Element): boolean {
   const state = getEachState(wrapper)
@@ -54,40 +51,40 @@ export function installHmrRewire(
     const toRewire = new Set<Element>()
 
     for (const m of mutations) {
-      // Wire newly-added elements (the existing behavior)
+      // Wire newly-added elements (fresh subtrees from HMR swap, or
+      // app-driven inserts that weren't already wired)
       for (const node of m.addedNodes) {
         if (node.nodeType === 1) wireTree(node as Element)
       }
 
-      // Handle removals from an each-wrapper. hot-reload may replace the
-      // ul's innerHTML with fresh server HTML (template-only), removing
-      // the real rows. That bypasses the wire layer's normal cleanup, so
-      // the each-state still has records for the removed elements.
+      // Handle removals from an each-wrapper. hot-reload's diff can
+      // remove child <li>s and/or strip the `data-state-wired` marker
+      // (server HTML doesn't carry it). If the wrapper still exists
+      // with `data-state-each` but its records point to elements no
+      // longer in the DOM, re-wire.
       //
-      // Only re-wire when state is actually out of sync — normal
-      // app-driven removals (removeOneEachItem) delete both the DOM
-      // element AND the state record, so they stay in sync.
+      // We don't gate on `data-state-wired` — hot-reload may have
+      // removed it during attribute reconciliation. `stateIsInSync`
+      // is the real gate: it returns true when there's no state
+      // (fresh additions handled by the addedNodes path) or when
+      // state matches DOM (normal app removals). It returns false
+      // only when state and DOM have diverged — which is exactly
+      // the case we want to fix.
       if (m.removedNodes.length > 0) {
-        // We observe document.body with subtree:true — all mutation
-        // targets are descendants of body, which are Elements (only
-        // Elements, Documents, and DocumentFragments can have children
-        // modified; Documents and DocumentFragments never appear inside
-        // body). Safe to cast.
         let ancestor: Element | null = m.target as Element
         while (ancestor && !ancestor.hasAttribute('data-state-each')) {
           ancestor = ancestor.parentElement
         }
-        if (ancestor && ancestor.hasAttribute('data-state-wired')) {
-          if (!stateIsInSync(ancestor)) {
-            toRewire.add(ancestor)
-          }
+        if (ancestor && !stateIsInSync(ancestor)) {
+          toRewire.add(ancestor)
         }
       }
     }
 
-    // Re-wire affected each-wrappers. Remove the marker first so
-    // wireElement runs, then wire — the wireEach flow disposes the old
-    // state via cleanup and reconciles fresh, so no double-wiring.
+    // Re-wire affected each-wrappers. Remove the marker first (no-op if
+    // already removed by HMR) so wireElement runs; the wireEach flow
+    // disposes the old state via cleanup and reconciles fresh, so no
+    // double-wiring.
     for (const el of toRewire) {
       el.removeAttribute('data-state-wired')
       wireTree(el)
