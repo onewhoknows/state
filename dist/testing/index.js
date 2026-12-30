@@ -7,7 +7,7 @@ import {
   resetStorageSync,
   state,
   wireTree
-} from "../chunk-WJZF3ISV.js";
+} from "../chunk-QP37XI57.js";
 import {
   makeEachItem
 } from "../chunk-O5IV23JC.js";
@@ -230,6 +230,121 @@ function renderToDom(component) {
     }
   };
 }
+
+// src/testing/makeDoc.ts
+import { vi } from "vitest";
+function makeDoc(overrides) {
+  const doc = {
+    title: overrides?.title ?? "",
+    body: overrides?.body ?? {},
+    documentElement: overrides?.documentElement ?? {},
+    querySelector: overrides?.querySelector ?? vi.fn(() => null),
+    querySelectorAll: overrides?.querySelectorAll ?? vi.fn(() => []),
+    createElement: overrides?.createElement ?? vi.fn((tag) => ({ tagName: tag.toUpperCase() }))
+  };
+  return doc;
+}
+
+// src/testing/makeWin.ts
+import { vi as vi2 } from "vitest";
+function makeWin(overrides) {
+  const win = {
+    location: overrides?.location ?? { href: "http://localhost/" },
+    scrollTo: overrides?.scrollTo ?? vi2.fn(),
+    scrollY: overrides?.scrollY ?? 0,
+    innerWidth: overrides?.innerWidth ?? 1024,
+    innerHeight: overrides?.innerHeight ?? 768,
+    localStorage: overrides?.localStorage ?? {
+      getItem: vi2.fn(() => null),
+      setItem: vi2.fn(),
+      removeItem: vi2.fn()
+    },
+    addEventListener: overrides?.addEventListener ?? vi2.fn(),
+    removeEventListener: overrides?.removeEventListener ?? vi2.fn()
+  };
+  return win;
+}
+
+// src/testing/makeClickContext.ts
+import { vi as vi3 } from "vitest";
+function makeClickContext(overrides) {
+  const el = overrides?.el ?? { tagName: "BUTTON", nodeType: 1 };
+  const preventDefault = vi3.fn();
+  const stopPropagation = vi3.fn();
+  const event = makeEvent("click", {
+    preventDefault,
+    stopPropagation,
+    target: el,
+    currentTarget: el
+  });
+  const doc = overrides?.doc ?? makeDoc();
+  const win = overrides?.win ?? makeWin();
+  const ctx = {
+    doc,
+    win,
+    html: doc.documentElement,
+    body: doc.body,
+    el,
+    event,
+    feEachItem: overrides?.feEachItem,
+    beArgs: overrides?.beArgs ?? {},
+    __isEventContext: true
+  };
+  return { ctx, event, preventDefault, stopPropagation };
+}
+
+// src/testing/makeInputContext.ts
+import { vi as vi4 } from "vitest";
+function makeInputContext(value, overrides) {
+  const input = overrides?.el ?? { tagName: "INPUT", nodeType: 1, value };
+  input.value = value;
+  const preventDefault = vi4.fn();
+  const event = makeEvent("input", {
+    preventDefault,
+    target: input,
+    currentTarget: input
+  });
+  const doc = overrides?.doc ?? makeDoc();
+  const win = overrides?.win ?? makeWin();
+  const ctx = {
+    doc,
+    win,
+    html: doc.documentElement,
+    body: doc.body,
+    el: input,
+    event,
+    feEachItem: overrides?.feEachItem,
+    beArgs: overrides?.beArgs ?? {},
+    __isEventContext: true
+  };
+  return { ctx, event, input, preventDefault };
+}
+
+// src/testing/makeSubmitContext.ts
+import { vi as vi5 } from "vitest";
+function makeSubmitContext(overrides) {
+  const el = overrides?.el ?? { tagName: "FORM", nodeType: 1 };
+  const preventDefault = vi5.fn();
+  const event = makeEvent("submit", {
+    preventDefault,
+    target: el,
+    currentTarget: el
+  });
+  const doc = overrides?.doc ?? makeDoc();
+  const win = overrides?.win ?? makeWin();
+  const ctx = {
+    doc,
+    win,
+    html: doc.documentElement,
+    body: doc.body,
+    el,
+    event,
+    feEachItem: overrides?.feEachItem,
+    beArgs: overrides?.beArgs ?? {},
+    __isEventContext: true
+  };
+  return { ctx, event, preventDefault };
+}
 export {
   flush,
   getEachConfig,
@@ -247,9 +362,14 @@ export {
   invokeListener,
   invokeMountListener,
   makeChangeContext,
+  makeClickContext,
+  makeDoc,
   makeEvent,
   makeEventContext,
+  makeInputContext,
   makeMountContext,
+  makeSubmitContext,
+  makeWin,
   renderToDom,
   resetTestState
 };

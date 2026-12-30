@@ -19,5 +19,10 @@ export { getStateAttrs } from './getStateAttrs.ts';
 export { resetTestState } from './resetTestState.ts';
 export { flush } from './flush.ts';
 export { renderToDom } from './renderToDom.ts';
+export { makeDoc } from './makeDoc.ts';
+export { makeWin } from './makeWin.ts';
+export { makeClickContext } from './makeClickContext.ts';
+export { makeInputContext } from './makeInputContext.ts';
+export { makeSubmitContext } from './makeSubmitContext.ts';
 export type { OnEventPayload, OnChangePayload, OnMountPayload, SetAttributePayload, EachConfigPayload, OnEventPayloadExpected, OnChangePayloadExpected, OnMountPayloadExpected, SetAttributePayloadExpected, EachConfigExpected, StateRef, ActionRef, AsymmetricMatcher, RenderedDom, } from '../types.ts';
 //# sourceMappingURL=index.d.ts.map

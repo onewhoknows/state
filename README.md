@@ -25,7 +25,7 @@
     - **vs best**: No one else categorizes signals by data type. **Unique / Ahead**
 
 
-1. ✅ **`localStorage` / `sessionStorage` on signal creation**
+1. ✅ **Optimal Persistence (`localStorage` / `sessionStorage`):**
     - **What**: All signal factories (e.g., `const foo = str('bar', { localStorage: 'foo' })`) support initial values loading from storage with write persistance.
     - **Why**: No separate `persist()` call or `useLocalStorage` hook required. The `localStorage` option lets us persist through browser refresh, through browser restart and sync data between browser tabs, just by writing and reading data to a local storage key by specifying `{ localStorage: <key> }`.
     - **vs best**: Nuxt has the comparable `useLocalState()`, Svelte requires custom code and so does Solid. **At Parity / Ahead**
@@ -43,76 +43,116 @@
     - **vs best**: Solid's `<For>` does similar fine-grained work. Vue uses a "keyed diff" but re-walks the whole list. **At Parity / Ahead**
 
 
-1. ✅ **Optimal `arr()` Memory Footprint**
+1. ✅ **Optimal `arr()` Memory Footprint:**
     - **What**: Each item within our array signal `arr()` lives as a single record inside one Map
     - **Why**: ~176 bytes per item.
     - **vs best**: Solid `<For />` runs ~150-200 bytes/item, Svelte 5 ~100-150 and Vue 3 ~250-400 bytes/item. **At Parity / Ahead**
 
 
-1. ✅ **Optimal Listeners**
+1. ✅ **Optimal Listeners:**
     - **What**: When we create a listener (e.g., `mountListener()`, `changeListener()`, `eventListener()`) we can pass the listener type-safe data from the server (e.g., configuration data that only the server knows) and type-safe live browser data that can change after server render (e.g., the current index of an item w/in `each()`).
     - **Why**: Our editor flags `be` (backend / sever) and `fe` (frontend / browser) data errors at compile time. We don't need to run our app to know that a listener is not constructed correctly, we can't accidentally send the wrong data to a listener and we can't forget to pass required fields.
     - **vs best**: Solid, Svelte and Vue pass loose types or `any`. This is unique to us. **Ahead**
 
 
-1. ✅ **Optimal Sharing**
+1. ✅ **Optimal Sharing:**
     - **What**: State (signals, computed signals and listeners) lives in `.state.ts` files. Any component can import them.
     - **Why**: Modules are singletons in ES (e.g., importing the same signal into three components gives us one shared instance), so a `.state.ts` file is the natural place for shared state. 
     - **vs best**: React's `useState()` cannot live outside a component and sharing state requires more ceremony (e.g., context, prop drilling, or a third-party store like Zustand, Redux or Jotai). Solid, Svelte and Vue all support module-level reactive state. **At Parity / Ahead**
 
 
-1. ✅ **HMR persistence — live state survives file edits**
-    - **What**: When you edit a `.state.ts` file in dev, the compiler's HMR path calls `transferSignals` to copy the old signal values onto the new signals. `rewireChangeListeners` re-attaches every `onChange` element. No data lost.
-    - **Why**: Edit a state file's formula, hit save, and the app keeps running with your existing data — no reset, no lost work. Nested `each()` state survives too.
-    - **vs best**: Solid's HMR drops nested state on reload. Vue's HMR often resets. **Ahead.**
+1. ✅ **Optimal HMR:**
+    - **What**: `HMR` (Hot Module Replacement) in Vite is a dev-server feature that updates elements within a file we just edited in the browser, without reloading the page. We align with this feature by ensuring all signal values are preserved during Vite's `HMR`.
+    - **Why**: Development feels continuous, because we maintain state and `HMR` reloads are partial, optimal and swift.
+    - **vs best**: Most frameworks' `HMR` is signal-level (i.e., the top-level values survive). Ours is record-level (i.e., every row of every list survives too). **Ahead**
 
 
-1. ✅ **Explicit `get()` / `set()` — no proxies on the read path**
-    - **What**: You read with `signal.get()` and write with `signal.set(v)`. No JavaScript `Proxy` objects wrap your state.
-    - **Why**: Reading a value is a plain function call — no Proxy traps, no reflection, no runtime overhead. Proxies are ~5-10× slower than direct reads in benchmarks and can surprise debuggers.
-    - **vs best**: Svelte and Vue rely heavily on Proxies (Svelte 5's `$state` is a Proxy underneath). Solid and Preact Signals are explicit like us. **At parity with the fastest — ahead of Vue.**
+1. ✅ **Optimal Testing:**
+    - **What**: Component tests use the same type-safe signals, computed objects, and listeners that the app uses. `renderToDom()` mounts the component, binds listeners and provides the HTML the browser gets. Our helpers (e.g., `toHaveModel()`, `toHaveText()`, `toHaveHtml()`) assert against the HTML in one line, to help us ensure that signals, computed objects, and listeners are bound to the HTML how we expect. State file tests are just plain TypeScript (e.g., `num1.set('5'); expect(sum.get()).toBe(5)`) that calls functions and asserts values. The file looks like any other unit test we'd write for a helper function.
+    - **Why**: In components we're not testing "did the component return the right vnode", we're testing "does clicking Save, add a calculation". Tests are behavioral, simple and readable. In `.state.ts` files, logic is the pure computation our app's rely on and because it's decoupled from components by design, we may test it in the fastest, most direct way possible.
+    - **vs best**: React Testing Library pushes everyone toward behavioral tests only (no easy vnode check). Solid's tests require `createRoot()` even for shape checks. Most libraries force one mode but we provide the helpers and type-safety for both. **Ahead**
 
 
-1. ✅ **List rows accessed in O(1) — constant time regardless of list size**
-    - **What**: Finding "which row clicked" is a single hash-map lookup, not a loop through the list. A 10,000-row list takes the same time as a 10-row list.
-    - **Why**: Clicking a button in a large list is instant. `getAnEachItem` does two map lookups and returns the row, no list scan.
-    - **vs best**: Solid's `<For>` uses a WeakMap lookup — O(1) amortized. Vue/Svelte do context lookups. **At parity**
+1. ✅ **Optimal Group Writes:**
+    - **What**: `batch()` runs all writes, then recomputes once. Example:
+      ```ts
+      // Setup
+      const a = num(0)
+      const b = num(0)
+      const sum = computed(() => a.get() + b.get())
+      sum.subscribe((v) => console.log('sum →', v))
 
-1. ✅ **WeakMap for wrapper state — no leaks**
-    - **What**: List state is stored in a `WeakMap` keyed by the wrapper DOM element. When the element is removed from the page, the state disappears too.
-    - **Why**: No memory leaks when components unmount. You don't have to manually clean up list state — garbage collection handles it.
-    - **vs best**: Solid uses WeakMaps for owner context. Vue's reactivity uses Maps that are manually cleared. **At parity**
+      // Without batch
+      a.set(3)   // sum recomputes: 3 + 0 = 3 → subscriber logs "sum → 3"
+      b.set(6)   // sum recomputes: 3 + 6 = 9 → subscriber logs "sum → 9"
 
-1. ✅ **Explicit `batch()` — group multiple writes**
-    - **What**: `batch(() => { a.set(1); b.set(2); c.set(3) })` runs all writes then recomputes once. Subscribers see one update, not three.
-    - **Why**: To limit unnecessary DOM alterations can be limited.
-    - **vs best**: Solid has `batch`. Svelte 5 has `$state.snapshot` + microtask batching. Vue has `watchSyncEffect`. **At parity — and we make it explicit, so behavior is predictable.**
+      // With batch
+      batch(() => { // sum recomputes: 3 + 6 = 9 → subscriber logs "sum → 9" once
+        a.set(3)
+        b.set(6)
+      })
+      ```
+    - **Why**: To limit unnecessary DOM alterations.
+    - **vs best**: Solid has `batch`. Svelte 5 has `$state.snapshot` + microtask batching. Vue has `watchSyncEffect`. **At Parity**
 
-1. ✅ **DOM context in every callback** *(doc, win, body, el, html)*
-    - **What**: Every listener (e.g., `mountListener()`, `eventListener()`, `changeListener()`) gets `{ el, body, html, doc, win }` in its first argument. No more `typeof document !== 'undefined'` guards or `globalThis.document` lookups.
-    - **Why**: SSR-safe by default and client gets helpful references.
-    - **vs best**: Solid, Svelte, Vue assume client-side. **Ahead — server/client handled uniformly.**
 
-1. ✅ **JSON-serializable attributes — inspect the page**
-    - **What**: Every binding shows up in the DOM as a `data-state-*` attribute: `data-state-on-click='{"id":"calculator.saveCalculation","beArgs":{}}'`, `data-state-text="calculator.sum"`, etc.
-    - **Why**: Open DevTools, look at the HTML, see exactly what's wired up. No invisible magic. Automated tests can inspect elements from SSR output.
-    - **vs best**: No signal library attaches its wiring to the DOM. Vue has `data-v-*` for scoping but not full payload. **Unique.**
+1. ✅ **Optimal Listener Arguments:**
+    - **What**: Every listener (e.g., `mountListener()`, `eventListener()`, `changeListener()`) gets `{ el, win, doc, html, body }` in its first argument.    
+        - `el` is the specific DOM element the listener is attached to
+        - `win` is the browser's `window`
+        - `doc` is browser's `document`
+        - `html` is the DOM's `html` element
+        - `body` is the DOM's `body` element
+    - **Why**: Testing `update document.title when sum changes`:
+      ```ts
+      // src/calculator.state.ts
 
-1. ✅ **`@onewhoknows/state/testing` — a complete test kit**
-    - **What**:
-      - `invokeListener / invokeChangeListener / invokeMountListener` — call any action with *type-checked* arguments, no wrapper boilerplate
-      - `resetTestState()` — one call resets scheduler, registry, storage
-      - `find(vnode, selector)` / `findAll(...)` — walk JSX trees with a CSS-lite selector
-      - Vitest matchers: `toHaveOnEvent`, `toHaveText`, `toHaveModel`, `toHaveAttribute`, `toHaveEach`, `toHaveEachTemplate`, `toHaveStateAttrs`, `toHaveOnChange`, `toHaveOnMount`
-      - `renderToDom(vnode)` — full DOM render + wiring for integration tests
-      - `flush()` — await "scheduler settled" (matches Vue's `nextTick`)
-    - **Why**: A state test is `invokeListener(calculator.saveCalculation)` — one line. A component test is `expect(form).toHaveOnEvent('submit', 'calculator.saveCalculation')` — one line. Both are typed.
-    - **vs best**: Solid/Svelte/Vue tests need `createRoot`/`$run` wrappers, manual context building, `any` casts. Zustand has direct invocation (no wrapper) but no matchers. **Ahead — combining direct invocation with type-checked arguments is unique.**
+      export const changeTitle = changeListener(({ doc }) => { // on signal change => update the document title
+        doc.title = `Sum: ${sum.get()}`
+      })
+
+
+      // src/calculator.state.test.ts
+
+      import { describe, it, expect, beforeEach } from 'vitest'
+      import { num1, num2, changeTitle, } from './calculator.state.ts'
+      import { invokeChangeListener, makeDoc, resetTestState, } from '@onewhoknows/state/testing'
+
+      beforeEach(() => {
+        resetTestState()
+        num1.set('')
+        num2.set('')
+      })
+
+      describe('changeTitle', () => {
+        it('updates document.title when sum changes', () => { // Pure node, no jsdom and no document global
+          const doc = makeDoc({ title: '' })
+
+          invokeChangeListener(changeTitle, { doc })
+          expect(doc.title).toBe('Sum: 0')
+
+          num1.set(6)
+          expect(doc.title).toBe('Sum: 6')
+
+          num2.set(9)
+          expect(doc.title).toBe('Sum: 15')
+        })
+      })
+      ```
+    - **vs best**: React — Testing Library `render(<Calculator />)`, then `fireEvent.submit(screen.getByRole('form'))`, then assert — ~15 lines, jsdom required. Solid — `render(() => <Calculator />) `+ `fireEvent.submit(screen.getByRole('form'))` — same. Svelte 5 — `render(Calculator)` + `fireEvent.submit(container.querySelector('form'))` — same but also requires @testing-library/svelte. We provide the same functionality w/ helpers to decrease the code required, no jsdom required (so the tests are fast b/c they run in pure node) **Ahead**
+
+
+1. ✅ **Optional JSON-serializable HTML Attributes:**
+    - **What**: Every binding shows up in the DOM as a `data-state-*` attribute (e.g., `data-state-on-click='{"id":"calculator.saveCalculation","beArgs":{}}'`, `data-state-text="calculator.sum"`)
+    - **Why**: Open DevTools, look at the HTML and see exactly what state is bound. Makes unit tests super simple.
+    - **vs best**: We are the only signal library that attaches its wiring to the DOM. **Unique**
+
 
 1. ✅ **Compiler-generated proxy files**
-    - **What**: The compiler writes `.state/calculator.js` + `.d.ts` files from your `calculator.state.ts`. They register each signal with its `__id`, do HMR wiring, and re-export everything.
-    - **Why**: `import { calculator } from '@onewhoknows/state/compiled'` gives you a typed, tree-shaken, HMR-aware bundle of your state. No manual wiring.
-    - **vs best**: Neither Solid nor Svelte 5 has this — state is imported directly from the source file. **Ahead — compiler handles the plumbing.**
+    - **What**: Our Vite Plugin reads `calculator.state.ts` and writes `.state/calculator.js` + `.state/calculator.d.ts` which helps us do the type-safe bundle of our state via `import { calculator } from '@onewhoknows/state/compiled'`.
+    - **Why**: ...
+    - **vs best**: ...
+
 
 1. ✅ **Two-phase topological scheduler**
     - **What**: When a change ripples through computed values (A feeds B and C, B and C feed D), the scheduler runs in two passes: first recompute everything, then notify everyone. D never runs twice with half-updated inputs.

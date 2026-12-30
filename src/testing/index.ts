@@ -29,6 +29,13 @@ export { resetTestState } from './resetTestState.ts'
 export { flush } from './flush.ts'
 export { renderToDom } from './renderToDom.ts'
 
+
+export { makeDoc } from './makeDoc.ts'
+export { makeWin } from './makeWin.ts'
+export { makeClickContext } from './makeClickContext.ts'
+export { makeInputContext } from './makeInputContext.ts'
+export { makeSubmitContext } from './makeSubmitContext.ts'
+
 // Type re-exports
 export type {
   OnEventPayload,

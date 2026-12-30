@@ -11,10 +11,6 @@
 import { wireElement } from './wireElement.ts'
 
 export function wireTree(root: Document | Element): void {
-  console.log('[wireTree]', {
-    root: root instanceof Document ? 'Document' : `${root.tagName}${root.id ? '#' + root.id : ''}`,
-    descendants: root.querySelectorAll('*').length,
-  })
   if (root instanceof Element && hasStateAttribute(root)) {
     wireElement(root)
   }

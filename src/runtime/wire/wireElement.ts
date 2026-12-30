@@ -27,12 +27,9 @@ import { wireEach } from './wireEach/wireEach.ts'
 const WIRED_MARKER = 'data-state-wired'
 
 export function wireElement(el: Element): void {
-  if (el.hasAttribute(WIRED_MARKER)) {
-    console.log('[wireElement] SKIP (already wired):', el.tagName, el.id)
-    return
-  }
+  if (el.hasAttribute(WIRED_MARKER)) return
+
   const attrs = el.getAttributeNames().filter(n => n.startsWith('data-state-'))
-  console.log('[wireElement] WIRE:', el.tagName, el.id, attrs)
 
   wireEach(el)
   wireSet(el)

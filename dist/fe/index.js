@@ -14,7 +14,7 @@ import {
   wireOnChange,
   wireTree,
   writePersist
-} from "../chunk-WJZF3ISV.js";
+} from "../chunk-QP37XI57.js";
 import "../chunk-O5IV23JC.js";
 import {
   lookup,
@@ -73,189 +73,189 @@ function withTracking(fn, tracker) {
 }
 
 // src/fe/arr/get.ts
-function get(state2) {
+function get(state3) {
   return () => {
-    if (state2.signalRef.current) track(state2.signalRef.current);
-    return state2.items;
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items;
   };
 }
 
 // src/fe/arr/at.ts
-function at(state2) {
+function at(state3) {
   return (index) => {
-    if (state2.signalRef.current) track(state2.signalRef.current);
-    return state2.items[index];
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items[index];
   };
 }
 
 // src/fe/arr/find.ts
-function find(state2) {
+function find(state3) {
   return (predicate) => {
-    if (state2.signalRef.current) track(state2.signalRef.current);
-    return state2.items.find(predicate);
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items.find(predicate);
   };
 }
 
 // src/fe/arr/findIndex.ts
-function findIndex(state2) {
+function findIndex(state3) {
   return (predicate) => {
-    if (state2.signalRef.current) track(state2.signalRef.current);
-    return state2.items.findIndex(predicate);
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items.findIndex(predicate);
   };
 }
 
 // src/fe/arr/length.ts
-function length(state2) {
+function length(state3) {
   return () => {
-    if (state2.signalRef.current) track(state2.signalRef.current);
-    return state2.items.length;
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items.length;
   };
 }
 
 // src/fe/arr/push.ts
-function push(state2) {
+function push(state3) {
   return (...newItems) => {
     if (newItems.length === 0) return;
-    const baseIndex = state2.items.length;
-    state2.items.push(...newItems);
-    state2.persistWrite();
+    const baseIndex = state3.items.length;
+    state3.items.push(...newItems);
+    state3.persistWrite();
     for (let i = 0; i < newItems.length; i++) {
-      state2.emit({ kind: "add", index: baseIndex + i, item: newItems[i] });
+      state3.emit({ kind: "add", index: baseIndex + i, item: newItems[i] });
     }
   };
 }
 
 // src/fe/arr/pop.ts
-function pop(state2) {
+function pop(state3) {
   return () => {
-    if (state2.items.length === 0) return void 0;
-    const item = state2.items.pop();
-    state2.persistWrite();
-    state2.emit({ kind: "remove", index: state2.items.length });
+    if (state3.items.length === 0) return void 0;
+    const item = state3.items.pop();
+    state3.persistWrite();
+    state3.emit({ kind: "remove", index: state3.items.length });
     return item;
   };
 }
 
 // src/fe/arr/updateAt.ts
-function updateAt(state2) {
+function updateAt(state3) {
   return (index, fn) => {
-    if (index < 0 || index >= state2.items.length) return;
-    const current = state2.items[index];
+    if (index < 0 || index >= state3.items.length) return;
+    const current = state3.items[index];
     const next = fn(current);
     if (Object.is(next, current)) return;
-    state2.items[index] = next;
-    state2.persistWrite();
-    state2.emit({ kind: "update", index, item: next });
+    state3.items[index] = next;
+    state3.persistWrite();
+    state3.emit({ kind: "update", index, item: next });
   };
 }
 
 // src/fe/arr/unshift.ts
-function unshift(state2) {
+function unshift(state3) {
   return (...newItems) => {
     if (newItems.length === 0) return;
-    state2.items.unshift(...newItems);
-    state2.persistWrite();
+    state3.items.unshift(...newItems);
+    state3.persistWrite();
     for (let i = 0; i < newItems.length; i++) {
-      state2.emit({ kind: "add", index: i, item: newItems[i] });
+      state3.emit({ kind: "add", index: i, item: newItems[i] });
     }
   };
 }
 
 // src/fe/arr/shift.ts
-function shift(state2) {
+function shift(state3) {
   return () => {
-    if (state2.items.length === 0) return void 0;
-    const item = state2.items.shift();
-    state2.persistWrite();
-    state2.emit({ kind: "remove", index: 0 });
+    if (state3.items.length === 0) return void 0;
+    const item = state3.items.shift();
+    state3.persistWrite();
+    state3.emit({ kind: "remove", index: 0 });
     return item;
   };
 }
 
 // src/fe/arr/insertAt.ts
-function insertAt(state2) {
+function insertAt(state3) {
   return (index, item) => {
-    if (index < 0 || index > state2.items.length) return;
-    state2.items.splice(index, 0, item);
-    state2.persistWrite();
-    state2.emit({ kind: "add", index, item });
+    if (index < 0 || index > state3.items.length) return;
+    state3.items.splice(index, 0, item);
+    state3.persistWrite();
+    state3.emit({ kind: "add", index, item });
   };
 }
 
 // src/fe/arr/removeAt.ts
-function removeAt(state2) {
+function removeAt(state3) {
   return (index) => {
-    if (index < 0 || index >= state2.items.length) return;
-    state2.items.splice(index, 1);
-    state2.persistWrite();
-    state2.emit({ kind: "remove", index });
+    if (index < 0 || index >= state3.items.length) return;
+    state3.items.splice(index, 1);
+    state3.persistWrite();
+    state3.emit({ kind: "remove", index });
   };
 }
 
 // src/fe/arr/removeWhere.ts
-function removeWhere(state2) {
+function removeWhere(state3) {
   return (predicate) => {
     const toRemove = [];
-    for (let i = 0; i < state2.items.length; i++) {
-      if (predicate(state2.items[i])) toRemove.push(i);
+    for (let i = 0; i < state3.items.length; i++) {
+      if (predicate(state3.items[i])) toRemove.push(i);
     }
     if (toRemove.length === 0) return;
     for (let i = toRemove.length - 1; i >= 0; i--) {
       const idx = toRemove[i];
-      state2.items.splice(idx, 1);
-      state2.persistWrite();
-      state2.emit({ kind: "remove", index: idx });
+      state3.items.splice(idx, 1);
+      state3.persistWrite();
+      state3.emit({ kind: "remove", index: idx });
     }
   };
 }
 
 // src/fe/arr/upsert.ts
-function upsert(state2) {
+function upsert(state3) {
   return (keyFn, item) => {
     const itemKey = keyFn(item);
-    for (let i = 0; i < state2.items.length; i++) {
-      if (keyFn(state2.items[i]) === itemKey) {
-        if (Object.is(state2.items[i], item)) return;
-        state2.items[i] = item;
-        state2.persistWrite();
-        state2.emit({ kind: "update", index: i, item });
+    for (let i = 0; i < state3.items.length; i++) {
+      if (keyFn(state3.items[i]) === itemKey) {
+        if (Object.is(state3.items[i], item)) return;
+        state3.items[i] = item;
+        state3.persistWrite();
+        state3.emit({ kind: "update", index: i, item });
         return;
       }
     }
-    const index = state2.items.length;
-    state2.items.push(item);
-    state2.persistWrite();
-    state2.emit({ kind: "add", index, item });
+    const index = state3.items.length;
+    state3.items.push(item);
+    state3.persistWrite();
+    state3.emit({ kind: "add", index, item });
   };
 }
 
 // src/fe/arr/move.ts
-function move(state2) {
+function move(state3) {
   return (from, to) => {
-    if (from < 0 || from >= state2.items.length) return;
-    if (to < 0 || to >= state2.items.length) return;
+    if (from < 0 || from >= state3.items.length) return;
+    if (to < 0 || to >= state3.items.length) return;
     if (from === to) return;
-    const [item] = state2.items.splice(from, 1);
-    state2.items.splice(to, 0, item);
-    state2.persistWrite();
-    state2.emit({ kind: "move", from, to });
+    const [item] = state3.items.splice(from, 1);
+    state3.items.splice(to, 0, item);
+    state3.persistWrite();
+    state3.emit({ kind: "move", from, to });
   };
 }
 
 // src/fe/arr/set.ts
-function set(state2) {
+function set(state3) {
   return (newList) => {
-    if (Object.is(newList, state2.items)) return;
-    state2.items.length = 0;
-    state2.items.push(...newList);
-    state2.persistWrite();
-    state2.emit({ kind: "set", list: [...state2.items] });
+    if (Object.is(newList, state3.items)) return;
+    state3.items.length = 0;
+    state3.items.push(...newList);
+    state3.persistWrite();
+    state3.emit({ kind: "set", list: [...state3.items] });
   };
 }
 
 // src/fe/arr/moveUp.ts
-function moveUp(state2) {
-  const moveFn = move(state2);
+function moveUp(state3) {
+  const moveFn = move(state3);
   return (subject, by = 1) => {
     const from = toIndex(subject);
     const to = Math.max(0, from - by);
@@ -267,11 +267,11 @@ function toIndex(subject) {
 }
 
 // src/fe/arr/moveDown.ts
-function moveDown(state2) {
-  const moveFn = move(state2);
+function moveDown(state3) {
+  const moveFn = move(state3);
   return (subject, by = 1) => {
     const from = toIndex2(subject);
-    const to = Math.min(state2.items.length - 1, from + by);
+    const to = Math.min(state3.items.length - 1, from + by);
     moveFn(from, to);
   };
 }
@@ -280,29 +280,29 @@ function toIndex2(subject) {
 }
 
 // src/fe/arr/subscribe.ts
-function subscribe(state2) {
+function subscribe(state3) {
   return (fn) => {
-    state2.listSubscribers.add(fn);
-    fn(state2.items);
+    state3.listSubscribers.add(fn);
+    fn(state3.items);
     return () => {
-      state2.listSubscribers.delete(fn);
+      state3.listSubscribers.delete(fn);
     };
   };
 }
 
 // src/fe/arr/subscribeDelta.ts
-function subscribeDelta(state2) {
+function subscribeDelta(state3) {
   return (fn) => {
-    state2.deltaSubscribers.add(fn);
+    state3.deltaSubscribers.add(fn);
     return () => {
-      state2.deltaSubscribers.delete(fn);
+      state3.deltaSubscribers.delete(fn);
     };
   };
 }
 
 // src/fe/arr/untrack.ts
-function untrack(state2) {
-  return () => state2.items;
+function untrack(state3) {
+  return () => state3.items;
 }
 
 // src/fe/subscribers/attachSubscribers.ts
@@ -339,7 +339,7 @@ function arr(initial, options) {
     for (const sub of Array.from(listSubscribers)) sub(items);
     flushScheduler();
   };
-  const state2 = {
+  const state3 = {
     items,
     listSubscribers,
     deltaSubscribers,
@@ -349,29 +349,29 @@ function arr(initial, options) {
   };
   const s = {
     __kind: "array",
-    get: get(state2),
-    at: at(state2),
-    find: find(state2),
-    findIndex: findIndex(state2),
-    length: length(state2),
-    push: push(state2),
-    pop: pop(state2),
-    updateAt: updateAt(state2),
-    unshift: unshift(state2),
-    shift: shift(state2),
-    insertAt: insertAt(state2),
-    removeAt: removeAt(state2),
-    removeWhere: removeWhere(state2),
-    upsert: upsert(state2),
-    move: move(state2),
-    moveUp: moveUp(state2),
-    moveDown: moveDown(state2),
-    set: set(state2),
-    subscribe: subscribe(state2),
-    subscribeDelta: subscribeDelta(state2),
-    untrack: untrack(state2)
+    get: get(state3),
+    at: at(state3),
+    find: find(state3),
+    findIndex: findIndex(state3),
+    length: length(state3),
+    push: push(state3),
+    pop: pop(state3),
+    updateAt: updateAt(state3),
+    unshift: unshift(state3),
+    shift: shift(state3),
+    insertAt: insertAt(state3),
+    removeAt: removeAt(state3),
+    removeWhere: removeWhere(state3),
+    upsert: upsert(state3),
+    move: move(state3),
+    moveUp: moveUp(state3),
+    moveDown: moveDown(state3),
+    set: set(state3),
+    subscribe: subscribe(state3),
+    subscribeDelta: subscribeDelta(state3),
+    untrack: untrack(state3)
   };
-  state2.signalRef.current = s;
+  state3.signalRef.current = s;
   attachSubscribers(s, listSubscribers);
   attachDeltaSubscribers(s, deltaSubscribers);
   if (persist) registerPersistKey(persist.key, s, initial);
@@ -650,59 +650,59 @@ function num(initial = 0, options) {
 }
 
 // src/fe/obj/get.ts
-function get2(state2) {
+function get2(state3) {
   return () => {
-    if (state2.signalRef.current) track(state2.signalRef.current);
-    return state2.obj;
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.obj;
   };
 }
 
 // src/fe/obj/writeProp.ts
-function writeProp(state2, key, value) {
-  if (Object.is(state2.obj[key], value)) return;
-  state2.obj[key] = value;
-  state2.persistWrite();
-  state2.emit({ kind: "prop", key, value });
+function writeProp(state3, key, value) {
+  if (Object.is(state3.obj[key], value)) return;
+  state3.obj[key] = value;
+  state3.persistWrite();
+  state3.emit({ kind: "prop", key, value });
 }
 
 // src/fe/obj/setProp.ts
-function setProp(state2) {
+function setProp(state3) {
   return (key, value) => {
-    writeProp(state2, key, value);
+    writeProp(state3, key, value);
   };
 }
 
 // src/fe/obj/assign.ts
-function assign(state2) {
+function assign(state3) {
   return (partial) => {
     const changedKeys = [];
     for (const key of Object.keys(partial)) {
       const next = partial[key];
-      if (!Object.is(state2.obj[key], next)) {
-        state2.obj[key] = next;
+      if (!Object.is(state3.obj[key], next)) {
+        state3.obj[key] = next;
         changedKeys.push(key);
       }
     }
     if (changedKeys.length === 0) return;
-    state2.persistWrite();
+    state3.persistWrite();
     for (const key of changedKeys) {
-      state2.emit({ kind: "prop", key, value: state2.obj[key] });
+      state3.emit({ kind: "prop", key, value: state3.obj[key] });
     }
   };
 }
 
 // src/fe/obj/assignWith.ts
-function assignWith(state2) {
+function assignWith(state3) {
   return (fn) => {
-    assign(state2)(fn(state2.obj));
+    assign(state3)(fn(state3.obj));
   };
 }
 
 // src/fe/obj/set.ts
-function set2(state2) {
+function set2(state3) {
   return (newObj) => {
-    if (Object.is(newObj, state2.obj)) return;
-    const obj2 = state2.obj;
+    if (Object.is(newObj, state3.obj)) return;
+    const obj2 = state3.obj;
     for (const key of Object.keys(obj2)) {
       if (!Object.prototype.hasOwnProperty.call(newObj, key)) {
         delete obj2[key];
@@ -711,72 +711,72 @@ function set2(state2) {
     for (const key of Object.keys(newObj)) {
       obj2[key] = newObj[key];
     }
-    state2.persistWrite();
-    state2.emit({ kind: "set", obj: obj2 });
+    state3.persistWrite();
+    state3.emit({ kind: "set", obj: obj2 });
   };
 }
 
 // src/fe/obj/subscribe.ts
-function subscribe2(state2) {
+function subscribe2(state3) {
   return (fn) => {
-    state2.objSubscribers.add(fn);
-    fn(state2.obj);
+    state3.objSubscribers.add(fn);
+    fn(state3.obj);
     return () => {
-      state2.objSubscribers.delete(fn);
+      state3.objSubscribers.delete(fn);
     };
   };
 }
 
 // src/fe/obj/subscribeDelta.ts
-function subscribeDelta2(state2) {
+function subscribeDelta2(state3) {
   return (fn) => {
-    state2.deltaSubscribers.add(fn);
+    state3.deltaSubscribers.add(fn);
     return () => {
-      state2.deltaSubscribers.delete(fn);
+      state3.deltaSubscribers.delete(fn);
     };
   };
 }
 
 // src/fe/obj/prop.ts
-function prop(state2) {
+function prop(state3) {
   return (key) => {
-    const cached = state2.propSignals.get(key);
+    const cached = state3.propSignals.get(key);
     if (cached) return cached;
     const propSignal = {
       __kind: "propSignal",
       get __id() {
-        const baseId = state2.signalRef.current?.__id ?? "";
+        const baseId = state3.signalRef.current?.__id ?? "";
         return `${baseId}.${String(key)}`;
       },
       get: () => {
         track(propSignal);
-        return state2.obj[key];
+        return state3.obj[key];
       },
       set: (value) => {
-        writeProp(state2, key, value);
+        writeProp(state3, key, value);
       },
       subscribe: (fn) => {
-        let subs = state2.propSubscribers.get(key);
+        let subs = state3.propSubscribers.get(key);
         if (!subs) {
           subs = /* @__PURE__ */ new Set();
-          state2.propSubscribers.set(key, subs);
+          state3.propSubscribers.set(key, subs);
         }
         subs.add(fn);
-        fn(state2.obj[key]);
+        fn(state3.obj[key]);
         return () => {
           subs.delete(fn);
         };
       },
-      untrack: () => state2.obj[key]
+      untrack: () => state3.obj[key]
     };
-    state2.propSignals.set(key, propSignal);
+    state3.propSignals.set(key, propSignal);
     return propSignal;
   };
 }
 
 // src/fe/obj/untrack.ts
-function untrack2(state2) {
-  return () => state2.obj;
+function untrack2(state3) {
+  return () => state3.obj;
 }
 
 // src/fe/obj/obj.ts
@@ -809,7 +809,7 @@ function obj(initial, options) {
     for (const sub of Array.from(objSubscribers)) sub(data);
     flushScheduler();
   };
-  const state2 = {
+  const state3 = {
     obj: data,
     objSubscribers,
     deltaSubscribers,
@@ -821,17 +821,17 @@ function obj(initial, options) {
   };
   const s = {
     __kind: "object",
-    get: get2(state2),
-    setProp: setProp(state2),
-    assign: assign(state2),
-    assignWith: assignWith(state2),
-    set: set2(state2),
-    subscribe: subscribe2(state2),
-    subscribeDelta: subscribeDelta2(state2),
-    prop: prop(state2),
-    untrack: untrack2(state2)
+    get: get2(state3),
+    setProp: setProp(state3),
+    assign: assign(state3),
+    assignWith: assignWith(state3),
+    set: set2(state3),
+    subscribe: subscribe2(state3),
+    subscribeDelta: subscribeDelta2(state3),
+    prop: prop(state3),
+    untrack: untrack2(state3)
   };
-  state2.signalRef.current = s;
+  state3.signalRef.current = s;
   attachSubscribers(s, objSubscribers);
   attachDeltaSubscribers(s, deltaSubscribers);
   if (persist) registerPersistKey(persist.key, s, initial);
@@ -883,36 +883,105 @@ function hydrate() {
   }
 }
 
-// src/runtime/runOnPageLoad.ts
-var hmrObserver = null;
-async function runOnPageLoad() {
-  if (typeof document === "undefined") return;
-  if (document.readyState === "loading") {
-    await new Promise((resolve) => {
-      document.addEventListener("DOMContentLoaded", () => resolve(), { once: true });
-    });
-  }
-  hydrate();
-  wireTree(document);
-  startStorageSync();
-  installHmrRewire();
-}
+// src/runtime/runOnPageLoad/state.ts
+var state2 = {
+  hmrObserver: null
+};
+
+// src/runtime/runOnPageLoad/stateIsInSync.ts
 function stateIsInSync(wrapper) {
-  const state2 = getEachState(wrapper);
-  if (!state2) return true;
-  for (const record of state2.records.values()) {
+  const state3 = getEachState(wrapper);
+  if (!state3) return true;
+  for (const record of state3.records.values()) {
     for (const el of record.elements) {
       if (!wrapper.contains(el)) return false;
     }
   }
   return true;
 }
+
+// src/runtime/runOnPageLoad/isSubscribable.ts
+function isSubscribable(s) {
+  if (!s || typeof s !== "object") return false;
+  const kind = s.__kind;
+  return kind === "signal" || kind === "computed" || kind === "propSignal";
+}
+
+// src/runtime/runOnPageLoad/reapplyText.ts
+function reapplyText(el) {
+  const id = el.getAttribute("data-state-text");
+  if (!id || id.startsWith("__each-item__")) return;
+  const source = lookup(id);
+  if (!isSubscribable(source)) return;
+  el.textContent = String(source.get());
+}
+
+// src/runtime/runOnPageLoad/reapplyModel.ts
+function reapplyModel(el) {
+  const id = el.getAttribute("data-state-model");
+  if (!id || id.startsWith("__each-item__")) return;
+  const source = lookup(id);
+  if (!isSubscribable(source)) return;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    el.value = String(source.get() ?? "");
+  }
+}
+
+// src/runtime/runOnPageLoad/reapplyHtml.ts
+function reapplyHtml(el) {
+  const id = el.getAttribute("data-state-html");
+  if (!id || id.startsWith("__each-item__")) return;
+  const source = lookup(id);
+  if (!isSubscribable(source)) return;
+  el.innerHTML = String(source.get());
+}
+
+// src/runtime/runOnPageLoad/reapplyAttribute.ts
+function reapplyAttribute(el) {
+  const spec = el.getAttribute("data-state-attribute");
+  if (!spec) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(spec);
+  } catch {
+    return;
+  }
+  if (!parsed || typeof parsed !== "object" || typeof parsed.condition !== "string" || typeof parsed.name !== "string") return;
+  const { condition, name, value, valueSignal } = parsed;
+  if (condition.startsWith("__each-item__")) return;
+  const cond = lookup(condition);
+  if (!isSubscribable(cond)) return;
+  if (!cond.get()) {
+    el.removeAttribute(name);
+    return;
+  }
+  let attrValue = "";
+  if (typeof value === "string") {
+    attrValue = value;
+  } else if (typeof valueSignal === "string") {
+    const vs = lookup(valueSignal);
+    if (isSubscribable(vs)) attrValue = String(vs.get());
+  }
+  el.setAttribute(name, attrValue);
+}
+
+// src/runtime/runOnPageLoad/reapplyState.ts
+function reapplyState() {
+  for (const el of document.querySelectorAll("*")) {
+    reapplyText(el);
+    reapplyModel(el);
+    reapplyHtml(el);
+    reapplyAttribute(el);
+  }
+}
+
+// src/runtime/runOnPageLoad/installHmrRewire.ts
 function installHmrRewire(hot = import.meta.hot) {
   if (!hot) return;
-  if (hmrObserver) return;
+  if (state2.hmrObserver) return;
   if (typeof MutationObserver === "undefined") return;
   if (typeof document === "undefined" || !document.body) return;
-  hmrObserver = new MutationObserver((mutations) => {
+  state2.hmrObserver = new MutationObserver((mutations) => {
     const toRewire = /* @__PURE__ */ new Set();
     for (const m of mutations) {
       for (const node of m.addedNodes) {
@@ -932,8 +1001,25 @@ function installHmrRewire(hot = import.meta.hot) {
       el.removeAttribute("data-state-wired");
       wireTree(el);
     }
+    if (toRewire.size > 0) {
+      reapplyState();
+    }
   });
-  hmrObserver.observe(document.body, { childList: true, subtree: true });
+  state2.hmrObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+// src/runtime/runOnPageLoad/runOnPageLoad.ts
+async function runOnPageLoad() {
+  if (typeof document === "undefined") return;
+  if (document.readyState === "loading") {
+    await new Promise((resolve) => {
+      document.addEventListener("DOMContentLoaded", () => resolve(), { once: true });
+    });
+  }
+  hydrate();
+  wireTree(document);
+  startStorageSync();
+  installHmrRewire();
 }
 
 // src/fe/str/str.ts
