@@ -983,6 +983,7 @@ function installHmrRewire(hot = import.meta.hot) {
   if (typeof document === "undefined" || !document.body) return;
   state2.hmrObserver = new MutationObserver((mutations) => {
     const toRewire = /* @__PURE__ */ new Set();
+    const strippedElements = /* @__PURE__ */ new Set();
     let needsReapply = false;
     for (const m of mutations) {
       for (const node of m.addedNodes) {
@@ -1002,6 +1003,7 @@ function installHmrRewire(hot = import.meta.hot) {
         const el = m.target;
         if (!el.hasAttribute("data-state-wired")) {
           needsReapply = true;
+          strippedElements.add(el);
         }
       }
     }
@@ -1011,6 +1013,11 @@ function installHmrRewire(hot = import.meta.hot) {
     }
     if (needsReapply) {
       reapplyState();
+      for (const el of strippedElements) {
+        if (hasStateAttribute(el)) {
+          el.setAttribute("data-state-wired", "");
+        }
+      }
     }
   });
   state2.hmrObserver.observe(document.body, {
@@ -1019,6 +1026,12 @@ function installHmrRewire(hot = import.meta.hot) {
     attributes: true,
     attributeFilter: ["data-state-wired"]
   });
+}
+function hasStateAttribute(el) {
+  for (const attr of Array.from(el.attributes)) {
+    if (attr.name.startsWith("data-state-")) return true;
+  }
+  return false;
 }
 
 // src/runtime/runOnPageLoad/runOnPageLoad.ts

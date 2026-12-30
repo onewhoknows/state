@@ -20,6 +20,12 @@ import { reapplyState } from './reapplyState.ts'
  *      from data-state-attribute) were likely stripped too — reapplyState
  *      restores them without touching listeners or subscriptions.
  *
+ * After reapplyState, stripped elements are **re-marked** so the next HMR
+ * can detect them being stripped again. Without this, the second+ HMR cycle
+ * sees no marker-removal mutations (already gone) and reapplyState never
+ * runs — leaving state-driven attributes like `hidden` stuck in their
+ * server-default (absent) state.
+ *
  * Idempotent — the first call installs the observer, subsequent calls no-op.
  * `hot` defaults to `import.meta.hot` (undefined in production → no observer).
  */
@@ -33,6 +39,7 @@ export function installHmrRewire(
 
   state.hmrObserver = new MutationObserver((mutations) => {
     const toRewire = new Set<Element>()
+    const strippedElements = new Set<Element>()
     let needsReapply = false
 
     for (const m of mutations) {
@@ -42,7 +49,7 @@ export function installHmrRewire(
       }
 
       // 2. Removals from each-wrappers — if records now point at gone
-      //    elements, re-wire the wrapper (reconcile restores the rows)
+      //    elements, re-wire the wrapper (reconcile restores rows)
       if (m.removedNodes.length > 0) {
         let ancestor: Element | null = m.target as Element
         while (ancestor && !ancestor.hasAttribute('data-state-each')) {
@@ -54,52 +61,56 @@ export function installHmrRewire(
         }
       }
 
-      // 3. Attribute removal of data-state-wired — HMR signal.
-      //    hot-reload's server-vs-client attribute diff strips this marker
-      //    from every element that existed at initial load (server HTML
-      //    doesn't carry it). Any such removal tells us the diff ran and
-      //    state-driven attributes (like `hidden` from data-state-attribute)
-      //    were probably stripped alongside it.
-      //
-      //    We don't re-wire the element here — its listeners and
-      //    subscriptions from initial load are still active (HMR only
-      //    strips attributes, not listeners); re-wiring would double-attach
-      //    event handlers (addEventListener doesn't dedupe across fresh
-      //    closures). We just reapply current signal values into the DOM.
+      // 3. Attribute removal of data-state-wired — HMR signal
       if (m.type === 'attributes' && m.attributeName === 'data-state-wired') {
         const el = m.target as Element
         if (!el.hasAttribute('data-state-wired')) {
           needsReapply = true
+          strippedElements.add(el)
         }
       }
     }
 
-    // Re-wire affected each-wrappers — removes the marker (no-op if HMR
-    // already removed it) so wireElement runs; wireEach disposes the old
-    // state via cleanup and reconciles fresh.
+    // Re-wire affected each-wrappers
     for (const el of toRewire) {
       el.removeAttribute('data-state-wired')
       wireTree(el)
     }
 
-    // Re-apply state to non-each bindings if HMR was detected. Fixes
-    // `hidden` on data-state-attribute elements, textContent on
-    // data-state-text, value on data-state-model, innerHTML on
-    // data-state-html. Does not re-subscribe — subscriptions from initial
-    // load are still active.
+    // Re-apply state to non-each bindings if HMR was detected.
+    // Then re-mark elements whose marker was stripped so the next HMR cycle
+    // can detect their removal again — keeping reapplyState running on
+    // every HMR, not just the first.
     if (needsReapply) {
       reapplyState()
+
+      for (const el of strippedElements) {
+        // Only re-mark if the element is still state-bound. If HMR also
+        // removed all its data-state-* attributes (rare), don't lie by
+        // marking it as wired.
+        if (hasStateAttribute(el)) {
+          el.setAttribute('data-state-wired', '')
+        }
+      }
     }
   })
 
-  // Watch childList (additions + removals) AND attribute mutations on
-  // `data-state-wired` only — the attribute-filtered observation is cheap
-  // (only fires for that specific attribute) and gives us a reliable HMR
-  // signal independent of whether hot-reload removed any children.
   state.hmrObserver.observe(document.body, {
     childList: true,
     subtree: true,
     attributes: true,
     attributeFilter: ['data-state-wired'],
   })
+}
+
+/**
+ * True when the element carries at least one `data-state-*` attribute.
+ * Local copy (wireTree's hasStateAttribute is private). Re-marking is
+ * only meaningful for elements that are actually state-bound.
+ */
+function hasStateAttribute(el: Element): boolean {
+  for (const attr of Array.from(el.attributes)) {
+    if (attr.name.startsWith('data-state-')) return true
+  }
+  return false
 }

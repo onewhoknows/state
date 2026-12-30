@@ -13,6 +13,12 @@
  *      from data-state-attribute) were likely stripped too — reapplyState
  *      restores them without touching listeners or subscriptions.
  *
+ * After reapplyState, stripped elements are **re-marked** so the next HMR
+ * can detect them being stripped again. Without this, the second+ HMR cycle
+ * sees no marker-removal mutations (already gone) and reapplyState never
+ * runs — leaving state-driven attributes like `hidden` stuck in their
+ * server-default (absent) state.
+ *
  * Idempotent — the first call installs the observer, subsequent calls no-op.
  * `hot` defaults to `import.meta.hot` (undefined in production → no observer).
  */
