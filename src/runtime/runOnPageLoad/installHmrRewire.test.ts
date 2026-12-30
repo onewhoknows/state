@@ -267,3 +267,137 @@ describe('installHmrRewire — each-wrapper removals', () => {
     expect(span.textContent).toBe('reapplied')
   })
 })
+
+describe('installHmrRewire — attribute-removal detection (HMR attribute diff)', () => {
+  it('reapplies state when hot-reload strips data-state-wired from an element', async () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ flag })
+
+    const p = document.createElement('p')
+    p.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'test.flag', name: 'hidden', value: '' }),
+    )
+    p.setAttribute('data-state-wired', '')
+    document.body.appendChild(p)
+
+    // Initial state: hidden present (hasCalculations was true at some point)
+    p.setAttribute('hidden', '')
+
+    installHmrRewire(true)
+
+    // Simulate hot-reload attribute diff: strip the marker AND the state-
+    // driven `hidden` attribute (both are client-only — server HTML doesn't
+    // carry them)
+    p.removeAttribute('data-state-wired')
+    p.removeAttribute('hidden')
+
+    await flushObserver()
+
+    // Observer detected the attribute removal → reapplyState → hidden restored
+    expect(p.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('reapplies textContent when hot-reload strips data-state-wired from a span', async () => {
+    const s = Object.assign(signal('Alice'), { __id: 'test.name' } as const)
+    register({ name: s })
+
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', 'test.name')
+    span.setAttribute('data-state-wired', '')
+    span.textContent = 'Alice'
+    document.body.appendChild(span)
+
+    installHmrRewire(true)
+
+    // Simulate hot-reload attribute diff
+    span.removeAttribute('data-state-wired')
+    span.textContent = 'stale'  // server default
+
+    await flushObserver()
+
+    expect(span.textContent).toBe('Alice')
+  })
+
+  it('reapplies input value when hot-reload strips data-state-wired from an input', async () => {
+    const s = Object.assign(signal('42'), { __id: 'test.num' } as const)
+    register({ num: s })
+
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'test.num')
+    input.setAttribute('data-state-wired', '')
+    input.value = '42'
+    document.body.appendChild(input)
+
+    installHmrRewire(true)
+
+    // Simulate hot-reload attribute diff
+    input.removeAttribute('data-state-wired')
+    input.value = ''  // server default
+
+    await flushObserver()
+
+    expect(input.value).toBe('42')
+  })
+
+  it('does NOT re-wire the element (no double-attach of event listeners)', async () => {
+    const calls: number[] = []
+    const action = Object.assign(
+      () => { calls.push(1) },
+      { __kind: 'action' as const, __id: 'test.act' },
+    )
+    register({ act: action })
+
+    const button = document.createElement('button')
+    button.setAttribute('data-state-on-click', JSON.stringify({ id: 'test.act', beArgs: {} }))
+    // DON'T pre-set data-state-wired — wireTree will add it after wiring.
+    // Pre-setting would cause wireElement's marker guard to bail → no
+    // listener attached → the subsequent button.click() fires nothing.
+    document.body.appendChild(button)
+
+    // Wire once (initial load) — this adds the data-state-wired marker
+    const { wireTree } = await import('../wire/wireTree.ts')
+    wireTree(button)
+    expect(button.hasAttribute('data-state-wired')).toBe(true)
+
+    // Sanity: click fires the listener once
+    button.click()
+    expect(calls).toHaveLength(1)
+    calls.length = 0
+
+    installHmrRewire(true)
+
+    // Simulate hot-reload's attribute diff — strip the marker
+    button.removeAttribute('data-state-wired')
+
+    await flushObserver()
+
+    // Click again — the original listener is still attached, still fires
+    // exactly once. If re-wiring had happened, we'd have TWO listeners →
+    // calls.length === 2 → double-action bug.
+    button.click()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('does not trigger reapply on an unrelated attribute change', async () => {
+    const s = Object.assign(signal('hi'), { __id: 'test.msg' } as const)
+    register({ msg: s })
+
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', 'test.msg')
+    span.textContent = 'hi'
+    document.body.appendChild(span)
+
+    installHmrRewire(true)
+
+    // Change an unrelated attribute — observer should NOT fire (attributeFilter
+    // limits observation to data-state-wired)
+    span.setAttribute('class', 'new-class')
+
+    await flushObserver()
+
+    // textContent was manually set to something stale? No — we didn't touch it.
+    // Verify the observer didn't do anything (span.textContent unchanged)
+    expect(span.textContent).toBe('hi')
+  })
+})
