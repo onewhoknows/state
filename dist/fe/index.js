@@ -24,37 +24,6 @@ import {
   unregister
 } from "../chunk-FBLS2P3W.js";
 
-// src/fe/persist/readPersist.ts
-function readPersist(info) {
-  try {
-    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
-    if (!storage) return void 0;
-    const raw = storage.getItem(info.key);
-    if (raw === null) return void 0;
-    return JSON.parse(raw);
-  } catch {
-    return void 0;
-  }
-}
-
-// src/fe/persist/createPersist.ts
-function createPersist(config) {
-  if ("localStorage" in config) {
-    return { type: "localStorage", key: config.localStorage };
-  }
-  return { type: "sessionStorage", key: config.sessionStorage };
-}
-
-// src/fe/persist/registerPersistKey.ts
-function registerPersistKey(key, signal2, initial) {
-  let arr2 = signalsByKey.get(key);
-  if (!arr2) {
-    arr2 = [];
-    signalsByKey.set(key, arr2);
-  }
-  arr2.push({ signal: signal2, initial });
-}
-
 // src/fe/tracking.ts
 var currentTracker = null;
 function track(source) {
@@ -72,14 +41,6 @@ function withTracking(fn, tracker) {
   }
 }
 
-// src/fe/arr/get.ts
-function get(state3) {
-  return () => {
-    if (state3.signalRef.current) track(state3.signalRef.current);
-    return state3.items;
-  };
-}
-
 // src/fe/arr/at.ts
 function at(state3) {
   return (index) => {
@@ -88,27 +49,41 @@ function at(state3) {
   };
 }
 
+// src/fe/arr/set.ts
+function set(state3) {
+  return (newList) => {
+    if (Object.is(newList, state3.items)) return;
+    state3.items.length = 0;
+    state3.items.push(...newList);
+    state3.persistWrite();
+    state3.emit({ kind: "set", list: [...state3.items] });
+  };
+}
+
+// src/fe/arr/pop.ts
+function pop(state3) {
+  return () => {
+    if (state3.items.length === 0) return void 0;
+    const item = state3.items.pop();
+    state3.persistWrite();
+    state3.emit({ kind: "remove", index: state3.items.length });
+    return item;
+  };
+}
+
+// src/fe/arr/get.ts
+function get(state3) {
+  return () => {
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items;
+  };
+}
+
 // src/fe/arr/find.ts
 function find(state3) {
   return (predicate) => {
     if (state3.signalRef.current) track(state3.signalRef.current);
     return state3.items.find(predicate);
-  };
-}
-
-// src/fe/arr/findIndex.ts
-function findIndex(state3) {
-  return (predicate) => {
-    if (state3.signalRef.current) track(state3.signalRef.current);
-    return state3.items.findIndex(predicate);
-  };
-}
-
-// src/fe/arr/length.ts
-function length(state3) {
-  return () => {
-    if (state3.signalRef.current) track(state3.signalRef.current);
-    return state3.items.length;
   };
 }
 
@@ -125,39 +100,16 @@ function push(state3) {
   };
 }
 
-// src/fe/arr/pop.ts
-function pop(state3) {
-  return () => {
-    if (state3.items.length === 0) return void 0;
-    const item = state3.items.pop();
+// src/fe/arr/move.ts
+function move(state3) {
+  return (from, to) => {
+    if (from < 0 || from >= state3.items.length) return;
+    if (to < 0 || to >= state3.items.length) return;
+    if (from === to) return;
+    const [item] = state3.items.splice(from, 1);
+    state3.items.splice(to, 0, item);
     state3.persistWrite();
-    state3.emit({ kind: "remove", index: state3.items.length });
-    return item;
-  };
-}
-
-// src/fe/arr/updateAt.ts
-function updateAt(state3) {
-  return (index, fn) => {
-    if (index < 0 || index >= state3.items.length) return;
-    const current = state3.items[index];
-    const next = fn(current);
-    if (Object.is(next, current)) return;
-    state3.items[index] = next;
-    state3.persistWrite();
-    state3.emit({ kind: "update", index, item: next });
-  };
-}
-
-// src/fe/arr/unshift.ts
-function unshift(state3) {
-  return (...newItems) => {
-    if (newItems.length === 0) return;
-    state3.items.unshift(...newItems);
-    state3.persistWrite();
-    for (let i = 0; i < newItems.length; i++) {
-      state3.emit({ kind: "add", index: i, item: newItems[i] });
-    }
+    state3.emit({ kind: "move", from, to });
   };
 }
 
@@ -172,40 +124,11 @@ function shift(state3) {
   };
 }
 
-// src/fe/arr/insertAt.ts
-function insertAt(state3) {
-  return (index, item) => {
-    if (index < 0 || index > state3.items.length) return;
-    state3.items.splice(index, 0, item);
-    state3.persistWrite();
-    state3.emit({ kind: "add", index, item });
-  };
-}
-
-// src/fe/arr/removeAt.ts
-function removeAt(state3) {
-  return (index) => {
-    if (index < 0 || index >= state3.items.length) return;
-    state3.items.splice(index, 1);
-    state3.persistWrite();
-    state3.emit({ kind: "remove", index });
-  };
-}
-
-// src/fe/arr/removeWhere.ts
-function removeWhere(state3) {
-  return (predicate) => {
-    const toRemove = [];
-    for (let i = 0; i < state3.items.length; i++) {
-      if (predicate(state3.items[i])) toRemove.push(i);
-    }
-    if (toRemove.length === 0) return;
-    for (let i = toRemove.length - 1; i >= 0; i--) {
-      const idx = toRemove[i];
-      state3.items.splice(idx, 1);
-      state3.persistWrite();
-      state3.emit({ kind: "remove", index: idx });
-    }
+// src/fe/arr/length.ts
+function length(state3) {
+  return () => {
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items.length;
   };
 }
 
@@ -229,30 +152,6 @@ function upsert(state3) {
   };
 }
 
-// src/fe/arr/move.ts
-function move(state3) {
-  return (from, to) => {
-    if (from < 0 || from >= state3.items.length) return;
-    if (to < 0 || to >= state3.items.length) return;
-    if (from === to) return;
-    const [item] = state3.items.splice(from, 1);
-    state3.items.splice(to, 0, item);
-    state3.persistWrite();
-    state3.emit({ kind: "move", from, to });
-  };
-}
-
-// src/fe/arr/set.ts
-function set(state3) {
-  return (newList) => {
-    if (Object.is(newList, state3.items)) return;
-    state3.items.length = 0;
-    state3.items.push(...newList);
-    state3.persistWrite();
-    state3.emit({ kind: "set", list: [...state3.items] });
-  };
-}
-
 // src/fe/arr/moveUp.ts
 function moveUp(state3) {
   const moveFn = move(state3);
@@ -264,6 +163,56 @@ function moveUp(state3) {
 }
 function toIndex(subject) {
   return typeof subject === "number" ? subject : subject.__index;
+}
+
+// src/fe/arr/unshift.ts
+function unshift(state3) {
+  return (...newItems) => {
+    if (newItems.length === 0) return;
+    state3.items.unshift(...newItems);
+    state3.persistWrite();
+    for (let i = 0; i < newItems.length; i++) {
+      state3.emit({ kind: "add", index: i, item: newItems[i] });
+    }
+  };
+}
+
+// src/fe/arr/untrack.ts
+function untrack(state3) {
+  return () => state3.items;
+}
+
+// src/fe/arr/updateAt.ts
+function updateAt(state3) {
+  return (index, fn) => {
+    if (index < 0 || index >= state3.items.length) return;
+    const current = state3.items[index];
+    const next = fn(current);
+    if (Object.is(next, current)) return;
+    state3.items[index] = next;
+    state3.persistWrite();
+    state3.emit({ kind: "update", index, item: next });
+  };
+}
+
+// src/fe/arr/removeAt.ts
+function removeAt(state3) {
+  return (index) => {
+    if (index < 0 || index >= state3.items.length) return;
+    state3.items.splice(index, 1);
+    state3.persistWrite();
+    state3.emit({ kind: "remove", index });
+  };
+}
+
+// src/fe/arr/insertAt.ts
+function insertAt(state3) {
+  return (index, item) => {
+    if (index < 0 || index > state3.items.length) return;
+    state3.items.splice(index, 0, item);
+    state3.persistWrite();
+    state3.emit({ kind: "add", index, item });
+  };
 }
 
 // src/fe/arr/moveDown.ts
@@ -279,6 +228,14 @@ function toIndex2(subject) {
   return typeof subject === "number" ? subject : subject.__index;
 }
 
+// src/fe/arr/findIndex.ts
+function findIndex(state3) {
+  return (predicate) => {
+    if (state3.signalRef.current) track(state3.signalRef.current);
+    return state3.items.findIndex(predicate);
+  };
+}
+
 // src/fe/arr/subscribe.ts
 function subscribe(state3) {
   return (fn) => {
@@ -287,6 +244,23 @@ function subscribe(state3) {
     return () => {
       state3.listSubscribers.delete(fn);
     };
+  };
+}
+
+// src/fe/arr/removeWhere.ts
+function removeWhere(state3) {
+  return (predicate) => {
+    const toRemove = [];
+    for (let i = 0; i < state3.items.length; i++) {
+      if (predicate(state3.items[i])) toRemove.push(i);
+    }
+    if (toRemove.length === 0) return;
+    for (let i = toRemove.length - 1; i >= 0; i--) {
+      const idx = toRemove[i];
+      state3.items.splice(idx, 1);
+      state3.persistWrite();
+      state3.emit({ kind: "remove", index: idx });
+    }
   };
 }
 
@@ -300,14 +274,40 @@ function subscribeDelta(state3) {
   };
 }
 
-// src/fe/arr/untrack.ts
-function untrack(state3) {
-  return () => state3.items;
+// src/fe/persist/readPersist.ts
+function readPersist(info) {
+  try {
+    const storage = info.type === "localStorage" ? globalThis.localStorage : globalThis.sessionStorage;
+    if (!storage) return void 0;
+    const raw = storage.getItem(info.key);
+    if (raw === null) return void 0;
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
+}
+
+// src/fe/persist/createPersist.ts
+function createPersist(config) {
+  if ("localStorage" in config) {
+    return { type: "localStorage", key: config.localStorage };
+  }
+  return { type: "sessionStorage", key: config.sessionStorage };
 }
 
 // src/fe/subscribers/attachSubscribers.ts
 function attachSubscribers(source, subscribers) {
   SUBSCRIBERS.set(source, subscribers);
+}
+
+// src/fe/persist/registerPersistKey.ts
+function registerPersistKey(key, signal2, initial) {
+  let arr2 = signalsByKey.get(key);
+  if (!arr2) {
+    arr2 = [];
+    signalsByKey.set(key, arr2);
+  }
+  arr2.push({ signal: signal2, initial });
 }
 
 // src/fe/subscribers/deltaSubscribersMap.ts

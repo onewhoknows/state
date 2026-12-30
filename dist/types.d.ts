@@ -1,4 +1,5 @@
 import type { Child } from 'hono/jsx';
+/** @see [❤️ Documentation](./docs/fe/Signal.md) */
 export type Signal<T> = {
     readonly __kind: 'signal';
     get(): T;
@@ -36,6 +37,7 @@ export type ArrayDelta<T> = {
     kind: 'set';
     list: readonly T[];
 };
+/** @see [❤️ Documentation](./docs/fe/ArraySignal.md) */
 export type ArraySignal<T> = {
     readonly __kind: 'array';
     get(): readonly T[];

@@ -75,22 +75,6 @@ function walkTopLevelElements(vnode, fn) {
   }
 }
 
-// src/be/each/renderEachItem.ts
-function renderEachItem(render, feEachItemAccessor, feEachItemKeyValue) {
-  const vnode = render(feEachItemAccessor);
-  let hasElement = false;
-  walkTopLevelElements(vnode, (el) => {
-    hasElement = true;
-    el.props["data-each-item"] = feEachItemKeyValue;
-  });
-  if (!hasElement) {
-    throw new Error(
-      `each: render must return an element or fragment (got ${typeof vnode}). Bare text, component references, and null are not supported.`
-    );
-  }
-  return vnode;
-}
-
 // src/be/each/buildWrapper.tsx
 import { jsx } from "hono/jsx/jsx-runtime";
 function buildWrapper(wrapper, listId, keyField, children, template) {
@@ -109,6 +93,22 @@ function buildWrapper(wrapper, listId, keyField, children, template) {
   w.props["children"] = allChildren;
   w.children = allChildren;
   return w;
+}
+
+// src/be/each/renderEachItem.ts
+function renderEachItem(render, feEachItemAccessor, feEachItemKeyValue) {
+  const vnode = render(feEachItemAccessor);
+  let hasElement = false;
+  walkTopLevelElements(vnode, (el) => {
+    hasElement = true;
+    el.props["data-each-item"] = feEachItemKeyValue;
+  });
+  if (!hasElement) {
+    throw new Error(
+      `each: render must return an element or fragment (got ${typeof vnode}). Bare text, component references, and null are not supported.`
+    );
+  }
+  return vnode;
 }
 
 // src/be/each/each.tsx

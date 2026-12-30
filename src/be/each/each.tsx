@@ -1,19 +1,15 @@
-// src/be/each/each.tsx
-//
-// Server-side render for `each()`. Orchestrates:
-// 1. Validate keys (unique, non-null)
-// 2. Render each child with data-each-item attribute + `_index` on the accessor
-// 3. Render the template child (key = __KEY__ placeholder) in a <template>
-// 4. Build the wrapper with children + template
+// state/src/be/each/each.tsx
 
-import type { Child } from 'hono/jsx'
 import { getId } from '../ids.ts'
-import { validateKeys } from './validateKeys.ts'
-import { renderEachItem } from './renderEachItem.ts'
-import { buildWrapper } from './buildWrapper.tsx'
+import type { Child } from 'hono/jsx'
 import type { EachConfig } from '../../types.ts'
+import { validateKeys } from './validateKeys.ts'
+import { buildWrapper } from './buildWrapper.tsx'
+import { renderEachItem } from './renderEachItem.ts'
 import { makeEachItem, makeTemplateEachItem } from '../../makeEachItem/makeEachItem.ts'
 
+
+/** @see [❤️ Documentation](../../docs/be/each.md) */
 export function each<T>(config: EachConfig<T>): Child {
   const { list, key, render, wrapper } = config
   const listId = getId(list, 'each')
@@ -25,6 +21,7 @@ export function each<T>(config: EachConfig<T>): Child {
 
   const eachItems: Child[] = items.map((item, feIndex) => {
     const keyValue = (item as Record<string, unknown>)[keyField] as string | number
+
     return renderEachItem(
       render,
       makeEachItem(keyValue, item, feIndex),
@@ -32,9 +29,6 @@ export function each<T>(config: EachConfig<T>): Child {
     )
   })
 
-  // Template child runs with __index = -1 (sentinel). The template is a
-  // blueprint — a move() call inside it should be a loud no-op rather than
-  // silently reordering child 0.
   const templateContent = renderEachItem(
     render,
     makeTemplateEachItem<T>(),
