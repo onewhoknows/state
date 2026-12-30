@@ -1,4 +1,4 @@
-# `@onewhoknows/state`
+# `State`
 
 ## Comparison
 
@@ -140,10 +140,11 @@
       })
       ```
     - **vs best**:
-        - React Testing Library: `render(<Calculator />)` + `fireEvent.submit(screen.getByRole('form'))` + assert = ~15 lines and jsdom is required.
-        - Solid: `render(() => <Calculator />) `+ `fireEvent.submit(screen.getByRole('form'))` = same.
-        - Svelte: `render(Calculator)` + `fireEvent.submit(container.querySelector('form'))` = same but also requires `@testing-library/svelte`.
-        - We provide this functionality w/ less code required, no jsdom required and faster test runs (b/c no jsdom = pure node). **Ahead**
+        - React Testing Library: `document.title` is a global. Every test that writes it needs `document.title = ''` in `beforeEach()`. Forgot the reset and we've gotta bug.
+        - Solid: Same.
+        - Svelte: Same.
+        - Vue: Same.
+        - With **State**, `makeDoc()` returns a new Document per call. Two tests each own their own `doc.title` and no beforeEach() is required. And our consistent API within each of our listeners is a lovely developer experience win, that ensures `fe` (frontend / browser) code stays off the `be` (backend / server) with no `isServer` conditions required. **Ahead**
 
 
 1. ✅ **Optimal JSON-serializable HTML Attributes:**
@@ -209,22 +210,23 @@
     // types
     type Calculation = { id: string; sum: number }
     ```
-- **src/calculator.state.ts**
+- **src/calculator.state.test.ts**
     ```ts
     import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-    import { invokeListener, invokeChangeListener, makeEvent, resetTestState, } from '@onewhoknows/state/testing'
-    import { num1, num2, calculations, sum, hasCalculations, changeTitle, reset, saveCalculation, removeCalculation, moveCalculation, } from './calculator.state.ts'
+    import { invokeListener, invokeChangeListener, makeDoc, makeSubmitContext, resetTestState } from '@onewhoknows/state/testing'
+    import { num1, num2, calculations, sum, hasCalculations, changeTitle, reset, saveCalculation, removeCalculation, moveCalculation } from './calculator.state.ts'
 
-    let uuidN = 0
+    let uuidCounter = 0
 
     beforeEach(() => {
       resetTestState()
       num1.set('')
       num2.set('')
       calculations.set([])
-      document.title = ''
-      uuidN = 0
-      vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `uuid-${++uuidN}` as any)
+      uuidCounter = 0
+      vi.spyOn(crypto, 'randomUUID').mockImplementation(
+        () => `uuid-${++uuidCounter}` as any,
+      )
     })
 
     afterEach(() => {
@@ -232,18 +234,66 @@
     })
 
 
-    describe('sum', () => {
+    describe('num1 / num2 — signals', () => {
+      it('start as empty strings', () => {
+        expect(num1.get()).toBe('')
+        expect(num2.get()).toBe('')
+      })
+
+      it('num1.set updates the value', () => {
+        num1.set('5')
+        expect(num1.get()).toBe('5')
+      })
+
+      it('num2.set updates the value', () => {
+        num2.set('3')
+        expect(num2.get()).toBe('3')
+      })
+
+      it('notifies subscribers on set', () => {
+        const calls: string[] = []
+        num1.subscribe(v => calls.push(v))
+        num1.set('5')
+        expect(calls).toEqual(['', '5'])
+      })
+    })
+
+
+    describe('calculations — array signal', () => {
+      it('starts empty', () => {
+        expect(calculations.get()).toEqual([])
+      })
+
+      it('unshift adds to the front', () => {
+        calculations.unshift({ id: 'a', sum: 1 })
+        calculations.unshift({ id: 'b', sum: 2 })
+        expect(calculations.get().map(c => c.id)).toEqual(['b', 'a'])
+      })
+
+      it('removeWhere removes matching items', () => {
+        calculations.set([
+          { id: 'a', sum: 1 },
+          { id: 'b', sum: 2 },
+          { id: 'c', sum: 3 },
+        ])
+        calculations.removeWhere(c => c.id === 'b')
+        expect(calculations.get().map(c => c.id)).toEqual(['a', 'c'])
+      })
+    })
+
+
+    describe('sum — computed', () => {
       it('is 0 when both inputs are empty', () => {
         expect(sum.get()).toBe(0)
       })
 
-      it('adds num1 + num2 as numbers', () => {
+      it('adds num1 + num2', () => {
         num1.set('5')
         num2.set('3')
         expect(sum.get()).toBe(8)
       })
 
-      it('handles negative numbers', () => {
+      it('handles negative values', () => {
         num1.set('-5')
         num2.set('3')
         expect(sum.get()).toBe(-2)
@@ -260,39 +310,62 @@
         num2.set('1')
         expect(sum.get()).toBeNaN()
       })
-
-      it('recomputes when num1 changes', () => {
-        num2.set('5')
-        expect(sum.get()).toBe(5)
-        num1.set('10')
-        expect(sum.get()).toBe(15)
-      })
-
-      it('recomputes when num2 changes', () => {
-        num1.set('5')
-        expect(sum.get()).toBe(5)
-        num2.set('10')
-        expect(sum.get()).toBe(15)
-      })
     })
 
 
-    describe('hasCalculations', () => {
+    describe('hasCalculations — computed', () => {
       it('is false for an empty list', () => {
         expect(hasCalculations.get()).toBe(false)
       })
 
-      it('is true when calculations has at least one item', () => {
+      it('is true when calculations has items', () => {
         calculations.set([{ id: 'a', sum: 3 }])
         expect(hasCalculations.get()).toBe(true)
       })
 
-      it('toggles false → true → false as the list changes', () => {
+      it('toggles as the list changes', () => {
         expect(hasCalculations.get()).toBe(false)
         calculations.set([{ id: 'a', sum: 3 }])
         expect(hasCalculations.get()).toBe(true)
         calculations.set([])
         expect(hasCalculations.get()).toBe(false)
+      })
+    })
+
+
+    describe('changeTitle', () => {
+      it('sets document.title to "Sum: 8" on first invoke (via makeDoc)', () => {
+        num1.set('5')
+        num2.set('3')
+        const doc = makeDoc({ title: '' })
+
+        invokeChangeListener(changeTitle, { doc })
+
+        expect(doc.title).toBe('Sum: 8')
+      })
+
+      it('sets document.title to "Sum: 0" when sum is 0 (via makeDoc)', () => {
+        const doc = makeDoc({ title: '' })
+
+        invokeChangeListener(changeTitle, { doc })
+
+        expect(doc.title).toBe('Sum: 0')
+      })
+
+      it('updates document.title when sum changes after wiring', () => {
+        document.title = ''
+        invokeChangeListener(changeTitle)
+
+        expect(document.title).toBe('Sum: 0')
+
+        num1.set('5')
+        expect(document.title).toBe('Sum: 5')
+
+        num2.set('3')
+        expect(document.title).toBe('Sum: 8')
+
+        num1.set('')
+        expect(document.title).toBe('Sum: 3')
       })
     })
 
@@ -310,7 +383,7 @@
         expect(calculations.get()).toEqual([])
       })
 
-      it('is a no-op on already-empty state', () => {
+      it('is a no-op when already empty', () => {
         invokeListener(reset)
         expect(num1.get()).toBe('')
         expect(num2.get()).toBe('')
@@ -320,68 +393,59 @@
 
 
     describe('saveCalculation', () => {
-      it('calls event.preventDefault', () => {
-        const preventDefault = vi.fn()
-        const event = makeEvent<HTMLFormElement>('submit', { preventDefault })
+      it('calls preventDefault on the submit event', () => {
+        const { event, preventDefault } = makeSubmitContext<HTMLFormElement>()
 
         invokeListener<HTMLFormElement>(saveCalculation, { event })
 
         expect(preventDefault).toHaveBeenCalledTimes(1)
       })
 
-      it('pushes a calculation with id and current sum', () => {
+      it('pushes a calculation with the current sum', () => {
         num1.set('5')
         num2.set('3')
+        const { event } = makeSubmitContext<HTMLFormElement>()
 
-        invokeListener<HTMLFormElement>(saveCalculation, {
-          event: makeEvent('submit', { preventDefault: vi.fn() }),
-        })
+        invokeListener<HTMLFormElement>(saveCalculation, { event })
 
-        const list = calculations.get()
-        expect(list).toHaveLength(1)
-        expect(list[0]!.id).toBe('uuid-1')
-        expect(list[0]!.sum).toBe(8)
+        expect(calculations.get()).toEqual([{ id: 'uuid-1', sum: 8 }])
       })
 
-      it('pushes with sum: 0 when inputs are empty', () => {
-        invokeListener<HTMLFormElement>(saveCalculation, {
-          event: makeEvent('submit', { preventDefault: vi.fn() }),
-        })
-
-        expect(calculations.get()[0]!.sum).toBe(0)
-      })
-
-      it('unshifts (prepends) — newest calculation first', () => {
+      it('unshifts — newest calculation goes to the front', () => {
         num1.set('1')
         num2.set('2')
         invokeListener<HTMLFormElement>(saveCalculation, {
-          event: makeEvent('submit', { preventDefault: vi.fn() }),
+          event: makeSubmitContext<HTMLFormElement>().event,
         })
 
         num1.set('3')
         num2.set('4')
         invokeListener<HTMLFormElement>(saveCalculation, {
-          event: makeEvent('submit', { preventDefault: vi.fn() }),
+          event: makeSubmitContext<HTMLFormElement>().event,
         })
 
-        const list = calculations.get()
-        expect(list).toHaveLength(2)
-        expect(list[0]!.sum).toBe(7)
-        expect(list[1]!.sum).toBe(3)
-        expect(list[0]!.id).toBe('uuid-2')
-        expect(list[1]!.id).toBe('uuid-1')
+        expect(calculations.get().map(c => c.id)).toEqual(['uuid-2', 'uuid-1'])
+        expect(calculations.get().map(c => c.sum)).toEqual([7, 3])
       })
 
-      it('does not modify num1, num2, or the sum', () => {
+      it('does not modify num1 / num2 / sum', () => {
         num1.set('5')
         num2.set('3')
-        invokeListener<HTMLFormElement>(saveCalculation, {
-          event: makeEvent('submit', { preventDefault: vi.fn() }),
-        })
+        const { event } = makeSubmitContext<HTMLFormElement>()
+
+        invokeListener<HTMLFormElement>(saveCalculation, { event })
 
         expect(num1.get()).toBe('5')
         expect(num2.get()).toBe('3')
         expect(sum.get()).toBe(8)
+      })
+
+      it('pushes sum: 0 when inputs are empty', () => {
+        const { event } = makeSubmitContext<HTMLFormElement>()
+
+        invokeListener<HTMLFormElement>(saveCalculation, { event })
+
+        expect(calculations.get()[0]).toEqual({ id: 'uuid-1', sum: 0 })
       })
     })
 
@@ -396,18 +460,18 @@
 
         invokeListener(removeCalculation, {
           feEachItem: { id: 'b', sum: 5 },
+          index: 1,
         })
 
         expect(calculations.get().map(c => c.id)).toEqual(['a', 'c'])
       })
 
       it('is a no-op when no calculation matches the id', () => {
-        calculations.set([
-          { id: 'a', sum: 3 },
-        ])
+        calculations.set([{ id: 'a', sum: 3 }])
 
         invokeListener(removeCalculation, {
           feEachItem: { id: 'missing', sum: 0 },
+          index: 0,
         })
 
         expect(calculations.get()).toHaveLength(1)
@@ -417,7 +481,9 @@
       it('handles an empty calculations list', () => {
         invokeListener(removeCalculation, {
           feEachItem: { id: 'a', sum: 3 },
+          index: 0,
         })
+
         expect(calculations.get()).toEqual([])
       })
     })
@@ -484,7 +550,7 @@
         expect(calculations.get().map(c => c.id)).toEqual(['a', 'b'])
       })
 
-      it('moves an item across a mid-list position (moveUp from end)', () => {
+      it('moves across a mid-list position (moveUp from end)', () => {
         calculations.set([
           { id: 'a', sum: 1 },
           { id: 'b', sum: 2 },
@@ -498,43 +564,6 @@
         })
 
         expect(calculations.get().map(c => c.id)).toEqual(['a', 'c', 'b'])
-      })
-    })
-
-
-    describe('changeTitle', () => {
-      it('sets document.title from the current sum on first invoke', () => {
-        num1.set('5')
-        num2.set('3')
-
-        invokeChangeListener(changeTitle)
-
-        expect(document.title).toBe('Sum: 8')
-      })
-
-      it('updates document.title when sum changes after wiring', () => {
-        invokeChangeListener(changeTitle)
-        expect(document.title).toBe('Sum: 0')
-
-        num1.set('5')
-        expect(document.title).toBe('Sum: 5')
-
-        num2.set('3')
-        expect(document.title).toBe('Sum: 8')
-
-        num1.set('10')
-        expect(document.title).toBe('Sum: 13')
-      })
-
-      it('updates when num1 is cleared after being set', () => {
-        num1.set('5')
-        num2.set('3')
-        invokeChangeListener(changeTitle)
-
-        expect(document.title).toBe('Sum: 8')
-
-        num1.set('')
-        expect(document.title).toBe('Sum: 3')
       })
     })
     ```
@@ -686,8 +715,6 @@
     ```
 - **src/Calculator.test.tsx**
     ```ts
-    // calculator/src/calculator/Calculator.test.tsx
-
     import '@onewhoknows/state/testing/vitest'
     import { Calculator } from './Calculator.tsx'
     import { register } from '@onewhoknows/state/fe'
