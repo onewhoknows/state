@@ -1,10 +1,10 @@
-# @onewhoknows/state
+# `@onewhoknows/state`
 
 
 [![Coverage](vitest/badge.svg)]()
 
 
-## [Hono's](https://hono.dev/) Optimal State Library!
+## ❤️ [Hono's](https://hono.dev/) Optimal State Library!
 
 ### Fundamentals:
 1. **Signals:**
@@ -57,10 +57,10 @@
 
 
 ## `@onewhoknows/state/fe`
-- [arr()](./src/docs/fe/arr.md)
-- [ArraySignal](./src/docs/fe/ArraySignal.md)
-- [Signal](./src/docs/fe/Signal.md)
+- [`arr(initial?, options?)`](./src/docs/fe/arr.md)
+- [`ArraySignal<T>`](./src/docs/fe/ArraySignal.md)
+- [`Signal<T[]>`](./src/docs/fe/Signal.md)
 
 
 ## `@onewhoknows/state/be`
-- [each()](./src/docs/be/each.md)
+- [`each(config)`](./src/docs/be/each.md)
