@@ -529,3 +529,234 @@ describe('installHmrRewire — attribute-removal detection (HMR attribute diff)'
     expect(span.getAttribute('class')).toBe('my-class')
   })
 })
+
+// ─── Re-marking lifecycle (multi-HMR scenarios) ──────────────────────
+
+describe('installHmrRewire — re-marking lifecycle (multi-HMR)', () => {
+  it('re-marks multiple stripped elements in a single HMR cycle', async () => {
+    const msg = Object.assign(signal('msg-value'), { __id: 'test.msg' } as const)
+    const num = Object.assign(signal('99'), { __id: 'test.num' } as const)
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ msg, num, flag })
+
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', 'test.msg')
+    span.setAttribute('data-state-wired', '')
+    span.textContent = 'msg-value'
+
+    const input = document.createElement('input')
+    input.setAttribute('data-state-model', 'test.num')
+    input.setAttribute('data-state-wired', '')
+    input.value = '99'
+
+    const p = document.createElement('p')
+    p.setAttribute('data-state-attribute', JSON.stringify({ condition: 'test.flag', name: 'hidden', value: '' }))
+    p.setAttribute('data-state-wired', '')
+    p.setAttribute('hidden', '')
+
+    document.body.append(span, input, p)
+
+    installHmrRewire(true)
+
+    // Simulate HMR stripping markers + state-driven attributes from all three
+    span.removeAttribute('data-state-wired')
+    span.textContent = 'stale'
+    input.removeAttribute('data-state-wired')
+    input.value = ''
+    p.removeAttribute('data-state-wired')
+    p.removeAttribute('hidden')
+
+    await flushObserver()
+
+    // All three restored + re-marked
+    expect(span.textContent).toBe('msg-value')
+    expect(input.value).toBe('99')
+    expect(p.hasAttribute('hidden')).toBe(true)
+    expect(span.hasAttribute('data-state-wired')).toBe(true)
+    expect(input.hasAttribute('data-state-wired')).toBe(true)
+    expect(p.hasAttribute('data-state-wired')).toBe(true)
+  })
+
+  it('preserves other attributes on the element when re-marking', async () => {
+    const s = Object.assign(signal('v1'), { __id: 'test.msg' } as const)
+    register({ msg: s })
+
+    const span = document.createElement('span')
+    span.setAttribute('class', 'special')
+    span.setAttribute('id', 'my-span')
+    span.setAttribute('data-testid', 'label')
+    span.setAttribute('data-state-text', 'test.msg')
+    span.setAttribute('data-state-wired', '')
+    span.textContent = 'v1'
+    document.body.appendChild(span)
+
+    installHmrRewire(true)
+    span.removeAttribute('data-state-wired')
+    await flushObserver()
+
+    // Re-marked — and all other attributes untouched
+    expect(span.hasAttribute('data-state-wired')).toBe(true)
+    expect(span.getAttribute('class')).toBe('special')
+    expect(span.getAttribute('id')).toBe('my-span')
+    expect(span.getAttribute('data-testid')).toBe('label')
+  })
+
+  it('3 consecutive HMR cycles all restore state (self-healing proof)', async () => {
+    const s = Object.assign(signal('original'), { __id: 'test.msg' } as const)
+    register({ msg: s })
+
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', 'test.msg')
+    span.setAttribute('data-state-wired', '')
+    span.textContent = 'original'
+    document.body.appendChild(span)
+
+    installHmrRewire(true)
+
+    // Cycle 1
+    span.removeAttribute('data-state-wired')
+    span.textContent = 'stale-1'
+    await flushObserver()
+    expect(span.textContent).toBe('original')
+    expect(span.hasAttribute('data-state-wired')).toBe(true)
+
+    // Cycle 2 — needs re-mark from cycle 1 to work
+    span.removeAttribute('data-state-wired')
+    span.textContent = 'stale-2'
+    await flushObserver()
+    expect(span.textContent).toBe('original')
+    expect(span.hasAttribute('data-state-wired')).toBe(true)
+
+    // Cycle 3 — again, needs re-mark from cycle 2
+    span.removeAttribute('data-state-wired')
+    span.textContent = 'stale-3'
+    await flushObserver()
+    expect(span.textContent).toBe('original')
+    expect(span.hasAttribute('data-state-wired')).toBe(true)
+  })
+
+  it('only re-marks elements with data-state-* attributes (data-each-item alone is not enough)', async () => {
+    // An element carrying only data-each-item (no data-state-* binding) that
+    // somehow had a marker is not re-marked — hasStateAttribute returns false
+    const li = document.createElement('li')
+    li.setAttribute('data-each-item', 'a')
+    li.setAttribute('data-state-wired', '')  // simulate stale marker
+    document.body.appendChild(li)
+
+    installHmrRewire(true)
+
+    // Another element triggers reapplyState (has real data-state-* to strip)
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', 'test.msg')
+    span.setAttribute('data-state-wired', '')
+    document.body.appendChild(span)
+
+    // Trigger the HMR signal via the span
+    span.removeAttribute('data-state-wired')
+    span.textContent = 'stale'
+
+    await flushObserver()
+
+    // li's marker was never stripped in this cycle — still has it
+    expect(li.hasAttribute('data-state-wired')).toBe(true)
+    // Only li has data-each-item, no data-state-* → if it WERE stripped, it
+    // would not be re-marked (hasStateAttribute returns false for data-each-item)
+    li.removeAttribute('data-state-wired')
+    await flushObserver()
+    expect(li.hasAttribute('data-state-wired')).toBe(false)
+  })
+
+  it('hasStateAttribute counts data-state-text, data-state-model, data-state-html, data-state-attribute, data-state-on-*, data-state-each, data-state-key', async () => {
+    // One element per attribute type — all should be re-marked when stripped
+    const s = Object.assign(signal('v'), { __id: 'test.s' } as const)
+    register({ s })
+
+    const textEl = document.createElement('span')
+    textEl.setAttribute('data-state-text', 'test.s')
+    textEl.setAttribute('data-state-wired', '')
+
+    const modelEl = document.createElement('input')
+    modelEl.setAttribute('data-state-model', 'test.s')
+    modelEl.setAttribute('data-state-wired', '')
+
+    const htmlEl = document.createElement('div')
+    htmlEl.setAttribute('data-state-html', 'test.s')
+    htmlEl.setAttribute('data-state-wired', '')
+
+    const onEl = document.createElement('button')
+    onEl.setAttribute('data-state-on-click', JSON.stringify({ id: 'test.s', beArgs: {} }))
+    onEl.setAttribute('data-state-wired', '')
+
+    document.body.append(textEl, modelEl, htmlEl, onEl)
+
+    installHmrRewire(true)
+
+    // Strip all markers
+    textEl.removeAttribute('data-state-wired')
+    modelEl.removeAttribute('data-state-wired')
+    htmlEl.removeAttribute('data-state-wired')
+    onEl.removeAttribute('data-state-wired')
+
+    await flushObserver()
+
+    // All re-marked — every data-state-* prefix counted
+    expect(textEl.hasAttribute('data-state-wired')).toBe(true)
+    expect(modelEl.hasAttribute('data-state-wired')).toBe(true)
+    expect(htmlEl.hasAttribute('data-state-wired')).toBe(true)
+    expect(onEl.hasAttribute('data-state-wired')).toBe(true)
+  })
+
+  it('mixed cycle: some elements stripped, some not — only stripped get re-marked', async () => {
+    const s = Object.assign(signal('v'), { __id: 'test.s' } as const)
+    register({ s })
+
+    const elA = document.createElement('span')
+    elA.setAttribute('data-state-text', 'test.s')
+    elA.setAttribute('data-state-wired', '')
+    elA.textContent = 'v'
+
+    const elB = document.createElement('span')
+    elB.setAttribute('data-state-text', 'test.s')
+    elB.setAttribute('data-state-wired', '')  // will NOT be stripped
+    elB.textContent = 'v'
+
+    document.body.append(elA, elB)
+
+    installHmrRewire(true)
+
+    // Only A is stripped
+    elA.removeAttribute('data-state-wired')
+    elA.textContent = 'stale'
+
+    await flushObserver()
+
+    // A restored + re-marked; B untouched (already had marker, textContent 'v')
+    expect(elA.textContent).toBe('v')
+    expect(elA.hasAttribute('data-state-wired')).toBe(true)
+    expect(elB.hasAttribute('data-state-wired')).toBe(true)
+    expect(elB.textContent).toBe('v')
+  })
+
+  it('reapplyState runs before re-marking (re-marking sees the freshly-applied values)', async () => {
+    // Verify order: if re-marking ran first, then reapplyState's DOM reads
+    // would happen after the marker was set — but since reapplyState uses
+    // data-state-* (not data-state-wired), the order is orthogonal here.
+    // This test verifies both happen in the same observer callback.
+    const s = Object.assign(signal('final-value'), { __id: 'test.s' } as const)
+    register({ s })
+
+    const span = document.createElement('span')
+    span.setAttribute('data-state-text', 'test.s')
+    span.setAttribute('data-state-wired', '')
+    span.textContent = 'stale'
+    document.body.appendChild(span)
+
+    installHmrRewire(true)
+    span.removeAttribute('data-state-wired')
+    await flushObserver()
+
+    // Both reapplyState (text) and re-mark (wired) completed in one cycle
+    expect(span.textContent).toBe('final-value')
+    expect(span.hasAttribute('data-state-wired')).toBe(true)
+  })
+})

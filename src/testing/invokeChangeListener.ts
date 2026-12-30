@@ -1,3 +1,5 @@
+// src/testing/invokeChangeListener.ts
+
 import type { Action, ChangeContext, EachItemAccessor } from '../types.ts'
 import { makeChangeContext } from './makeChangeContext.ts'
 import { makeEachItem } from './makeEachItem.ts'
@@ -10,7 +12,11 @@ type EachItemInput<A> =
   ? T | EachItemAccessor<T>
   : EachItemOf<A>
 
-/** Invoke a `changeListener` directly with type-checked args. */
+/**
+ * Invoke a `changeListener` directly with type-checked args. `doc` and `win`
+ * let tests inject fakes from `makeDoc()` / `makeWin()` — the listener
+ * receives them via `ctx.doc` / `ctx.win` instead of the jsdom globals.
+ */
 export function invokeChangeListener<
   E extends Element = Element,
   A extends Action<[ChangeContext<E, any, any>], void> = Action<[ChangeContext<E, any, any>], void>,
@@ -21,6 +27,8 @@ export function invokeChangeListener<
     index?: number
     beArgs?: BeArgsOf<A>
     el?: E
+    doc?: Document
+    win?: Window
   },
 ): ContextOf<A> {
   let feEachItem: unknown = undefined
@@ -36,6 +44,8 @@ export function invokeChangeListener<
 
   const ctx = makeChangeContext<E, any, any>({
     el: overrides?.el,
+    doc: overrides?.doc,
+    win: overrides?.win,
     feEachItem,
     beArgs: overrides?.beArgs,
   })

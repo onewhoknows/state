@@ -200,3 +200,146 @@ describe('reapplyAttribute — no-op: source resolution', () => {
     expect(el.hasAttribute('hidden')).toBe(false)
   })
 })
+
+// ─── Value type edge cases (JSON payload contract) ───────────────────
+
+describe('reapplyAttribute — value type edge cases', () => {
+  it('when value is a number, falls back to empty string', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ flag })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'test.flag', name: 'data-value', value: 42 }),
+    )
+
+    reapplyAttribute(el)
+
+    // `typeof 42 !== 'string'` → attrValue stays '' → setAttribute with ''
+    expect(el.getAttribute('data-value')).toBe('')
+  })
+
+  it('when value is null, falls back to empty string', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ flag })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'test.flag', name: 'data-value', value: null }),
+    )
+
+    reapplyAttribute(el)
+
+    expect(el.getAttribute('data-value')).toBe('')
+  })
+
+  it('when value is a boolean, falls back to empty string', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ flag })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'test.flag', name: 'data-value', value: true }),
+    )
+
+    reapplyAttribute(el)
+
+    expect(el.getAttribute('data-value')).toBe('')
+  })
+
+  it('when value is an object, falls back to empty string', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ flag })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'test.flag', name: 'data-value', value: { nested: 1 } }),
+    )
+
+    reapplyAttribute(el)
+
+    expect(el.getAttribute('data-value')).toBe('')
+  })
+
+  it('when value is explicitly undefined, falls back to empty string', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    register({ flag })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({ condition: 'test.flag', name: 'data-value', value: undefined }),
+    )
+
+    reapplyAttribute(el)
+
+    expect(el.getAttribute('data-value')).toBe('')
+  })
+
+  it('value takes priority over valueSignal when both are present', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    const title = Object.assign(signal('FromSignal'), { __id: 'test.title' } as const)
+    register({ flag, title })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({
+        condition: 'test.flag',
+        name: 'title',
+        value: 'FromValue',
+        valueSignal: 'test.title',
+      }),
+    )
+
+    reapplyAttribute(el)
+
+    // `typeof value === 'string'` branch runs first → static value wins
+    expect(el.getAttribute('title')).toBe('FromValue')
+  })
+
+  it('falls through to valueSignal when value is not a string (number)', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    const title = Object.assign(signal('FromSignal'), { __id: 'test.title' } as const)
+    register({ flag, title })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({
+        condition: 'test.flag',
+        name: 'title',
+        value: 123,                     // not a string — skipped
+        valueSignal: 'test.title',      // used instead
+      }),
+    )
+
+    reapplyAttribute(el)
+
+    expect(el.getAttribute('title')).toBe('FromSignal')
+  })
+
+  it('valueSignal value is converted to string (numeric signal)', () => {
+    const flag = Object.assign(signal(true), { __id: 'test.flag' } as const)
+    const count = Object.assign(signal(42), { __id: 'test.count' } as const)
+    register({ flag, count })
+
+    const el = document.createElement('div')
+    el.setAttribute(
+      'data-state-attribute',
+      JSON.stringify({
+        condition: 'test.flag',
+        name: 'data-count',
+        valueSignal: 'test.count',
+      }),
+    )
+
+    reapplyAttribute(el)
+
+    expect(el.getAttribute('data-count')).toBe('42')
+  })
+})

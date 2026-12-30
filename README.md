@@ -139,31 +139,33 @@
         })
       })
       ```
-    - **vs best**: React — Testing Library `render(<Calculator />)`, then `fireEvent.submit(screen.getByRole('form'))`, then assert — ~15 lines, jsdom required. Solid — `render(() => <Calculator />) `+ `fireEvent.submit(screen.getByRole('form'))` — same. Svelte 5 — `render(Calculator)` + `fireEvent.submit(container.querySelector('form'))` — same but also requires @testing-library/svelte. We provide the same functionality w/ helpers to decrease the code required, no jsdom required (so the tests are fast b/c they run in pure node) **Ahead**
+    - **vs best**:
+        - React Testing Library: `render(<Calculator />)` + `fireEvent.submit(screen.getByRole('form'))` + assert = ~15 lines and jsdom is required.
+        - Solid: `render(() => <Calculator />) `+ `fireEvent.submit(screen.getByRole('form'))` = same.
+        - Svelte: `render(Calculator)` + `fireEvent.submit(container.querySelector('form'))` = same but also requires `@testing-library/svelte`.
+        - We provide this functionality w/ less code required, no jsdom required and faster test runs (b/c no jsdom = pure node). **Ahead**
 
 
-1. ✅ **Optional JSON-serializable HTML Attributes:**
-    - **What**: Every binding shows up in the DOM as a `data-state-*` attribute (e.g., `data-state-on-click='{"id":"calculator.saveCalculation","beArgs":{}}'`, `data-state-text="calculator.sum"`)
+1. ✅ **Optimal JSON-serializable HTML Attributes:**
+    - **What**: Every binding shows up in the DOM as a `data-state-*` attribute (e.g., `data-state-on-click` to bind a click handler, `data-state-text` to sync the `textContent` of an element with a signal, etc.,)
     - **Why**: Open DevTools, look at the HTML and see exactly what state is bound. Makes unit tests super simple.
-    - **vs best**: We are the only signal library that attaches its wiring to the DOM. **Unique**
+    - **vs best**: We are the only signal library that attaches all its wiring to the DOM. **Unique**
 
 
 1. ✅ **Compiler-generated proxy files**
-    - **What**: Our Vite Plugin reads `calculator.state.ts` and writes `.state/calculator.js` + `.state/calculator.d.ts` which helps us do the type-safe bundle of our state via `import { calculator } from '@onewhoknows/state/compiled'`.
-    - **Why**: ...
-    - **vs best**: ...
-
-
-1. ✅ **Two-phase topological scheduler**
-    - **What**: When a change ripples through computed values (A feeds B and C, B and C feed D), the scheduler runs in two passes: first recompute everything, then notify everyone. D never runs twice with half-updated inputs.
-    - **Why**: The famous "diamond problem" (A → B, A → C, B+C → D) used to cause D to fire twice with stale values. Our two-phase scheduler solves it once and for all.
-    - **vs best**: Solid and MobX have the same two-phase approach. Svelte 5 approximates it. **At parity with the best algorithm.**
+    - **What**: The Vite plugin reads `calculator.state.ts` and writes `.state/calculator.js` plus `.state/calculator.d.ts`. The `.js` file re-exports each source value with `__id: "calculator.<name>"`. This ID (e.g., `num1`) is stable and type-safe from the state file `export const num1 = str('')` to the component file `<input {...model(calculator.num1)} type="number" />` and is compiled to `<input data-state-model="calculator.num1" type="number" />`
+    - **Why**: The `__id` gives us a unique, stable string reference per state file, which is the mechanism that makes the `data-state-*` attribute system possible.
+    - **vs best**:
+      - React: no IDs, no registry, state is imported by lexical reference.
+      - Solid: `createSignal()` returns getter/setter pairs, no string addressing.
+      - Svelte: `$state` in `.svelte.ts` is referenced by `import`.
+      - We tag every individual export with a stable ID, which is what makes DOM-attribute-based reactivity possible, and easilly testable. **Ahead** 
 
 
 ## Example
 - **src/calculator.state.ts**
     ```ts
-    import { arr, str, computed, eventListener, changeListener, batch } from '@onewhoknows/state/fe'
+    import { arr, str, batch, computed, eventListener, changeListener } from '@onewhoknows/state/fe'
 
 
     // signals
@@ -207,6 +209,335 @@
     // types
     type Calculation = { id: string; sum: number }
     ```
+- **src/calculator.state.ts**
+    ```ts
+    import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+    import { invokeListener, invokeChangeListener, makeEvent, resetTestState, } from '@onewhoknows/state/testing'
+    import { num1, num2, calculations, sum, hasCalculations, changeTitle, reset, saveCalculation, removeCalculation, moveCalculation, } from './calculator.state.ts'
+
+    let uuidN = 0
+
+    beforeEach(() => {
+      resetTestState()
+      num1.set('')
+      num2.set('')
+      calculations.set([])
+      document.title = ''
+      uuidN = 0
+      vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `uuid-${++uuidN}` as any)
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+
+    describe('sum', () => {
+      it('is 0 when both inputs are empty', () => {
+        expect(sum.get()).toBe(0)
+      })
+
+      it('adds num1 + num2 as numbers', () => {
+        num1.set('5')
+        num2.set('3')
+        expect(sum.get()).toBe(8)
+      })
+
+      it('handles negative numbers', () => {
+        num1.set('-5')
+        num2.set('3')
+        expect(sum.get()).toBe(-2)
+      })
+
+      it('handles decimal values', () => {
+        num1.set('1.5')
+        num2.set('2.5')
+        expect(sum.get()).toBe(4)
+      })
+
+      it('returns NaN for non-numeric input', () => {
+        num1.set('abc')
+        num2.set('1')
+        expect(sum.get()).toBeNaN()
+      })
+
+      it('recomputes when num1 changes', () => {
+        num2.set('5')
+        expect(sum.get()).toBe(5)
+        num1.set('10')
+        expect(sum.get()).toBe(15)
+      })
+
+      it('recomputes when num2 changes', () => {
+        num1.set('5')
+        expect(sum.get()).toBe(5)
+        num2.set('10')
+        expect(sum.get()).toBe(15)
+      })
+    })
+
+
+    describe('hasCalculations', () => {
+      it('is false for an empty list', () => {
+        expect(hasCalculations.get()).toBe(false)
+      })
+
+      it('is true when calculations has at least one item', () => {
+        calculations.set([{ id: 'a', sum: 3 }])
+        expect(hasCalculations.get()).toBe(true)
+      })
+
+      it('toggles false → true → false as the list changes', () => {
+        expect(hasCalculations.get()).toBe(false)
+        calculations.set([{ id: 'a', sum: 3 }])
+        expect(hasCalculations.get()).toBe(true)
+        calculations.set([])
+        expect(hasCalculations.get()).toBe(false)
+      })
+    })
+
+
+    describe('reset', () => {
+      it('clears num1, num2, and calculations', () => {
+        num1.set('5')
+        num2.set('3')
+        calculations.set([{ id: 'a', sum: 8 }])
+
+        invokeListener(reset)
+
+        expect(num1.get()).toBe('')
+        expect(num2.get()).toBe('')
+        expect(calculations.get()).toEqual([])
+      })
+
+      it('is a no-op on already-empty state', () => {
+        invokeListener(reset)
+        expect(num1.get()).toBe('')
+        expect(num2.get()).toBe('')
+        expect(calculations.get()).toEqual([])
+      })
+    })
+
+
+    describe('saveCalculation', () => {
+      it('calls event.preventDefault', () => {
+        const preventDefault = vi.fn()
+        const event = makeEvent<HTMLFormElement>('submit', { preventDefault })
+
+        invokeListener<HTMLFormElement>(saveCalculation, { event })
+
+        expect(preventDefault).toHaveBeenCalledTimes(1)
+      })
+
+      it('pushes a calculation with id and current sum', () => {
+        num1.set('5')
+        num2.set('3')
+
+        invokeListener<HTMLFormElement>(saveCalculation, {
+          event: makeEvent('submit', { preventDefault: vi.fn() }),
+        })
+
+        const list = calculations.get()
+        expect(list).toHaveLength(1)
+        expect(list[0]!.id).toBe('uuid-1')
+        expect(list[0]!.sum).toBe(8)
+      })
+
+      it('pushes with sum: 0 when inputs are empty', () => {
+        invokeListener<HTMLFormElement>(saveCalculation, {
+          event: makeEvent('submit', { preventDefault: vi.fn() }),
+        })
+
+        expect(calculations.get()[0]!.sum).toBe(0)
+      })
+
+      it('unshifts (prepends) — newest calculation first', () => {
+        num1.set('1')
+        num2.set('2')
+        invokeListener<HTMLFormElement>(saveCalculation, {
+          event: makeEvent('submit', { preventDefault: vi.fn() }),
+        })
+
+        num1.set('3')
+        num2.set('4')
+        invokeListener<HTMLFormElement>(saveCalculation, {
+          event: makeEvent('submit', { preventDefault: vi.fn() }),
+        })
+
+        const list = calculations.get()
+        expect(list).toHaveLength(2)
+        expect(list[0]!.sum).toBe(7)
+        expect(list[1]!.sum).toBe(3)
+        expect(list[0]!.id).toBe('uuid-2')
+        expect(list[1]!.id).toBe('uuid-1')
+      })
+
+      it('does not modify num1, num2, or the sum', () => {
+        num1.set('5')
+        num2.set('3')
+        invokeListener<HTMLFormElement>(saveCalculation, {
+          event: makeEvent('submit', { preventDefault: vi.fn() }),
+        })
+
+        expect(num1.get()).toBe('5')
+        expect(num2.get()).toBe('3')
+        expect(sum.get()).toBe(8)
+      })
+    })
+
+
+    describe('removeCalculation', () => {
+      it('removes the calculation matching feEachItem id', () => {
+        calculations.set([
+          { id: 'a', sum: 3 },
+          { id: 'b', sum: 5 },
+          { id: 'c', sum: 7 },
+        ])
+
+        invokeListener(removeCalculation, {
+          feEachItem: { id: 'b', sum: 5 },
+        })
+
+        expect(calculations.get().map(c => c.id)).toEqual(['a', 'c'])
+      })
+
+      it('is a no-op when no calculation matches the id', () => {
+        calculations.set([
+          { id: 'a', sum: 3 },
+        ])
+
+        invokeListener(removeCalculation, {
+          feEachItem: { id: 'missing', sum: 0 },
+        })
+
+        expect(calculations.get()).toHaveLength(1)
+        expect(calculations.get()[0]!.id).toBe('a')
+      })
+
+      it('handles an empty calculations list', () => {
+        invokeListener(removeCalculation, {
+          feEachItem: { id: 'a', sum: 3 },
+        })
+        expect(calculations.get()).toEqual([])
+      })
+    })
+
+
+    describe('moveCalculation', () => {
+      it('moves up when beArgs.way is "moveUp"', () => {
+        calculations.set([
+          { id: 'a', sum: 3 },
+          { id: 'b', sum: 5 },
+        ])
+
+        invokeListener(moveCalculation, {
+          feEachItem: { id: 'b', sum: 5 },
+          index: 1,
+          beArgs: { way: 'moveUp' },
+        })
+
+        expect(calculations.get().map(c => c.id)).toEqual(['b', 'a'])
+      })
+
+      it('moves down when beArgs.way is "moveDown"', () => {
+        calculations.set([
+          { id: 'a', sum: 3 },
+          { id: 'b', sum: 5 },
+        ])
+
+        invokeListener(moveCalculation, {
+          feEachItem: { id: 'a', sum: 3 },
+          index: 0,
+          beArgs: { way: 'moveDown' },
+        })
+
+        expect(calculations.get().map(c => c.id)).toEqual(['b', 'a'])
+      })
+
+      it('moveUp at index 0 is a no-op (bounds clamp)', () => {
+        calculations.set([
+          { id: 'a', sum: 3 },
+          { id: 'b', sum: 5 },
+        ])
+
+        invokeListener(moveCalculation, {
+          feEachItem: { id: 'a', sum: 3 },
+          index: 0,
+          beArgs: { way: 'moveUp' },
+        })
+
+        expect(calculations.get().map(c => c.id)).toEqual(['a', 'b'])
+      })
+
+      it('moveDown at last index is a no-op (bounds clamp)', () => {
+        calculations.set([
+          { id: 'a', sum: 3 },
+          { id: 'b', sum: 5 },
+        ])
+
+        invokeListener(moveCalculation, {
+          feEachItem: { id: 'b', sum: 5 },
+          index: 1,
+          beArgs: { way: 'moveDown' },
+        })
+
+        expect(calculations.get().map(c => c.id)).toEqual(['a', 'b'])
+      })
+
+      it('moves an item across a mid-list position (moveUp from end)', () => {
+        calculations.set([
+          { id: 'a', sum: 1 },
+          { id: 'b', sum: 2 },
+          { id: 'c', sum: 3 },
+        ])
+
+        invokeListener(moveCalculation, {
+          feEachItem: { id: 'c', sum: 3 },
+          index: 2,
+          beArgs: { way: 'moveUp' },
+        })
+
+        expect(calculations.get().map(c => c.id)).toEqual(['a', 'c', 'b'])
+      })
+    })
+
+
+    describe('changeTitle', () => {
+      it('sets document.title from the current sum on first invoke', () => {
+        num1.set('5')
+        num2.set('3')
+
+        invokeChangeListener(changeTitle)
+
+        expect(document.title).toBe('Sum: 8')
+      })
+
+      it('updates document.title when sum changes after wiring', () => {
+        invokeChangeListener(changeTitle)
+        expect(document.title).toBe('Sum: 0')
+
+        num1.set('5')
+        expect(document.title).toBe('Sum: 5')
+
+        num2.set('3')
+        expect(document.title).toBe('Sum: 8')
+
+        num1.set('10')
+        expect(document.title).toBe('Sum: 13')
+      })
+
+      it('updates when num1 is cleared after being set', () => {
+        num1.set('5')
+        num2.set('3')
+        invokeChangeListener(changeTitle)
+
+        expect(document.title).toBe('Sum: 8')
+
+        num1.set('')
+        expect(document.title).toBe('Sum: 3')
+      })
+    })
+    ```
 - **src/Calculator.tsx**
     ```ts
     import type { FC } from 'hono/jsx'
@@ -217,31 +548,31 @@
 
     export const Calculator = (() => {
       return <>
-        <div class="calc" {...onChange(calculator.changeTitle)}>
+        <div id="calculator" {...onChange(calculator.changeTitle)}>
           <Style>{style}</Style>
 
-          <form {...onEvent('submit', calculator.saveCalculation)} class="calc-form">
-            <input {...model(calculator.num1)} class="calc-input" type="number" placeholder="0" aria-label="First number" />
-            <span class="calc-op">+</span>
-            <input {...model(calculator.num2)} class="calc-input" type="number" placeholder="0" aria-label="Second number" />
-            <span class="calc-op">=</span>
-            <span class="calc-sum" {...setText(calculator.sum)}>0</span>
+          <form {...onEvent('submit', calculator.saveCalculation)}>
+            <input {...model(calculator.num1)} type="number" placeholder="0" aria-label="First number" />
+            <span class="op">+</span>
+            <input {...model(calculator.num2)} type="number" placeholder="0" aria-label="Second number" />
+            <span class="op">=</span>
+            <span class="sum" {...setText(calculator.sum)}>0</span>
 
-            <div class="calc-actions">
-              <button class="calc-btn calc-btn-save" type="submit">Save</button>
-              <button {...onEvent('click', calculator.reset)} class="calc-btn" type="button">Reset</button>
+            <div class="buttons">
+              <button type="submit">Save</button>
+              <button {...onEvent('click', calculator.reset)} type="button">Reset</button>
             </div>
           </form>
 
-          <p {...setAttribute(calculator.hasCalculations, 'hidden', '')} class="calc-empty" > No calculations saved yet </p>
+          <p {...setAttribute(calculator.hasCalculations, 'hidden', '')} class="empty">No calculations saved yet</p>
 
-          {each({ list: calculator.calculations, key: 'id', wrapper: <ul class="calc-list" />, render: (feEachItem) => <>
-            <li class="calc-row">
-              <span class="calc-row-sum" {...setText(feEachItem('sum'))}></span>
-              <div class="calc-row-actions">
-                <button {...onEvent('click', calculator.moveCalculation, { feEachItem, beArgs: { way: 'moveUp' } })} class="calc-row-btn" type="button" aria-label="Move up">↑</button>
-                <button {...onEvent('click', calculator.moveCalculation, { feEachItem, beArgs: { way: 'moveDown' } })} class="calc-row-btn" type="button" aria-label="Move down">↓</button>
-                <button {...onEvent('click', calculator.removeCalculation, { feEachItem })} class="calc-row-btn calc-row-btn-remove" type="button" aria-label="Remove">x</button>
+          {each({ list: calculator.calculations, key: 'id', wrapper: <ul class="list" />, render: (feEachItem) => <>
+            <li class="item">
+              <span class="sum" {...setText(feEachItem('sum'))}></span>
+              <div class="buttons">
+                <button {...onEvent('click', calculator.moveCalculation, { feEachItem, beArgs: { way: 'moveUp' } })} type="button" aria-label="Move up">↑</button>
+                <button {...onEvent('click', calculator.moveCalculation, { feEachItem, beArgs: { way: 'moveDown' } })} type="button" aria-label="Move down">↓</button>
+                <button {...onEvent('click', calculator.removeCalculation, { feEachItem })} class="danger" type="button" aria-label="Remove">x</button>
               </div>
             </li>
           </> })}
@@ -280,7 +611,7 @@
 
           .sum {
             min-width: 4rem;
-            color: #72f536;
+            color: #33ad21;
             font-weight: 600;
             font-size: 110%;
           }
@@ -291,24 +622,9 @@
             margin-left: auto;
 
             button {
-              cursor: pointer;
-              border: 1px solid #484848;
               border-radius: 0.3rem;
-              background: #3a3a3a;
-              color: inherit;
               padding: 0.45rem 0.9rem;
               font-size: 95%;
-              transition: background-color 0.15s;
-              &:hover {
-                background: #4a4a4a;
-              }
-              &[type="submit"] {
-                background: #1a5c11;
-                border-color: #2d8a20;
-                &:hover {
-                  background: #24701a;
-                }
-              }
             }
           }
         }
@@ -344,7 +660,7 @@
 
             .sum {
               flex: 1;
-              color: #72f536;
+              color: #33ad21;
               font-weight: 500;
               font-size: 105%;
             }
@@ -354,10 +670,6 @@
               gap: 0.4rem;
 
               button {
-                cursor: pointer;
-                border: 1px solid #484848;
-                background: #3a3a3a;
-                color: inherit;
                 font-size: 75%;
                 width: 3rem;
                 height: 3rem;
@@ -365,17 +677,6 @@
                 display: flex;
                 justify-content: center;
                 align-items: center;
-                &:hover {
-                  background: #4a4a4a;
-                }
-              }
-
-              .remove {
-                background: #5c1a1a;
-                border-color: #8a2020;
-                &:hover {
-                  background: #701a1a;
-                }
               }
             }
           }
@@ -383,12 +684,281 @@
       }
     `
     ```
+- **src/Calculator.test.tsx**
+    ```ts
+    // calculator/src/calculator/Calculator.test.tsx
+
+    import '@onewhoknows/state/testing/vitest'
+    import { Calculator } from './Calculator.tsx'
+    import { register } from '@onewhoknows/state/fe'
+    import { calculator } from '@onewhoknows/state/compiled'
+    import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+    import { renderToDom, resetTestState, type RenderedDom, } from '@onewhoknows/state/testing'
+
+    let rendered: RenderedDom | null = null
+
+    beforeEach(() => {
+      resetTestState()
+      register(calculator)
+      calculator.num1.set('')
+      calculator.num2.set('')
+      calculator.calculations.set([])
+    })
+
+    afterEach(() => {
+      rendered?.cleanup()
+      rendered = null
+    })
+
+    function mount(): HTMLElement {
+      rendered = renderToDom(Calculator())
+      return rendered.root
+    }
+
+
+    describe('Calculator — root structure', () => {
+      it('the rendered root element IS #calculator itself (not just a wrapper containing it)', () => {
+        const root = mount()
+        const calculatorEl = root.firstElementChild
+        expect(calculatorEl).not.toBeNull()
+        expect(calculatorEl!.id).toBe('calculator')
+        expect(calculatorEl!.matches('#calculator')).toBe(true)
+        expect(calculatorEl!.parentElement).toBe(root)
+      })
+
+      it('#calculator has onChange wired to changeTitle', () => {
+        const root = mount()
+        const div = root.querySelector('#calculator')!
+        expect(div).toHaveOnChange(calculator.changeTitle)
+      })
+    })
+
+
+    describe('Calculator — form bindings', () => {
+      it('form has onEvent for saveCalculation', () => {
+        const root = mount()
+        const form = root.querySelector('#calculator form')!
+        expect(form).toHaveOnEvent('submit', calculator.saveCalculation)
+      })
+
+      it('form contains inputs, sum span, and buttons', () => {
+        const root = mount()
+        const form = root.querySelector('#calculator form')!
+        expect(form.querySelectorAll('input')).toHaveLength(2)
+        expect(form.querySelector('span.sum')).not.toBeNull()
+        expect(form.querySelectorAll('button')).toHaveLength(2)
+      })
+
+      it('reset button has onEvent for reset action', () => {
+        const root = mount()
+        const buttons = root.querySelectorAll('#calculator form .buttons button')
+        const resetBtn = Array.from(buttons).find(b => b.hasAttribute('data-state-on-click'))!
+        expect(resetBtn).toBeDefined()
+        expect(resetBtn).toHaveOnEvent('click', calculator.reset)
+      })
+
+      it('save button is a native submit (no onEvent)', () => {
+        const root = mount()
+        const saveBtn = root.querySelector('#calculator form button[type="submit"]')!
+        expect(saveBtn).toBeDefined()
+        expect(saveBtn.hasAttribute('data-state-on-click')).toBe(false)
+      })
+    })
+
+
+    describe('Calculator — input model bindings', () => {
+      it('first input binds to num1 via data-state-model', () => {
+        const root = mount()
+        const inputs = root.querySelectorAll('#calculator form input')
+        expect(inputs).toHaveLength(2)
+        expect(inputs[0]).toHaveModel(calculator.num1)
+      })
+
+      it('second input binds to num2 via data-state-model', () => {
+        const root = mount()
+        const inputs = root.querySelectorAll('#calculator form input')
+        expect(inputs[1]).toHaveModel(calculator.num2)
+      })
+
+      it('inputs have type="number" and accessible labels', () => {
+        const root = mount()
+        const inputs = root.querySelectorAll('#calculator form input')
+        expect(inputs[0]!.getAttribute('type')).toBe('number')
+        expect(inputs[0]!.getAttribute('aria-label')).toBe('First number')
+        expect(inputs[1]!.getAttribute('aria-label')).toBe('Second number')
+      })
+    })
+
+
+    describe('Calculator — sum display', () => {
+      it('span.sum binds to sum via setText', () => {
+        const root = mount()
+        const span = root.querySelector('span.sum')!
+        expect(span).toHaveText(calculator.sum)
+      })
+
+      it('sum span has initial text "0"', () => {
+        const root = mount()
+        const span = root.querySelector('span.sum')!
+        expect(span.textContent).toBe('0')
+      })
+    })
+
+
+    describe('Calculator — empty state', () => {
+      it('empty message has setAttribute for hasCalculations', () => {
+        const root = mount()
+        const p = root.querySelector('p.empty')!
+        expect(p).toHaveAttribute({
+          condition: calculator.hasCalculations,
+          name: 'hidden',
+          value: '',
+        })
+      })
+
+      it('empty message shows fallback text', () => {
+        const root = mount()
+        const p = root.querySelector('#calculator .empty')!
+        expect(p.textContent).toBe('No calculations saved yet')
+      })
+    })
+
+
+    describe('Calculator — each wrapper', () => {
+      it('ul.list binds to the calculations array', () => {
+        const root = mount()
+        const ul = root.querySelector('ul.list')!
+        expect(ul).toHaveEach({
+          list: calculator.calculations,
+          key: 'id',
+        })
+      })
+
+      it('ul.list contains a template for row cloning', () => {
+        const root = mount()
+        const ul = root.querySelector('ul.list')!
+        expect(ul).toHaveEachTemplate()
+      })
+
+      it('with empty calculations, only the template row exists', () => {
+        const root = mount()
+        const rows = root.querySelectorAll('li.item')
+        expect(rows).toHaveLength(1)
+        expect(rows[0]!.getAttribute('data-each-item')).toBe('__KEY__')
+      })
+    })
+
+
+    describe('Calculator — row button wiring', () => {
+      it('template row buttons wire to row-scoped actions', () => {
+        const root = mount()
+        const buttons = root.querySelectorAll('#calculator .list .item .buttons button')
+        expect(buttons).toHaveLength(3)
+
+        expect(buttons[0]).toHaveOnEvent('click', {
+          id: calculator.moveCalculation,
+          beArgs: { way: 'moveUp' },
+          feEachItem: true,
+        })
+        expect(buttons[1]).toHaveOnEvent('click', {
+          id: calculator.moveCalculation,
+          beArgs: { way: 'moveDown' },
+          feEachItem: true,
+        })
+        expect(buttons[2]).toHaveOnEvent('click', {
+          id: calculator.removeCalculation,
+          feEachItem: true,
+        })
+      })
+
+      it('row buttons have accessible aria-labels', () => {
+        const root = mount()
+        const buttons = root.querySelectorAll('#calculator .list .buttons button')
+        expect(buttons[0]!.getAttribute('aria-label')).toBe('Move up')
+        expect(buttons[1]!.getAttribute('aria-label')).toBe('Move down')
+        expect(buttons[2]!.getAttribute('aria-label')).toBe('Remove')
+      })
+    })
+
+
+    describe('Calculator — row behavior', () => {
+      it('renders a row for each saved calculation with the correct sum', () => {
+        calculator.calculations.set([
+          { id: 'a', sum: 5 },
+          { id: 'b', sum: 12 },
+        ])
+        const root = mount()
+
+        const rows = root.querySelectorAll('#calculator .list .item')
+        expect(rows).toHaveLength(3)  // 2 real + 1 template
+
+        const realSums = Array.from(rows)
+          .map(r => r.querySelector('.sum')?.textContent)
+          .filter(t => t && t !== '')
+        expect(realSums).toEqual(['5', '12'])
+      })
+    })
+
+
+    describe('Calculator — interactions', () => {
+      it('clicking Reset clears num1, num2, and calculations', () => {
+        calculator.num1.set('5')
+        calculator.num2.set('3')
+        calculator.calculations.set([{ id: 'a', sum: 8 }])
+        const root = mount()
+
+        const resetBtn = Array.from(
+          root.querySelectorAll<HTMLButtonElement>('#calculator form .buttons button'),
+        ).find(b => b.hasAttribute('data-state-on-click'))!
+        resetBtn.click()
+
+        expect(calculator.num1.get()).toBe('')
+        expect(calculator.num2.get()).toBe('')
+        expect(calculator.calculations.get()).toEqual([])
+      })
+
+      it('submitting the form adds a calculation with the current sum', () => {
+        calculator.num1.set('5')
+        calculator.num2.set('3')
+        const root = mount()
+
+        const saveBtn = root.querySelector<HTMLButtonElement>(
+          '#calculator form button[type="submit"]',
+        )!
+
+        saveBtn.click()
+
+        expect(calculator.calculations.get()).toHaveLength(1)
+        expect(calculator.calculations.get()[0]!.sum).toBe(8)
+      })
+
+      it('typing into the first input updates num1', () => {
+        const root = mount()
+        const input = root.querySelectorAll<HTMLInputElement>('#calculator form input')[0]!
+
+        input.value = '42'
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+
+        expect(calculator.num1.get()).toBe('42')
+      })
+
+      it('updating num1 and num2 updates the sum span text', () => {
+        const root = mount()
+        const sumSpan = root.querySelector('span.sum')!
+
+        calculator.num1.set('10')
+        calculator.num2.set('5')
+
+        expect(sumSpan.textContent).toBe('15')
+      })
+    })
+    ```
 - **src/renderer.tsx**
     ```tsx
     import { css, Style } from 'hono/css'
     import { jsxRenderer } from 'hono/jsx-renderer'
-    import { Script } from 'vite-ssr-components/hono'
     import { StateScript } from '@onewhoknows/state/ssr'
+    import { Script, ViteClient } from 'vite-ssr-components/hono'
 
 
     export const renderer = jsxRenderer(async ({ children }) => {
@@ -397,6 +967,7 @@
           <head>
             <StateScript />
             <Script src="/src/client.ts" />
+            <ViteClient />
             <Style>{style}</Style>
           </head>
           <body>{children}</body>
@@ -427,9 +998,42 @@
         border: 1px solid #484848;
         outline: none;
         border-radius: 0.3rem;
-        padding: 0.3rem;
+        padding: 0.3rem 0.6rem;
         &:focus {
           box-shadow: 0 0 0 0.3rem rgb(114 245 54 / 43%);
+        }
+      }
+
+      button {
+        color: #fafafa;
+        background-color: #272727;
+        border: 1px solid #333333;
+        outline: none;
+        cursor: pointer;
+        transition: all 0.18s;
+        &:hover {
+          background-color: #2e2e2e;
+          box-shadow: 0px 10px 9px 1px rgba(0 ,0, 0, 0.33);
+          transform: translateY(-0.2rem);
+        }
+        &:active {
+          transform: translateY(0) scale(0.98);
+          box-shadow: 0px 9px 3px 0 rgba(0 ,0, 0, 0.33);
+        }
+        &.danger {
+          color: #ff6367;
+          background-color: #401d1e;
+          border-color: #48292a;
+          &:hover {
+            background-color: #592727;
+          }
+        }
+        &[type="submit"] {
+          background: #1a5c11;
+          border-color: #126e05;
+          &:hover {
+            background-color: #24701a;
+          }
         }
       }
     `
@@ -440,4 +1044,96 @@
     import { runOnPageLoad } from '@onewhoknows/state/fe'
 
     runOnPageLoad()
+    ```
+- **vite.config.ts**
+    ```ts
+    import path from 'path'
+    import { defineConfig } from 'vite'
+    import { fileURLToPath } from 'url'
+    import ssrPlugin from 'vite-ssr-components/plugin'
+    import { cloudflare } from '@cloudflare/vite-plugin'
+    import { statePlugin } from '@onewhoknows/state/vite'
+
+    const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+    export default defineConfig({
+      plugins: [cloudflare(), ssrPlugin(), statePlugin()],
+      build: {
+        minify: true
+      },
+      resolve: {
+        alias: {
+          '@src': path.resolve(__dirname, 'src'),
+          '@onewhoknows/state/compiled': path.resolve(__dirname, '.state/index'),
+        },
+      },
+    })
+    ```
+- **tsconfig.json**
+    ```ts
+    {
+      "include": [
+        "src"
+      ],
+      "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "strict": true,
+        "noEmit": true,
+        "skipLibCheck": true,
+        "allowImportingTsExtensions": true,
+        "verbatimModuleSyntax": true,
+        "isolatedModules": true,
+        "jsx": "react-jsx",
+        "jsxImportSource": "hono/jsx",
+        "types": [
+          "vite/client",
+          "node"
+        ],
+        "lib": [
+          "ESNext",
+          "DOM",
+          "DOM.Iterable"
+        ],
+        "paths": {
+          "@src/*": [
+            "./src/*"
+          ],
+          "@onewhoknows/state/compiled": [
+            "./.state/index"
+          ]
+        }
+      }
+    }
+    ```
+- **package.json**
+    ```ts
+    {
+      "name": "calculator",
+      "type": "module",
+      "scripts": {
+        "dev": "cf dev",
+        "build": "cf build",
+        "deploy": "cf deploy",
+        "typecheck": "cf workers types && tsc"
+      },
+      "dependencies": {
+        "hono": "^5.0.0"
+      },
+      "devDependencies": {
+        "@cloudflare/vite-plugin": "^2.0.0",
+        "@hono/cli": "^1.0.0",
+        "@onewhoknows/scripts": "^1.0.0",
+        "@onewhoknows/state": "^1.0.0",
+        "@vitest/coverage-v8": "^5.0.0",
+        "cf": "^1.0.0",
+        "hono": "^5.0.0",
+        "jsdom": "^31.0.0",
+        "typescript": "^7.0.0",
+        "vite": "^8.0.0",
+        "vite-ssr-components": "^0.9.0",
+        "vitest": "^5.0.0"
+      }
+    }
     ```

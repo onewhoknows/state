@@ -107,3 +107,19 @@ describe('makeChangeContext — generic inference', () => {
     expect(ctx.beArgs).toEqual({})
   })
 })
+
+describe('makeChangeContext — doc/win overrides', () => {
+  it('uses the provided doc instead of the jsdom document', () => {
+    const fakeDoc = { title: 'Fake', documentElement: {} as HTMLElement, body: {} as HTMLElement } as unknown as Document
+    const ctx = makeChangeContext({ doc: fakeDoc })
+    expect(ctx.doc).toBe(fakeDoc)
+    expect(ctx.html).toBe(fakeDoc.documentElement)
+    expect(ctx.body).toBe(fakeDoc.body)
+  })
+
+  it('uses the provided win instead of the jsdom window', () => {
+    const fakeWin = { location: { href: 'https://example.com/' } } as unknown as Window
+    const ctx = makeChangeContext({ win: fakeWin })
+    expect(ctx.win).toBe(fakeWin)
+  })
+})

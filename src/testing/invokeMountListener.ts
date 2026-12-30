@@ -1,3 +1,5 @@
+// src/testing/invokeMountListener.ts
+
 import type { Action, MountContext, EachItemAccessor } from '../types.ts'
 import { makeMountContext } from './makeMountContext.ts'
 import { makeEachItem } from './makeEachItem.ts'
@@ -10,7 +12,10 @@ type EachItemInput<A> =
   ? T | EachItemAccessor<T>
   : EachItemOf<A>
 
-/** Invoke a `mountListener` directly with type-checked args. */
+/**
+ * Invoke a `mountListener` directly with type-checked args. `doc` and `win`
+ * let tests inject fakes from `makeDoc()` / `makeWin()`.
+ */
 export function invokeMountListener<
   E extends Element = Element,
   A extends Action<[MountContext<E, any, any>], void> = Action<[MountContext<E, any, any>], void>,
@@ -21,6 +26,8 @@ export function invokeMountListener<
     index?: number
     beArgs?: BeArgsOf<A>
     el?: E
+    doc?: Document
+    win?: Window
   },
 ): ContextOf<A> {
   let feEachItem: unknown = undefined
@@ -36,6 +43,8 @@ export function invokeMountListener<
 
   const ctx = makeMountContext<E, any, any>({
     el: overrides?.el,
+    doc: overrides?.doc,
+    win: overrides?.win,
     feEachItem,
     beArgs: overrides?.beArgs,
   })

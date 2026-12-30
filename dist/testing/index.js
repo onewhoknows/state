@@ -46,11 +46,13 @@ function makeEvent(type = "click", overrides) {
 function makeEventContext(overrides) {
   const el = overrides?.el ?? document.createElement("div");
   const dom = makeDomContext(el);
+  const doc = overrides?.doc ?? dom.doc;
+  const win = overrides?.win ?? dom.win;
   return {
-    doc: dom.doc,
-    win: dom.win,
-    html: dom.html,
-    body: dom.body,
+    doc,
+    win,
+    html: doc.documentElement,
+    body: doc.body,
     el,
     event: overrides?.event ?? makeEvent(),
     feEachItem: overrides?.feEachItem ?? void 0,
@@ -63,11 +65,13 @@ function makeEventContext(overrides) {
 function makeChangeContext(overrides) {
   const el = overrides?.el ?? document.createElement("div");
   const dom = makeDomContext(el);
+  const doc = overrides?.doc ?? dom.doc;
+  const win = overrides?.win ?? dom.win;
   return {
-    doc: dom.doc,
-    win: dom.win,
-    html: dom.html,
-    body: dom.body,
+    doc,
+    win,
+    html: doc.documentElement,
+    body: doc.body,
     el,
     feEachItem: overrides?.feEachItem ?? void 0,
     beArgs: overrides?.beArgs ?? {},
@@ -79,11 +83,13 @@ function makeChangeContext(overrides) {
 function makeMountContext(overrides) {
   const el = overrides?.el ?? document.createElement("div");
   const dom = makeDomContext(el);
+  const doc = overrides?.doc ?? dom.doc;
+  const win = overrides?.win ?? dom.win;
   return {
-    doc: dom.doc,
-    win: dom.win,
-    html: dom.html,
-    body: dom.body,
+    doc,
+    win,
+    html: doc.documentElement,
+    body: doc.body,
     el,
     feEachItem: overrides?.feEachItem ?? void 0,
     beArgs: overrides?.beArgs ?? {},
@@ -111,6 +117,8 @@ function invokeListener(listener, overrides) {
   const ctx = makeEventContext({
     el: overrides?.el,
     event: overrides?.event,
+    doc: overrides?.doc,
+    win: overrides?.win,
     feEachItem,
     beArgs: overrides?.beArgs
   });
@@ -132,6 +140,8 @@ function invokeChangeListener(listener, overrides) {
   }
   const ctx = makeChangeContext({
     el: overrides?.el,
+    doc: overrides?.doc,
+    win: overrides?.win,
     feEachItem,
     beArgs: overrides?.beArgs
   });
@@ -153,6 +163,8 @@ function invokeMountListener(listener, overrides) {
   }
   const ctx = makeMountContext({
     el: overrides?.el,
+    doc: overrides?.doc,
+    win: overrides?.win,
     feEachItem,
     beArgs: overrides?.beArgs
   });

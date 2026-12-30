@@ -1,3 +1,5 @@
+// src/testing/invokeListener.ts
+
 import type { Action, EventContext, EachItemAccessor, EventWith } from '../types.ts'
 import { makeEventContext } from './makeEventContext.ts'
 import { makeEachItem } from './makeEachItem.ts'
@@ -5,9 +7,6 @@ import { makeEachItem } from './makeEachItem.ts'
 type ContextOf<A> = A extends Action<[infer C], any> ? C : never
 type EachItemOf<A> = ContextOf<A> extends { feEachItem: infer R } ? R : never
 type BeArgsOf<A> = ContextOf<A> extends { beArgs: infer B } ? B : never
-
-/** If the listener's `feEachItem` is an accessor, accept either the raw item
- * (auto-wrapped) or an explicit accessor (passes through). */
 type EachItemInput<A> =
   EachItemOf<A> extends EachItemAccessor<infer T>
   ? T | EachItemAccessor<T>
@@ -15,12 +14,9 @@ type EachItemInput<A> =
 
 /**
  * Invoke an `eventListener` directly with type-checked `beArgs` and
- * `feEachItem`. The listener's spec drives inference:
- *   - `beArgs` is validated against the listener's declared beArgs shape
- *   - `feEachItem` accepts a raw item (auto-wrapped via makeEachItem) OR
- *     an explicit accessor (passed through; `index` overrides nothing)
- *
- * Returns the built context so tests can inspect it.
+ * `feEachItem`. `doc` and `win` let tests inject fakes from `makeDoc()` /
+ * `makeWin()` — the listener receives them via `ctx.doc` / `ctx.win`
+ * instead of the jsdom globals.
  */
 export function invokeListener<
   E extends Element = Element,
@@ -33,6 +29,8 @@ export function invokeListener<
     beArgs?: BeArgsOf<A>
     event?: EventWith<E>
     el?: E
+    doc?: Document
+    win?: Window
   },
 ): ContextOf<A> {
   let feEachItem: unknown = undefined
@@ -49,6 +47,8 @@ export function invokeListener<
   const ctx = makeEventContext<E, any, any>({
     el: overrides?.el,
     event: overrides?.event,
+    doc: overrides?.doc,
+    win: overrides?.win,
     feEachItem,
     beArgs: overrides?.beArgs,
   })

@@ -6,17 +6,12 @@ type EachItemOf<A> = ContextOf<A> extends {
 type BeArgsOf<A> = ContextOf<A> extends {
     beArgs: infer B;
 } ? B : never;
-/** If the listener's `feEachItem` is an accessor, accept either the raw item
- * (auto-wrapped) or an explicit accessor (passes through). */
 type EachItemInput<A> = EachItemOf<A> extends EachItemAccessor<infer T> ? T | EachItemAccessor<T> : EachItemOf<A>;
 /**
  * Invoke an `eventListener` directly with type-checked `beArgs` and
- * `feEachItem`. The listener's spec drives inference:
- *   - `beArgs` is validated against the listener's declared beArgs shape
- *   - `feEachItem` accepts a raw item (auto-wrapped via makeEachItem) OR
- *     an explicit accessor (passed through; `index` overrides nothing)
- *
- * Returns the built context so tests can inspect it.
+ * `feEachItem`. `doc` and `win` let tests inject fakes from `makeDoc()` /
+ * `makeWin()` — the listener receives them via `ctx.doc` / `ctx.win`
+ * instead of the jsdom globals.
  */
 export declare function invokeListener<E extends Element = Element, A extends Action<[EventContext<E, any, any>], void> = Action<[EventContext<E, any, any>], void>>(listener: A, overrides?: {
     feEachItem?: EachItemInput<A>;
@@ -24,6 +19,8 @@ export declare function invokeListener<E extends Element = Element, A extends Ac
     beArgs?: BeArgsOf<A>;
     event?: EventWith<E>;
     el?: E;
+    doc?: Document;
+    win?: Window;
 }): ContextOf<A>;
 export {};
 //# sourceMappingURL=invokeListener.d.ts.map
